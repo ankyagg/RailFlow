@@ -1,0 +1,52 @@
+"""
+Candidate Windows API — query available maintenance blocks derived from train movements.
+"""
+
+from datetime import date
+from typing import Optional
+
+from fastapi import APIRouter, HTTPException, Query
+
+from app.api.data import get_data_store
+from app.domain.availability import compute_candidate_windows
+
+router = APIRouter()
+
+
+@router.get("/", summary="Compute and list candidate maintenance windows for a corridor")
+def get_candidate_windows(
+    corridor_id: str = Query(..., description="Target corridor ID, e.g. COR-KYN-KSRA"),
+    target_date: Optional[date] = Query(None, description="Target date (default: first planning day)"),
+    min_duration: int = Query(60, ge=30, le=480, description="Minimum window duration in minutes"),
+):
+    """
+    Computes conflict-free candidate maintenance windows by subtracting
+    scheduled train movements and goods train forecast intervals from the
+    24-hour timeline on the selected corridor.
+    """
+    store = get_data_store()
+    if not store:
+        raise HTTPException(status_code=404, detail="No data loaded. Call POST /api/data/generate first.")
+
+    movements = store.get("movements", [])
+    goods = store.get("goods_forecasts", [])
+
+    if not target_date:
+        # Default to first service date in store
+        target_date = date(2026, 9, 8)
+
+    windows = compute_candidate_windows(
+        corridor_id=corridor_id,
+        target_date=target_date,
+        train_movements=movements,
+        goods_forecasts=goods,
+        min_duration_minutes=min_duration,
+    )
+
+    return {
+        "corridor_id": corridor_id,
+        "target_date": target_date.isoformat(),
+        "min_duration_minutes": min_duration,
+        "count": len(windows),
+        "windows": [w.model_dump() for w in windows],
+    }
