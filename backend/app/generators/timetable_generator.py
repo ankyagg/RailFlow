@@ -8,7 +8,7 @@ corridor entry/exit occupancy intervals.
 
 from datetime import date, datetime, timedelta
 import random
-from typing import List, Tuple
+from typing import List, Optional, Tuple
 
 from app.schemas.enums import Direction, SourceSystem
 from app.schemas.train import Train, TrainMovement
@@ -144,11 +144,26 @@ AUTHENTIC_TRAINS = [
 def generate_timetable_and_movements(
     base_date: date = date(2026, 9, 8),
     days: int = 7,
+    use_coa: bool = True,
+    coa_csv_path: Optional[str] = None,
 ) -> Tuple[List[Train], List[TrainMovement]]:
     """
     Generate master Train catalog and date-specific TrainMovement records
-    for the 7-day planning horizon across all pilot corridors.
+    for the planning horizon across all pilot corridors.
+
+    Tries loading real Indian Railways COA schedule data from CSV via COALoader first.
+    Falls back to synthetic authentic timetable if CSV is unavailable or use_coa=False.
     """
+    if use_coa:
+        from app.generators.coa_loader import COALoader
+
+        loader = COALoader(dataset_path=coa_csv_path)
+        if loader.is_available():
+            trains, movements = loader.generate_coa_trains_and_movements(base_date=base_date, days=days)
+            if trains and movements:
+                return trains, movements
+
+    # Synthetic Fallback
     trains: List[Train] = []
     movements: List[TrainMovement] = []
 
@@ -199,3 +214,4 @@ def generate_timetable_and_movements(
                     mov_idx += 1
 
     return trains, movements
+

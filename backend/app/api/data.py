@@ -26,9 +26,13 @@ def generate_data():
 
     # Generate timetable and train movements
     from app.generators.timetable_generator import generate_timetable_and_movements
+    from app.generators.coa_loader import COALoader
+
+    loader = COALoader()
     trains, movements = generate_timetable_and_movements(base_date=gen.base_date, days=7)
     _data_store["trains"] = trains
     _data_store["movements"] = movements
+    _data_store["dataset_metadata"] = loader.get_metadata()
 
     # Serialize Pydantic models
     return {
@@ -43,6 +47,7 @@ def generate_data():
             "trains": len(_data_store["trains"]),
             "movements": len(_data_store["movements"]),
         },
+        "dataset_metadata": _data_store["dataset_metadata"],
         "corridors": _data_store["corridors"],
         "assets": [a.model_dump() for a in _data_store["assets"]],
         "tasks": [t.model_dump() for t in _data_store["tasks"]],
@@ -68,7 +73,10 @@ def get_store():
             "crews": len(_data_store.get("crews", [])),
             "equipment": len(_data_store.get("equipment", [])),
             "goods_forecasts": len(_data_store.get("goods_forecasts", [])),
+            "trains": len(_data_store.get("trains", [])),
+            "movements": len(_data_store.get("movements", [])),
         },
+        "dataset_metadata": _data_store.get("dataset_metadata", {}),
     }
 
 

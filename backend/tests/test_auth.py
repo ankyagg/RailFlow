@@ -1,0 +1,120 @@
+"""
+Tests for the RBAC authentication system.
+"""
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.main import app
+
+client = TestClient(app)
+
+
+# ---------------------------------------------------------------------------
+# Login tests
+# ---------------------------------------------------------------------------
+class TestLogin:
+    def test_login_valid_engineering(self):
+        res = client.post("/api/auth/login", json={
+            "username": "eng_officer",
+            "password": "railflow123",
+        })
+        assert res.status_code == 200
+        data = res.json()
+        assert "access_token" in data
+        assert data["user"]["role"] == "ENGINEERING"
+        assert "tms" in data["user"]["allowed_systems"]
+        assert "dashboard" in data["user"]["allowed_systems"]
+        assert "smms" not in data["user"]["allowed_systems"]
+
+    def test_login_valid_admin(self):
+        res = client.post("/api/auth/login", json={
+            "username": "admin",
+            "password": "admin123",
+        })
+        assert res.status_code == 200
+        data = res.json()
+        assert data["user"]["role"] == "ADMIN"
+        assert "planner" in data["user"]["allowed_systems"]
+        assert len(data["user"]["allowed_systems"]) == 6  # all systems
+
+    def test_login_valid_snt(self):
+        res = client.post("/api/auth/login", json={
+            "username": "snt_inspector",
+            "password": "railflow123",
+        })
+        assert res.status_code == 200
+        data = res.json()
+        assert data["user"]["role"] == "S_AND_T"
+        assert "smms" in data["user"]["allowed_systems"]
+        assert "tms" not in data["user"]["allowed_systems"]
+
+    def test_login_invalid_password(self):
+        res = client.post("/api/auth/login", json={
+            "username": "eng_officer",
+            "password": "wrong_password",
+        })
+        assert res.status_code == 401
+        assert "Invalid" in res.json()["detail"]
+
+    def test_login_nonexistent_user(self):
+        res = client.post("/api/auth/login", json={
+            "username": "nobody",
+            "password": "whatever",
+        })
+        assert res.status_code == 401
+
+
+# ---------------------------------------------------------------------------
+# Protected endpoint tests
+# ---------------------------------------------------------------------------
+class TestMe:
+    def _get_token(self, username="eng_officer", password="railflow123"):
+        res = client.post("/api/auth/login", json={
+            "username": username,
+            "password": password,
+        })
+        return res.json()["access_token"]
+
+    def test_me_with_valid_token(self):
+        token = self._get_token()
+        res = client.get("/api/auth/me", headers={
+            "Authorization": f"Bearer {token}"
+        })
+        assert res.status_code == 200
+        data = res.json()
+        assert data["username"] == "eng_officer"
+        assert data["role"] == "ENGINEERING"
+
+    def test_me_without_token(self):
+        res = client.get("/api/auth/me")
+        assert res.status_code == 401
+
+    def test_me_with_invalid_token(self):
+        res = client.get("/api/auth/me", headers={
+            "Authorization": "Bearer invalid.token.here"
+        })
+        assert res.status_code == 401
+
+
+# ---------------------------------------------------------------------------
+# Roles listing
+# ---------------------------------------------------------------------------
+class TestRoles:
+    def test_list_roles(self):
+        res = client.get("/api/auth/roles")
+        assert res.status_code == 200
+        roles = res.json()
+        assert len(roles) == 5
+        usernames = [r["username"] for r in roles]
+        assert "eng_officer" in usernames
+        assert "admin" in usernames
+
+    def test_role_has_required_fields(self):
+        res = client.get("/api/auth/roles")
+        role = res.json()[0]
+        assert "username" in role
+        assert "role" in role
+        assert "display_name" in role
+        assert "allowed_systems" in role
+        assert "color" in role

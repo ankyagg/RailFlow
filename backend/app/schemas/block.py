@@ -51,6 +51,18 @@ class CandidateWindow(BaseModel):
     goods_conflict_cost: float = Field(0.0, ge=0)
     existing_block_conflict: bool = False
     candidate_status: CandidateStatus = CandidateStatus.VALID
+    trains_regulated: int = Field(
+        0, ge=0,
+        description="Services this possession would directly displace (held/diverted)",
+    )
+    max_train_priority_weight: float = Field(
+        0.0, ge=0,
+        description="Heaviest service the window would regulate (0 if none)",
+    )
+    rejection_reason: Optional[str] = Field(
+        None,
+        description="Why the window was marked INVALID, for operator explainability",
+    )
 
 
 class PlannedBlock(BaseModel):

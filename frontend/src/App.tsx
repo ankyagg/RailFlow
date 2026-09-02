@@ -4,6 +4,9 @@ import { generateData, getTaskSummary } from './api/client';
 import type { DepartmentSummary } from './types';
 import TaskTable from './components/TaskTable';
 import CandidateWindowsView from './components/CandidateWindowsView';
+import PlannerView from './components/PlannerView';
+import LoginPage from './components/LoginPage';
+import { useAuth } from './contexts/AuthContext';
 import {
   Train,
   Wrench,
@@ -37,6 +40,7 @@ interface TabItem {
 }
 
 function App() {
+  const { user, isAuthenticated, isLoading: authLoading, logout } = useAuth();
   const [activeTab, setActiveTab] = useState<Tab>('dashboard');
   const [dataLoaded, setDataLoaded] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -95,9 +99,25 @@ function App() {
     { id: 'planner', label: 'CP-SAT Block Optimizer', icon: <Cpu className="w-4 h-4 text-rose-400" />, badge: 'OR-Tools' },
   ];
 
+  // Filter tabs based on user's allowed systems
+  const allowedSystems = user?.allowed_systems || [];
+  const visibleTabs = tabs.filter((tab) => allowedSystems.includes(tab.id));
+
   const totalTasks = summary ? Object.values(summary).reduce((s, d) => s + d.total, 0) : 0;
   const totalCritical = summary ? Object.values(summary).reduce((s, d) => s + (d.by_severity?.CRITICAL || 0), 0) : 0;
   const totalSafety = summary ? Object.values(summary).reduce((s, d) => s + d.safety_critical, 0) : 0;
+
+  // Gate: show login page if not authenticated
+  if (authLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="w-8 h-8 border-2 border-cyan-400/30 border-t-cyan-400 rounded-full animate-spin" />
+      </div>
+    );
+  }
+  if (!isAuthenticated) {
+    return <LoginPage />;
+  }
 
   return (
     <div className="min-h-screen flex flex-col selection:bg-cyan-500 selection:text-slate-900">
@@ -148,6 +168,19 @@ function App() {
               </span>
             </div>
 
+            {/* Logged-in user info */}
+            {user && (
+              <div className="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-900/90 border border-slate-800 text-xs">
+                <div className="w-6 h-6 rounded-full bg-gradient-to-tr from-cyan-500 to-blue-500 flex items-center justify-center text-[10px] font-bold text-slate-950">
+                  {user.display_name.charAt(0)}
+                </div>
+                <div className="leading-tight">
+                  <div className="font-semibold text-white text-[11px]">{user.display_name}</div>
+                  <div className="text-[9px] text-slate-500 font-mono">{user.designation}</div>
+                </div>
+              </div>
+            )}
+
             {/* Regenerate Feed Button */}
             <button
               onClick={loadData}
@@ -157,6 +190,14 @@ function App() {
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
               {loading ? 'Ingesting Feed...' : 'Sync Demands Feed'}
             </button>
+
+            {/* Logout */}
+            <button
+              onClick={logout}
+              className="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 border border-transparent hover:border-rose-500/30 transition-all cursor-pointer"
+            >
+              Logout
+            </button>
           </div>
         </div>
 
@@ -164,7 +205,7 @@ function App() {
         <div className="border-t border-slate-800/80 bg-slate-950/50">
           <div className="max-w-[1536px] mx-auto px-6">
             <div className="flex gap-2 overflow-x-auto py-2 scrollbar-none">
-              {tabs.map((tab) => {
+              {visibleTabs.map((tab) => {
                 const isActive = activeTab === tab.id;
                 return (
                   <button
@@ -540,29 +581,7 @@ function App() {
         {activeTab === 'coa' && <CandidateWindowsView />}
 
         {/* Master Planner Screen */}
-        {activeTab === 'planner' && (
-          <div className="glass-panel p-10 rounded-2xl border border-white/5 text-center max-w-2xl mx-auto space-y-4">
-            <div className="w-14 h-14 rounded-2xl bg-rose-500/10 text-rose-400 border border-rose-500/20 flex items-center justify-center mx-auto">
-              <Cpu className="w-7 h-7" />
-            </div>
-            <h2 className="text-xl font-bold text-white">Google OR-Tools CP-SAT Block Scheduler</h2>
-            <p className="text-sm text-slate-400 leading-relaxed">
-              Phase 7 of RailFlow connects our candidate windows, priority scores, and compatibility matrix into the CP-SAT solver. 
-              This screen will render interactive weekly/monthly Gantt possession plans with multi-department batching.
-            </p>
-            <div className="pt-4 flex flex-wrap justify-center gap-2">
-              <span className="px-3 py-1 rounded bg-slate-900 text-slate-400 text-xs border border-slate-800">
-                P.Way + S&T + OHE Batching
-              </span>
-              <span className="px-3 py-1 rounded bg-slate-900 text-slate-400 text-xs border border-slate-800">
-                Train Disruption Cost Minimization
-              </span>
-              <span className="px-3 py-1 rounded bg-slate-900 text-slate-400 text-xs border border-slate-800">
-                Dynamic Re-planning & Diff
-              </span>
-            </div>
-          </div>
-        )}
+        {activeTab === 'planner' && <PlannerView />}
       </main>
     </div>
   );

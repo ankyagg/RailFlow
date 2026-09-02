@@ -84,4 +84,54 @@ export async function getCandidateWindows(params: {
   return res.json();
 }
 
+export async function runSolver(params?: {
+  planning_week_start?: string;
+  max_time_seconds?: number;
+}) {
+  const query = new URLSearchParams();
+  if (params?.planning_week_start) query.set('planning_week_start', params.planning_week_start);
+  if (params?.max_time_seconds) query.set('max_time_seconds', String(params.max_time_seconds));
+
+  const res = await fetch(`${BASE}/solve/?${query.toString()}`, {
+    method: 'POST',
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: 'Optimization run failed' }));
+    throw new Error(err.detail || 'Optimization run failed');
+  }
+  return res.json();
+}
+
+export async function compareWithBaseline(params?: {
+  planning_week_start?: string;
+  max_time_seconds?: number;
+}) {
+  const query = new URLSearchParams();
+  if (params?.planning_week_start) query.set('planning_week_start', params.planning_week_start);
+  if (params?.max_time_seconds) query.set('max_time_seconds', String(params.max_time_seconds));
+
+  const res = await fetch(`${BASE}/solve/compare?${query.toString()}`, {
+    method: 'POST',
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: 'Comparison run failed' }));
+    throw new Error(err.detail || 'Comparison run failed');
+  }
+  return res.json();
+}
+
+export async function getTrainMovements(params: {
+  corridor_id?: string;
+  service_date?: string;
+}) {
+  const query = new URLSearchParams();
+  if (params.corridor_id) query.set('corridor_id', params.corridor_id);
+  if (params.service_date) query.set('service_date', params.service_date);
+
+  const res = await fetch(`${BASE}/trains/?${query.toString()}`);
+  if (!res.ok) throw new Error('Failed to fetch train movements');
+  return res.json();
+}
+
+
 

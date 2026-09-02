@@ -32,8 +32,19 @@ PILOT_CORRIDORS = [
     {"corridor_id": "COR-KYN-KSRA", "name": "Kalyan – Kasara", "km_start": 54, "km_end": 74},
     {"corridor_id": "COR-KYN-KJT", "name": "Kalyan – Karjat", "km_start": 54, "km_end": 82},
     {"corridor_id": "COR-CSTM-TNA", "name": "CSMT – Thane", "km_start": 0, "km_end": 34},
+    {"corridor_id": "COR-CSMT-KJT", "name": "CSMT – Karjat", "km_start": 0, "km_end": 100},
+    {"corridor_id": "COR-PNVL-ROHA", "name": "Panvel – Roha", "km_start": 0, "km_end": 79},
+    {"corridor_id": "COR-SWV-MAO", "name": "Sawantwadi Road – Madgaon", "km_start": 0, "km_end": 78},
+    {"corridor_id": "COR-PUNE-MRJ", "name": "Pune – Miraj", "km_start": 0, "km_end": 279},
     {"corridor_id": "COR-BRC-ADI", "name": "Vadodara – Ahmedabad", "km_start": 0, "km_end": 100},
     {"corridor_id": "COR-NDLS-AGC", "name": "New Delhi – Agra Cantt", "km_start": 0, "km_end": 188},
+    {"corridor_id": "COR-NDLS-CNB", "name": "New Delhi – Kanpur Central", "km_start": 0, "km_end": 440},
+    {"corridor_id": "COR-HWH-MGS", "name": "Howrah – Pt. Deen Dayal Upadhyaya (Mughalsarai)", "km_start": 0, "km_end": 675},
+    {"corridor_id": "COR-HWH-ALD", "name": "Howrah – Prayagraj (Allahabad)", "km_start": 0, "km_end": 820},
+    {"corridor_id": "COR-MAS-SBC", "name": "Chennai Central – KSR Bengaluru", "km_start": 0, "km_end": 362},
+    {"corridor_id": "COR-MAS-BZA", "name": "Chennai Central – Vijayawada", "km_start": 0, "km_end": 431},
+    {"corridor_id": "COR-ADI-JP", "name": "Ahmedabad – Jaipur", "km_start": 0, "km_end": 625},
+    {"corridor_id": "COR-SWM-JP", "name": "Sawai Madhopur – Jaipur", "km_start": 0, "km_end": 131},
 ]
 
 TMS_DEFECT_TYPES = [

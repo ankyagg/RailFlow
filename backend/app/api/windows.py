@@ -43,10 +43,16 @@ def get_candidate_windows(
         min_duration_minutes=min_duration,
     )
 
+    corridor_goods = [
+        g.model_dump() for g in goods 
+        if g.corridor_id == corridor_id and (g.service_date == target_date or g.window_start.date() == target_date)
+    ]
+
     return {
         "corridor_id": corridor_id,
         "target_date": target_date.isoformat(),
         "min_duration_minutes": min_duration,
         "count": len(windows),
         "windows": [w.model_dump() for w in windows],
+        "goods_forecasts": corridor_goods,
     }
