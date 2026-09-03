@@ -29,22 +29,27 @@ from app.schemas.train import GoodsForecast
 # ---------------------------------------------------------------------------
 
 PILOT_CORRIDORS = [
-    {"corridor_id": "COR-KYN-KSRA", "name": "Kalyan – Kasara", "km_start": 54, "km_end": 74},
-    {"corridor_id": "COR-KYN-KJT", "name": "Kalyan – Karjat", "km_start": 54, "km_end": 82},
-    {"corridor_id": "COR-CSTM-TNA", "name": "CSMT – Thane", "km_start": 0, "km_end": 34},
-    {"corridor_id": "COR-CSMT-KJT", "name": "CSMT – Karjat", "km_start": 0, "km_end": 100},
-    {"corridor_id": "COR-PNVL-ROHA", "name": "Panvel – Roha", "km_start": 0, "km_end": 79},
-    {"corridor_id": "COR-SWV-MAO", "name": "Sawantwadi Road – Madgaon", "km_start": 0, "km_end": 78},
-    {"corridor_id": "COR-PUNE-MRJ", "name": "Pune – Miraj", "km_start": 0, "km_end": 279},
-    {"corridor_id": "COR-BRC-ADI", "name": "Vadodara – Ahmedabad", "km_start": 0, "km_end": 100},
-    {"corridor_id": "COR-NDLS-AGC", "name": "New Delhi – Agra Cantt", "km_start": 0, "km_end": 188},
-    {"corridor_id": "COR-NDLS-CNB", "name": "New Delhi – Kanpur Central", "km_start": 0, "km_end": 440},
-    {"corridor_id": "COR-HWH-MGS", "name": "Howrah – Pt. Deen Dayal Upadhyaya (Mughalsarai)", "km_start": 0, "km_end": 675},
-    {"corridor_id": "COR-HWH-ALD", "name": "Howrah – Prayagraj (Allahabad)", "km_start": 0, "km_end": 820},
-    {"corridor_id": "COR-MAS-SBC", "name": "Chennai Central – KSR Bengaluru", "km_start": 0, "km_end": 362},
-    {"corridor_id": "COR-MAS-BZA", "name": "Chennai Central – Vijayawada", "km_start": 0, "km_end": 431},
-    {"corridor_id": "COR-ADI-JP", "name": "Ahmedabad – Jaipur", "km_start": 0, "km_end": 625},
-    {"corridor_id": "COR-SWM-JP", "name": "Sawai Madhopur – Jaipur", "km_start": 0, "km_end": 131},
+    # WR Suburban — Mumbai Western Railway
+    {"corridor_id": "WR-BDTS-BVI", "name": "Mumbai Bandra – Borivali", "km_start": 0, "km_end": 19},
+    {"corridor_id": "WR-BVI-DDR", "name": "Borivali – Mumbai Dadar West", "km_start": 0, "km_end": 13},
+    {"corridor_id": "WR-BVI-VR", "name": "Borivali – Virar", "km_start": 0, "km_end": 41},
+    {"corridor_id": "WR-BVI-PLG", "name": "Borivali – Palghar", "km_start": 0, "km_end": 77},
+    # CR Suburban — Mumbai Central Railway
+    {"corridor_id": "CR-PNVL-ROHA", "name": "Panvel – Roha", "km_start": 0, "km_end": 78},
+    {"corridor_id": "CR-PNVL-RN", "name": "Panvel – Ratnagiri", "km_start": 0, "km_end": 288},
+    {"corridor_id": "CR-BIRD-BSR", "name": "Bhiwandi Road – Vasai Road", "km_start": 0, "km_end": 28},
+    # Konkan Railway
+    {"corridor_id": "KR-KUDL-SWV", "name": "Kudal – Sawantwadi Road", "km_start": 0, "km_end": 21},
+    {"corridor_id": "KR-KKW-RN", "name": "Kankavali – Ratnagiri", "km_start": 0, "km_end": 124},
+    {"corridor_id": "KR-CHI-ROHA", "name": "Chiplun – Roha", "km_start": 0, "km_end": 133},
+    {"corridor_id": "KR-CHI-PNVL", "name": "Chiplun – Panvel", "km_start": 0, "km_end": 206},
+    # CR Pune–Miraj
+    {"corridor_id": "CR-KRD-STR", "name": "Karad – Satara", "km_start": 0, "km_end": 59},
+    {"corridor_id": "CR-MRJ-SLI", "name": "Miraj Jn – Sangli", "km_start": 0, "km_end": 8},
+    {"corridor_id": "CR-KOP-MRJ", "name": "Kolhapur – Miraj Jn", "km_start": 0, "km_end": 48},
+    {"corridor_id": "CR-KRD-SLI", "name": "Karad – Sangli", "km_start": 0, "km_end": 69},
+    # WR BSR-PNVL cross-zone
+    {"corridor_id": "WR-BSR-PNVL", "name": "Vasai Road – Panvel", "km_start": 0, "km_end": 66},
 ]
 
 TMS_DEFECT_TYPES = [
@@ -148,6 +153,15 @@ class SeedGenerator:
             due_at = datetime.combine(self.base_date + timedelta(days=due_delta), datetime.min.time())
             overdue = max(0, (self.base_date - (detected_at.date() + timedelta(days=due_delta))).days)
 
+            cid_parts = asset.corridor_id.split("-")
+            zone_code = cid_parts[0] if len(cid_parts) >= 3 else "CR"
+            line_choice = self.rng.choice(["UP Line", "DOWN Line", "Single Line"])
+            km_val = self.rng.randint(10, 250)
+            tp_val = self.rng.randint(1, 24)
+            km_chain = f"{km_val}/{tp_val}"
+            div_choice = "Mumbai" if zone_code in ("CR", "WR") else "Karwar" if zone_code == "KR" else "Pune"
+            loc_summary = f"{zone_code} / {div_choice} Div / {asset.corridor_id} / {line_choice} @ KM {km_chain}"
+
             tasks.append(MaintenanceTask(
                 task_id=f"{id_prefix}-{i:05d}",
                 source_system=source_system,
@@ -175,6 +189,12 @@ class SeedGenerator:
                 required_equipment_ids=[],
                 dependency_ids=[],
                 status="OPEN",
+                zone=zone_code,
+                division=div_choice,
+                section=asset.corridor_id,
+                line=line_choice,
+                km_chainage=km_chain,
+                location_description=loc_summary,
             ))
         return tasks
 
@@ -200,7 +220,7 @@ class SeedGenerator:
             (Department.TRACTION, "OHE Lineman", ["ohe_maintenance", "contact_wire", "isolator"], 8),
             (Department.TRACTION, "OHE Cable Gang", ["feeder_cable", "earthing"], 6),
         ]
-        depots = ["Kalyan Depot", "Thane Depot", "CSMT Depot", "Vadodara Depot", "Delhi Depot"]
+        depots = ["Borivali Depot", "Panvel Depot", "Kudal Depot", "Miraj Depot", "Karad Depot"]
         idx = 1
         for dept, crew_type, skills, size in templates:
             for depot in depots[:3]:  # 3 depots per crew type
@@ -233,7 +253,7 @@ class SeedGenerator:
         equip: List[Equipment] = []
         avail: List[EquipmentAvailability] = []
         idx = 1
-        depots = ["Kalyan Depot", "Thane Depot", "Vadodara Depot"]
+        depots = ["Borivali Depot", "Panvel Depot", "Miraj Depot"]
         for prefix, eq_type, dept_str, compat in EQUIPMENT_TEMPLATES:
             for depot in depots[:2]:
                 eq_id = f"{prefix}-{idx:03d}"

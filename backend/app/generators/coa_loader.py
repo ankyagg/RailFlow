@@ -13,6 +13,7 @@ endpoint station pair and builds accurate TrainMovement records covering the ful
 
 import logging
 import os
+import csv
 from datetime import date, datetime, time, timedelta
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple, Union
@@ -25,22 +26,28 @@ logger = logging.getLogger(__name__)
 # ── Pilot corridor → RailRadar station code pairs ─────────────────────────
 # Using the station codes confirmed working with the API (tested above)
 CORRIDOR_STATIONS: Dict[str, Tuple[str, str]] = {
-    "COR-CSTM-TNA":  ("CSMT", "TNA"),
-    "COR-KYN-KSRA":  ("KYN",  "KSRA"),
-    "COR-KYN-KJT":   ("KYN",  "KJT"),
-    "COR-CSMT-KJT":  ("CSMT", "KJT"),
-    "COR-PNVL-ROHA": ("PNVL", "ROHA"),
-    "COR-SWV-MAO":   ("SWV",  "MAO"),
-    "COR-PUNE-MRJ":  ("PUNE", "MRJ"),
-    "COR-BRC-ADI":   ("BRC",  "ADI"),
-    "COR-NDLS-AGC":  ("NDLS", "AGC"),
-    "COR-NDLS-CNB":  ("NDLS", "CNB"),
-    "COR-HWH-MGS":   ("HWH",  "MGS"),
-    "COR-HWH-ALD":   ("HWH",  "ALD"),
-    "COR-MAS-SBC":   ("MAS",  "SBC"),
-    "COR-MAS-BZA":   ("MAS",  "BZA"),
-    "COR-ADI-JP":    ("ADI",  "JP"),
-    "COR-SWM-JP":    ("SWM",  "JP"),
+    # WR Suburban — Mumbai Western Railway
+    "WR-BDTS-BVI":  ("BDTS", "BVI"),
+    "WR-BVI-DDR":   ("BVI",  "DDR"),
+    "WR-BVI-VR":    ("BVI",  "VR"),
+    "WR-BVI-PLG":   ("BVI",  "PLG"),
+    "WR-BCT-BVI":   ("BCT",  "BVI"),
+    "WR-BSR-PNVL":  ("BSR",  "PNVL"),
+    # CR Suburban / Main
+    "CR-PNVL-ROHA": ("PNVL", "ROHA"),
+    "CR-PNVL-RN":   ("PNVL", "RN"),
+    "CR-BIRD-BSR":  ("BIRD", "BSR"),
+    # Konkan Railway
+    "KR-KUDL-SWV":  ("KUDL", "SWV"),
+    "KR-KKW-RN":    ("KKW",  "RN"),
+    "KR-CHI-ROHA":  ("CHI",  "ROHA"),
+    "KR-CHI-PNVL":  ("CHI",  "PNVL"),
+    "KR-KKW-KUDL":  ("KKW",  "KUDL"),
+    # CR Pune–Miraj region
+    "CR-KRD-STR":   ("KRD",  "STR"),
+    "CR-MRJ-SLI":   ("MRJ",  "SLI"),
+    "CR-KOP-MRJ":   ("KOP",  "MRJ"),
+    "CR-KRD-SLI":   ("KRD",  "SLI"),
 }
 
 
@@ -101,7 +108,7 @@ _CR_PUNE_MRJ = [
     "TAV", "MDVR", "SLI", "VRB", "MRJ"
 ]
 _ALL_NETWORK_LINES = [_WR_LINE, _CR_MAIN, _CR_KSRA, _CR_KJT, _CR_ROHA, _KR_LINE, _CR_PUNE_MRJ]
-_STATION_ALIASES = {"MMCT": "BCT", "CSTM": "CSMT", "BDTS": "BA"}
+_STATION_ALIASES = {"MMCT": "BCT", "CSTM": "CSMT", "BDTS": "BA", "MMCT": "BCT", "MXN": "MX", "BHYD": "HY"}
 
 _patterns_cache: Optional[Dict[str, List[dict]]] = None
 

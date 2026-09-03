@@ -61,6 +61,13 @@ export async function createTask(payload: {
   power_isolation_required?: boolean;
   required_crew_type?: string;
   required_crew_count?: number;
+  zone?: string;
+  division?: string;
+  section?: string;
+  line?: string;
+  km_chainage?: string;
+  latitude?: number | null;
+  longitude?: number | null;
   location_description?: string;
 }) {
   const res = await fetch(`${BASE}/tasks/`, {
@@ -85,6 +92,22 @@ export async function getCandidateWindows(params: {
   if (params.min_duration) q.set('min_duration', String(params.min_duration));
   const res = await fetch(`${BASE}/windows/?${q}`);
   if (!res.ok) throw new Error('Failed to fetch candidate windows');
+  return res.json();
+}
+
+// ── Recompute availability (force cache clear) ────────────────────────────
+
+export async function recomputeAvailability(params: {
+  corridor_id: string;
+  target_date?: string;
+  min_duration?: number;
+}) {
+  const q = new URLSearchParams();
+  q.set('corridor_id', params.corridor_id);
+  if (params.target_date) q.set('target_date', params.target_date);
+  if (params.min_duration) q.set('min_duration', String(params.min_duration));
+  const res = await fetch(`${BASE}/windows/recompute?${q}`, { method: 'POST' });
+  if (!res.ok) throw new Error('Failed to recompute availability');
   return res.json();
 }
 

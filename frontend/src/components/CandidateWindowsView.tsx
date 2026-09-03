@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { getCandidateWindows, getCorridors, getTrainMovements } from '../api/client';
+import { getCandidateWindows, getCorridors, getTrainMovements, recomputeAvailability } from '../api/client';
 import type { CorridorSegment } from '../types';
 import {
   Clock,
@@ -123,6 +123,37 @@ export default function CandidateWindowsView() {
     setLoading(false);
   };
 
+  const handleRecompute = async () => {
+    if (!selectedCorridor) return;
+    setLoading(true);
+    try {
+      const res = await recomputeAvailability({
+        corridor_id: selectedCorridor,
+        target_date: selectedDate,
+        min_duration: minDuration,
+      });
+      setWindows(res.windows || []);
+      setTotalCount(res.count || 0);
+      setGoodsForecasts(res.goods_forecasts || []);
+      // recompute response includes fresh movements too
+      if (res.movements) {
+        setMovements(res.movements);
+      } else {
+        // fallback: fetch separately
+        const movRes = await getTrainMovements({
+          corridor_id: selectedCorridor,
+          service_date: selectedDate,
+        });
+        setMovements(movRes.movements || []);
+      }
+    } catch (e) {
+      console.error('Failed to recompute availability:', e);
+      // fallback to normal fetch
+      await fetchWindowsAndMovements();
+    }
+    setLoading(false);
+  };
+
   useEffect(() => {
     fetchWindowsAndMovements();
   }, [selectedCorridor, selectedDate, minDuration]);
@@ -191,7 +222,7 @@ export default function CandidateWindowsView() {
               {movements.length} COA Trains Active
             </span>
             <button
-              onClick={fetchWindowsAndMovements}
+              onClick={handleRecompute}
               disabled={loading}
               className="px-4 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs font-semibold text-white hover:bg-slate-800 transition-all flex items-center gap-2"
             >

@@ -136,3 +136,24 @@ def ensure_coa_traffic_for_corridor(corridor_id: str) -> list:
         store.setdefault("movements", []).extend(movements)
         return movements
 
+def clear_coa_cache_for_corridor(corridor_id: str) -> None:
+    """Evict a corridor from the COA cache so it reloads on next access."""
+    with _coa_cache_lock:
+        _loaded_coa_corridors.discard(corridor_id)
+        store = _data_store
+        if store:
+            # Remove existing movements for this corridor so fresh data is loaded
+            store["movements"] = [
+                m for m in store.get("movements", [])
+                if m.corridor_id != corridor_id
+            ]
+            # Remove trains that were only loaded for this corridor
+            # (keep trains that have movements on other corridors)
+            corridors_still_active = {m.corridor_id for m in store.get("movements", [])}
+            store["trains"] = [
+                t for t in store.get("trains", [])
+                if any(
+                    m.train_id == t.train_id
+                    for m in store.get("movements", [])
+                )
+            ]

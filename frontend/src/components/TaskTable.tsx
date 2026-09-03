@@ -19,7 +19,8 @@ import {
   TrendingUp,
   Activity,
   Layers,
-  PlusCircle
+  PlusCircle,
+  MapPin
 } from 'lucide-react';
 import CreateTaskModal from './CreateTaskModal';
 
@@ -283,11 +284,17 @@ export default function TaskTable({ department, departmentLabel, departmentColor
                             </span>
                           </td>
 
-                          {/* Corridor */}
+                          {/* Corridor & Railway Location */}
                           <td className="py-3.5 px-4 whitespace-nowrap">
-                            <span className="font-mono text-[11px] text-slate-300 bg-slate-800/80 px-2 py-0.5 rounded border border-slate-700/60">
+                            <div className="font-mono text-[11px] text-cyan-300 font-semibold bg-slate-800/80 px-2 py-0.5 rounded border border-slate-700/60 w-fit">
                               {task.corridor_id}
-                            </span>
+                            </div>
+                            <div className="font-mono text-[10px] text-slate-400 mt-1 flex items-center gap-1">
+                              <MapPin className="w-3 h-3 text-cyan-400 flex-shrink-0" />
+                              <span className="truncate max-w-[140px]">
+                                {task.km_chainage ? `${task.line ? task.line + ' ' : ''}KM ${task.km_chainage}` : (task.location_description || 'KM Offset')}
+                              </span>
+                            </div>
                           </td>
 
                           {/* Duration */}
@@ -402,6 +409,42 @@ export default function TaskTable({ department, departmentLabel, departmentColor
                   <Layers className="w-3.5 h-3.5 text-cyan-400" />
                   Corridor Possession Constraints
                 </h4>
+
+                {/* Railway Location Details */}
+                <div className="p-3.5 rounded-xl bg-slate-900/90 border border-slate-800 space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className="font-mono text-[10px] uppercase tracking-wider text-cyan-400 font-bold flex items-center gap-1.5">
+                      <MapPin className="w-3.5 h-3.5 text-cyan-400" />
+                      Railway Location Identification
+                    </span>
+                    <span className="text-[10px] text-slate-500 font-mono">No GPS Required</span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2 text-[11px]">
+                    <div className="p-2 rounded bg-slate-950/60 border border-slate-800">
+                      <span className="text-slate-400 text-[9px] uppercase font-mono block">Zone / Division</span>
+                      <span className="font-mono font-semibold text-slate-200">
+                        {selectedTask.task.zone || 'CR'} / {selectedTask.task.division || 'Mumbai'} Div
+                      </span>
+                    </div>
+                    <div className="p-2 rounded bg-slate-950/60 border border-slate-800">
+                      <span className="text-slate-400 text-[9px] uppercase font-mono block">Line & KM Chainage</span>
+                      <span className="font-mono font-semibold text-cyan-300">
+                        {selectedTask.task.line || 'UP Line'} @ KM {selectedTask.task.km_chainage || '58/14'}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="p-2 rounded bg-slate-950/60 border border-slate-800 font-mono text-[11px] text-slate-300 flex items-center justify-between">
+                    <span className="text-slate-400 text-[9px] uppercase">Location Summary:</span>
+                    <span className="font-semibold text-slate-200 truncate ml-2">
+                      {selectedTask.task.location_description || `${selectedTask.task.zone || 'CR'} / ${selectedTask.task.corridor_id}`}
+                    </span>
+                  </div>
+                  {selectedTask.task.latitude && selectedTask.task.longitude && (
+                    <div className="text-[10px] font-mono text-slate-400 pt-0.5 flex items-center gap-1">
+                      <span>GPS Coordinates: {selectedTask.task.latitude.toFixed(4)}, {selectedTask.task.longitude.toFixed(4)}</span>
+                    </div>
+                  )}
+                </div>
 
                 <div className="grid grid-cols-2 gap-2.5">
                   <div className="p-2.5 rounded-lg bg-slate-900/60 border border-slate-800">

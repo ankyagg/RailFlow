@@ -135,6 +135,17 @@ def create_task(req: CreateTaskRequest):
     crew_type = req.required_crew_type or default_crew
     block_type = req.required_block_type or default_block
 
+    # Format railway location summary string if not provided
+    loc_desc = req.location_description
+    if not loc_desc:
+        loc_parts = []
+        if req.zone: loc_parts.append(f"Zone: {req.zone}")
+        if req.division: loc_parts.append(f"Div: {req.division}")
+        if req.section: loc_parts.append(f"Sec: {req.section}")
+        if req.line: loc_parts.append(req.line)
+        if req.km_chainage: loc_parts.append(f"KM {req.km_chainage}")
+        loc_desc = " | ".join(loc_parts) if loc_parts else f"KM Offset on {req.corridor_id}"
+
     new_task = MaintenanceTask(
         task_id=task_id,
         source_system=source_sys,
@@ -162,6 +173,14 @@ def create_task(req: CreateTaskRequest):
         required_equipment_ids=[],
         dependency_ids=[],
         status="OPEN",
+        zone=req.zone,
+        division=req.division,
+        section=req.section or req.corridor_id,
+        line=req.line,
+        km_chainage=req.km_chainage,
+        latitude=req.latitude,
+        longitude=req.longitude,
+        location_description=loc_desc,
     )
 
     # Compute immediate priority

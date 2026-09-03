@@ -57,3 +57,63 @@ def get_candidate_windows(
         "windows": [w.model_dump() for w in windows],
         "goods_forecasts": corridor_goods,
     }
+
+
+@router.post("/recompute", summary="Force-recompute availability for a corridor (clears cache)")
+def recompute_availability(
+    corridor_id: str = Query(..., description="Target corridor ID"),
+    target_date: Optional[date] = Query(None, description="Target date (default: first planning day)"),
+    min_duration: int = Query(60, ge=30, le=480, description="Minimum window duration in minutes"),
+):
+    """
+    Clears the COA traffic cache for the given corridor, reloads train movements
+    from timetable patterns, and recomputes candidate windows. Forces fresh computation
+    regardless of cached state.
+    """
+    from app.api.data import clear_coa_cache_for_corridor, ensure_coa_traffic_for_corridor, get_data_store
+
+    # Clear stale cache
+    clear_coa_cache_for_corridor(corridor_id)
+
+    # Reload from source
+    ensure_coa_traffic_for_corridor(corridor_id)
+
+    store = get_data_store()
+    movements = store.get("movements", [])
+    goods = store.get("goods_forecasts", [])
+
+    if not target_date:
+        target_date = date(2026, 9, 8)
+
+    windows = compute_candidate_windows(
+        corridor_id=corridor_id,
+        target_date=target_date,
+        train_movements=movements,
+        goods_forecasts=goods,
+        min_duration_minutes=min_duration,
+    )
+
+    corridor_movements = [
+        m for m in movements
+        if m.corridor_id == corridor_id and m.service_date == target_date
+    ]
+
+    corridor_goods = [
+        g.model_dump() for g in goods
+        if g.corridor_id == corridor_id and (g.service_date == target_date or g.window_start.date() == target_date)
+    ]
+
+    from app.api.trains import _enrich_movement
+    trains = store.get("trains", [])
+    train_map = {t.train_id: t for t in trains}
+
+    return {
+        "corridor_id": corridor_id,
+        "target_date": target_date.isoformat(),
+        "min_duration_minutes": min_duration,
+        "recomputed": True,
+        "count": len(windows),
+        "windows": [w.model_dump() for w in windows],
+        "movements": [_enrich_movement(m, train_map) for m in corridor_movements],
+        "goods_forecasts": corridor_goods,
+    }

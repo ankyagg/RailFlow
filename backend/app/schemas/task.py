@@ -69,6 +69,16 @@ class MaintenanceTask(BaseModel):
     # Status
     status: TaskStatus = TaskStatus.OPEN
 
+    # Railway location details (Zone, Division, Section, Line, KM/Chainage)
+    zone: Optional[str] = Field(None, description="Railway Zone e.g. CR, WR, KR")
+    division: Optional[str] = Field(None, description="Railway Division e.g. Mumbai, Pune")
+    section: Optional[str] = Field(None, description="Railway Section e.g. Kalyan - Kasara")
+    line: Optional[str] = Field(None, description="Track Line e.g. UP Line, DOWN Line")
+    km_chainage: Optional[str] = Field(None, description="Railway KM Marker & Chainage offset e.g. 12/4")
+    latitude: Optional[float] = Field(None, description="Optional GPS Latitude")
+    longitude: Optional[float] = Field(None, description="Optional GPS Longitude")
+    location_description: Optional[str] = Field(None, description="Full formatted location summary")
+
     # Priority score (computed by priority engine, not set at ingestion)
     priority_score: Optional[float] = Field(None, ge=0, le=100)
 
@@ -79,7 +89,7 @@ class MaintenanceTask(BaseModel):
             "source_record_id": "TMS-RAW-00101",
             "department": "ENGINEERING",
             "asset_id": "AST-ENG-001",
-            "corridor_id": "COR-KYN-KSRA",
+            "corridor_id": "CR-KYN-KSRA",
             "defect_type": "Rail Fracture",
             "severity": "CRITICAL",
             "safety_critical": True,
@@ -92,6 +102,12 @@ class MaintenanceTask(BaseModel):
             "required_block_type": "TRACK",
             "required_crew_type": "P.Way Gang",
             "required_crew_count": 8,
+            "zone": "CR",
+            "division": "Mumbai",
+            "section": "Kalyan – Kasara",
+            "line": "UP Line",
+            "km_chainage": "58/14",
+            "location_description": "CR / Mumbai Div / Kalyan – Kasara / UP Line @ KM 58/14",
             "status": "OPEN",
         }
     ]}}
@@ -116,4 +132,13 @@ class CreateTaskRequest(BaseModel):
     power_isolation_required: bool = False
     required_crew_type: Optional[str] = None
     required_crew_count: int = Field(4, ge=1)
-    location_description: Optional[str] = None
+    # Railway Location Reporting Fields
+    zone: Optional[str] = Field(None, description="Railway Zone e.g. CR, WR, KR")
+    division: Optional[str] = Field(None, description="Railway Division e.g. Mumbai, Pune")
+    section: Optional[str] = Field(None, description="Railway Section e.g. Kalyan – Kasara")
+    line: Optional[str] = Field(None, description="Track Line e.g. UP Line, DOWN Line")
+    km_chainage: Optional[str] = Field(None, description="Railway KM Marker & Chainage offset e.g. 12/4")
+    latitude: Optional[float] = Field(None, description="Optional GPS Latitude")
+    longitude: Optional[float] = Field(None, description="Optional GPS Longitude")
+    location_description: Optional[str] = Field(None, description="Custom location text summary")
+

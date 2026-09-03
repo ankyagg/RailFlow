@@ -23,12 +23,19 @@ interface CreateTaskModalProps {
 }
 
 const PILOT_CORRIDORS = [
-  { id: 'COR-KYN-KSRA', name: 'Kalyan – Kasara (Central Railway)' },
-  { id: 'COR-KYN-KJT', name: 'Kalyan – Karjat (Central Railway)' },
-  { id: 'COR-CSTM-TNA', name: 'CSMT – Thane (Central Railway)' },
-  { id: 'COR-BRC-ADI', name: 'Vadodara – Ahmedabad (Western Railway)' },
-  { id: 'COR-NDLS-AGC', name: 'New Delhi – Agra Cantt (Northern Railway)' },
+  { id: 'WR-BDTS-BVI', name: 'Mumbai Bandra – Borivali (Western Railway)' },
+  { id: 'CR-PNVL-ROHA', name: 'Panvel – Roha (Central Railway)' },
+  { id: 'KR-KUDL-SWV', name: 'Kudal – Sawantwadi Road (Konkan Railway)' },
+  { id: 'CR-KRD-STR', name: 'Karad – Satara (Central Railway)' },
+  { id: 'CR-MRJ-SLI', name: 'Miraj – Sangli (Central Railway)' },
+  { id: 'WR-BVI-VR', name: 'Borivali – Virar (Western Railway)' },
+  { id: 'CR-PNVL-RN', name: 'Panvel – Ratnagiri (Central Railway)' },
+  { id: 'KR-KKW-RN', name: 'Kankavali – Ratnagiri (Konkan Railway)' },
 ];
+
+const ZONES = ['CR', 'WR', 'KR', 'NR', 'SR', 'SECR', 'SCR', 'SWR', 'ER', 'ECR', 'NWR'];
+const DIVISIONS = ['Mumbai', 'Pune', 'Solapur', 'Vadodara', 'Ratnagiri', 'Karwar', 'Delhi', 'Chennai', 'Nagpur', 'Bhopal'];
+const LINES = ['UP Line', 'DOWN Line', 'Single Line', '3rd Line / Goods', '4th Line'];
 
 const PRESET_DEFECTS: Record<string, string[]> = {
   ENGINEERING: [
@@ -77,7 +84,17 @@ export default function CreateTaskModal({
   const [defectType, setDefectType] = useState('');
   const [customDefect, setCustomDefect] = useState('');
   const [corridorId, setCorridorId] = useState(PILOT_CORRIDORS[0].id);
-  const [locationDesc, setLocationDesc] = useState('KM 58/14 UP Line');
+
+  // Railway Location Reporting Fields
+  const [zone, setZone] = useState('CR');
+  const [division, setDivision] = useState('Mumbai');
+  const [section, setSection] = useState('Kalyan – Kasara');
+  const [line, setLine] = useState('UP Line');
+  const [kmChainage, setKmChainage] = useState('58/14');
+  const [showGPS, setShowGPS] = useState(false);
+  const [latitude, setLatitude] = useState('');
+  const [longitude, setLongitude] = useState('');
+
   const [severity, setSeverity] = useState('HIGH');
   const [safetyCritical, setSafetyCritical] = useState(false);
   const [durationMinutes, setDurationMinutes] = useState(90);
@@ -89,6 +106,8 @@ export default function CreateTaskModal({
   const [error, setError] = useState<string | null>(null);
 
   if (!isOpen) return null;
+
+  const formattedLocationPreview = `${zone} / ${division} Div / ${section} / ${line} @ KM ${kmChainage}`;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -115,7 +134,16 @@ export default function CreateTaskModal({
         power_isolation_required: powerIsolation,
         required_crew_type: DEFAULT_CREWS[department],
         required_crew_count: Number(crewCount),
-        location_description: locationDesc,
+
+        // Railway-style location details
+        zone,
+        division,
+        section,
+        line,
+        km_chainage: kmChainage,
+        latitude: latitude ? parseFloat(latitude) : null,
+        longitude: longitude ? parseFloat(longitude) : null,
+        location_description: formattedLocationPreview,
       });
 
       onTaskCreated();
@@ -228,39 +256,181 @@ export default function CreateTaskModal({
             />
           </div>
 
-          {/* Corridor & Location Details */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <label className="font-semibold text-slate-300 block mb-1.5 font-mono uppercase text-[11px]">
-                Target Corridor
-              </label>
-              <select
-                value={corridorId}
-                onChange={(e) => setCorridorId(e.target.value)}
-                className="w-full px-3.5 py-2 rounded-lg bg-slate-900 border border-slate-800 text-slate-200 focus:outline-none focus:border-cyan-500/60"
-              >
-                {PILOT_CORRIDORS.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.id} — {c.name}
-                  </option>
-                ))}
-              </select>
+          {/* Railway Location Reporting Section */}
+          <div className="p-4 rounded-xl bg-slate-900/90 border border-slate-800 space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-800 pb-2">
+              <span className="font-mono text-[11px] uppercase tracking-wider text-cyan-400 font-bold flex items-center gap-1.5">
+                <MapPin className="w-3.5 h-3.5 text-cyan-400" />
+                Railway Location Reporting (Zone / Div / Line / KM Chainage)
+              </span>
+              <span className="text-[10px] text-slate-400 font-mono">
+                Route Identifier • No GPS required
+              </span>
             </div>
 
-            <div>
-              <label className="font-semibold text-slate-300 block mb-1.5 font-mono uppercase text-[11px]">
-                Chainage / Location Detail
-              </label>
-              <div className="relative">
-                <MapPin className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+            {/* Target Corridor & Section */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div>
+                <label className="font-semibold text-slate-300 block mb-1 font-mono text-[10px] uppercase">
+                  Target Corridor
+                </label>
+                <select
+                  value={corridorId}
+                  onChange={(e) => {
+                    setCorridorId(e.target.value);
+                    const selectedCorr = PILOT_CORRIDORS.find(c => c.id === e.target.value);
+                    if (selectedCorr) {
+                      const prefix = e.target.value.split('-')[0];
+                      if (ZONES.includes(prefix)) setZone(prefix);
+                      setSection(selectedCorr.name.split(' (')[0]);
+                    }
+                  }}
+                  className="w-full px-3 py-1.5 rounded-lg bg-slate-950 border border-slate-800 text-slate-200 text-xs focus:outline-none focus:border-cyan-500/60"
+                >
+                  {PILOT_CORRIDORS.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.id} — {c.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="font-semibold text-slate-300 block mb-1 font-mono text-[10px] uppercase">
+                  Railway Section (From – To)
+                </label>
                 <input
                   type="text"
-                  value={locationDesc}
-                  onChange={(e) => setLocationDesc(e.target.value)}
-                  placeholder="e.g. KM 58/14 - KM 58/20 UP Line"
-                  className="w-full pl-9 pr-3 py-2 rounded-lg bg-slate-900 border border-slate-800 text-slate-200 focus:outline-none focus:border-cyan-500/60"
+                  value={section}
+                  onChange={(e) => setSection(e.target.value)}
+                  placeholder="e.g. Kalyan – Kasara"
+                  className="w-full px-3 py-1.5 rounded-lg bg-slate-950 border border-slate-800 text-slate-200 text-xs focus:outline-none focus:border-cyan-500/60"
                 />
               </div>
+            </div>
+
+            {/* Railway Administrative Hierarchy & Track Info */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label className="font-semibold text-slate-300 block mb-1 font-mono text-[10px] uppercase">
+                  Railway Zone
+                </label>
+                <select
+                  value={zone}
+                  onChange={(e) => setZone(e.target.value)}
+                  className="w-full px-3 py-1.5 rounded-lg bg-slate-950 border border-slate-800 text-slate-200 text-xs focus:outline-none focus:border-cyan-500/60 font-mono"
+                >
+                  {ZONES.map((z) => (
+                    <option key={z} value={z}>
+                      {z} — {z === 'CR' ? 'Central' : z === 'WR' ? 'Western' : z === 'KR' ? 'Konkan' : z === 'NR' ? 'Northern' : z} Railway
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="font-semibold text-slate-300 block mb-1 font-mono text-[10px] uppercase">
+                  Railway Division
+                </label>
+                <select
+                  value={division}
+                  onChange={(e) => setDivision(e.target.value)}
+                  className="w-full px-3 py-1.5 rounded-lg bg-slate-950 border border-slate-800 text-slate-200 text-xs focus:outline-none focus:border-cyan-500/60 font-mono"
+                >
+                  {DIVISIONS.map((d) => (
+                    <option key={d} value={d}>
+                      {d} Division
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="font-semibold text-slate-300 block mb-1 font-mono text-[10px] uppercase">
+                  Track Line
+                </label>
+                <select
+                  value={line}
+                  onChange={(e) => setLine(e.target.value)}
+                  className="w-full px-3 py-1.5 rounded-lg bg-slate-950 border border-slate-800 text-slate-200 text-xs focus:outline-none focus:border-cyan-500/60 font-mono"
+                >
+                  {LINES.map((l) => (
+                    <option key={l} value={l}>
+                      {l}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            {/* Route Identifier: KM & Chainage (Telegraph Post Offset) */}
+            <div>
+              <div className="flex items-center justify-between mb-1">
+                <label className="font-semibold text-slate-300 font-mono text-[10px] uppercase">
+                  KM / Chainage Marker (Telegraph Post Offset)
+                </label>
+                <span className="text-[10px] text-slate-400 font-mono">
+                  Format: KM/TP e.g. <span className="text-cyan-400">12/4</span> or <span className="text-cyan-400">58/14</span>
+                </span>
+              </div>
+              <input
+                type="text"
+                value={kmChainage}
+                onChange={(e) => setKmChainage(e.target.value)}
+                placeholder="e.g. 58/14 or KM 102/8-12"
+                className="w-full px-3.5 py-2 rounded-lg bg-slate-950 border border-slate-800 text-cyan-300 font-mono text-xs focus:outline-none focus:border-cyan-500/60"
+              />
+            </div>
+
+            {/* Live Location Preview Badge */}
+            <div className="p-2.5 rounded-lg bg-slate-950/80 border border-cyan-500/20 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-cyan-500/10 text-cyan-400 border border-cyan-500/30">
+                  RAILWAY LOCATION PREVIEW
+                </span>
+                <span className="font-mono text-xs font-semibold text-slate-200">
+                  {formattedLocationPreview}
+                </span>
+              </div>
+            </div>
+
+            {/* Optional GPS Collapsible Toggle */}
+            <div className="pt-1">
+              <button
+                type="button"
+                onClick={() => setShowGPS(!showGPS)}
+                className="text-[11px] text-slate-400 hover:text-cyan-400 font-mono flex items-center gap-1.5 transition-colors"
+              >
+                <span>{showGPS ? '▼ Hide Optional GPS Coordinates' : '▶ Add Optional GPS Coordinates (Lat / Lng)'}</span>
+                <span className="text-[9px] px-1.5 py-0.2 rounded bg-slate-800 text-slate-400">Optional</span>
+              </button>
+
+              {showGPS && (
+                <div className="grid grid-cols-2 gap-3 mt-2 p-3 rounded-lg bg-slate-950/60 border border-slate-800">
+                  <div>
+                    <label className="text-[10px] font-mono text-slate-400 block mb-1">Latitude (Optional)</label>
+                    <input
+                      type="number"
+                      step="any"
+                      placeholder="e.g. 19.1824"
+                      value={latitude}
+                      onChange={(e) => setLatitude(e.target.value)}
+                      className="w-full px-2.5 py-1.5 rounded bg-slate-900 border border-slate-800 text-slate-200 font-mono text-xs focus:outline-none focus:border-cyan-500/60"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[10px] font-mono text-slate-400 block mb-1">Longitude (Optional)</label>
+                    <input
+                      type="number"
+                      step="any"
+                      placeholder="e.g. 72.8421"
+                      value={longitude}
+                      onChange={(e) => setLongitude(e.target.value)}
+                      className="w-full px-2.5 py-1.5 rounded bg-slate-900 border border-slate-800 text-slate-200 font-mono text-xs focus:outline-none focus:border-cyan-500/60"
+                    />
+                  </div>
+                </div>
+              )}
             </div>
           </div>
 

@@ -34,6 +34,14 @@ export interface MaintenanceTask {
   dependency_ids: string[];
   status: TaskStatus;
   priority_score: number | null;
+  zone?: string;
+  division?: string;
+  section?: string;
+  line?: string;
+  km_chainage?: string;
+  latitude?: number | null;
+  longitude?: number | null;
+  location_description?: string;
 }
 
 export interface PlannedBlock {
