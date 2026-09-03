@@ -256,13 +256,15 @@ _cached_scaler = None
 
 
 def _load_model():
-    """Load persisted model + scaler (lazy, cached in-process)."""
+    """Load a persisted model, or allow callers to use the rule-based fallback.
+
+    Model training must only be initiated by the explicit ML training endpoint.
+    Scheduling, health checks, and field reporting cannot wait for optional ML.
+    """
     global _cached_model, _cached_scaler
     if _cached_model is None:
         if not os.path.exists(_MODEL_PATH):
-            trained = train_model()
-            if not trained:
-                return None, None
+            return None, None
         _cached_model = joblib.load(_MODEL_PATH)
         _cached_scaler = joblib.load(_SCALER_PATH)
     return _cached_model, _cached_scaler

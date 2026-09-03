@@ -73,6 +73,39 @@ def _duration_minutes(dep_str: str, arr_str: str, dep_day: int, arr_day: int) ->
     return max(10, min(mins, 480))
 
 
+# ── Railway Network Station Lines for Segment Resolution ───────────────────
+_WR_LINE = [
+    "CCG", "MEL", "CYR", "GTR", "BCT", "MX", "PL", "PBHV", "DDR", "MRU",
+    "MM", "BA", "BDTS", "KHAR", "STC", "VLP", "ADH", "JOS", "RMAR", "GMN",
+    "MDD", "KILE", "BVI", "DIC", "MIRA", "BYR", "NIG", "NG", "BSR", "NSP",
+    "VR", "VTN", "SAH", "KLV", "PLG", "UOI", "BOR", "VGN", "DRD"
+]
+_CR_MAIN = [
+    "CSMT", "CSTM", "MSD", "SNRD", "BY", "CHG", "CRD", "PR", "DR", "MTN",
+    "SIN", "CLA", "VVH", "GC", "VK", "KJMG", "BND", "NHU", "MLND", "TNA",
+    "KLVA", "MBQ", "DIVA", "KOPR", "DI", "THK", "KYN"
+]
+_CR_KSRA = ["KYN", "SHAD", "ABH", "TLA", "KDV", "VAS", "ASO", "ATG", "THS", "KE", "OMB", "KSRA", "IGP"]
+_CR_KJT = ["KYN", "VLDI", "ULNR", "AMBR", "BUD", "VGI", "SHLU", "NRL", "BVS", "KJT"]
+_CR_ROHA = ["PNVL", "SMNE", "RSYI", "APTA", "JITE", "HMRR", "PEN", "KASU", "NGTN", "NIDI", "ROHA"]
+_KR_LINE = [
+    "ROHA", "KOL", "INP", "MNI", "GNO", "VEER", "SAPE", "KFD", "VINH", "DWV",
+    "KLMG", "KHED", "ANO", "CHI", "KMAH", "SVX", "AVRD", "SGR", "UKC", "BLSA",
+    "RN", "NIV", "ADVI", "VID", "RAJP", "VBW", "NAN", "KKW", "SNDD", "KUDL",
+    "ZARP", "SWV", "MADR", "PERN", "THVM", "KRMI", "MAO"
+]
+_CR_PUNE_MRJ = [
+    "PUNE", "SSV", "HDP", "MJAC", "FSG", "SSPD", "ALN", "SHIV", "JJR", "WLH",
+    "NIRA", "LNN", "JSV", "MSR", "SLP", "WTR", "PLV", "KRG", "STR", "RMP",
+    "TAZ", "MNGD", "KRD", "SIW", "SNE", "BVQ", "TKR", "KOV", "ANQ", "BVNR",
+    "TAV", "MDVR", "SLI", "VRB", "MRJ"
+]
+_ALL_NETWORK_LINES = [_WR_LINE, _CR_MAIN, _CR_KSRA, _CR_KJT, _CR_ROHA, _KR_LINE, _CR_PUNE_MRJ]
+_STATION_ALIASES = {"MMCT": "BCT", "CSTM": "CSMT", "BDTS": "BA"}
+
+_patterns_cache: Optional[Dict[str, List[dict]]] = None
+
+
 class COALoader:
     """
     Loads real Indian Railways COA train traffic data.
@@ -92,6 +125,7 @@ class COALoader:
             base_dir = Path(__file__).resolve().parents[3]
             dataset_path = base_dir / "data" / "raw" / "train_schedule_india.csv"
         self.dataset_path = Path(dataset_path)
+        self.patterns_path = self.dataset_path.parent / "timetable_patterns_combined.csv"
         self.corridor_map = corridor_map or CORRIDOR_STATIONS
 
     def is_available(self) -> bool:
@@ -101,6 +135,9 @@ class COALoader:
         return {
             "dataset_path": str(self.dataset_path),
             "csv_exists": self.dataset_path.exists(),
+            "exists": self.dataset_path.exists(),  # backwards-compatible alias
+            "timetable_patterns_path": str(self.patterns_path),
+            "timetable_patterns_exists": self.patterns_path.exists(),
             "railradar_configured": bool(os.environ.get("RAILRADAR_API_KEY")),
         }
 
@@ -201,6 +238,225 @@ class COALoader:
             f"{len(movements)} movements across {len(self.corridor_map)} corridors"
         )
         return trains, movements
+
+    # ── Corridor timetable-pattern CSV path ────────────────────────────────
+
+    @staticmethod
+    def _runs_on_service_date(days_of_week: str, service_date: date) -> bool:
+        """Interpret Indian Railways-style weekday digits (1=Mon … 7=Sun)."""
+        configured_days = {int(digit) for digit in (days_of_week or "") if digit in "1234567"}
+        return not configured_days or (service_date.weekday() + 1) in configured_days
+
+    def _get_patterns_by_corridor(self) -> Dict[str, List[dict]]:
+        """Load and index timetable_patterns_combined.csv by corridor_id (cached in memory)."""
+        global _patterns_cache
+        if _patterns_cache is not None:
+            return _patterns_cache
+
+        if not self.patterns_path.exists():
+            _patterns_cache = {}
+            return _patterns_cache
+
+        from collections import defaultdict
+        by_cid = defaultdict(list)
+        try:
+            with self.patterns_path.open(newline="", encoding="utf-8") as handle:
+                reader = csv.DictReader(handle)
+                for row in reader:
+                    cid = (row.get("corridor_id") or "").strip()
+                    if cid:
+                        by_cid[cid].append(row)
+        except Exception as err:
+            logger.error("Error reading timetable pattern CSV: %s", err)
+
+        _patterns_cache = dict(by_cid)
+        logger.info("Indexed %d pattern corridors from %s", len(_patterns_cache), self.patterns_path.name)
+        return _patterns_cache
+
+    def _resolve_pattern_corridors(self, target_corridor_id: str, available_cids: set[str]) -> set[str]:
+        """Resolve all pattern corridor_ids in the CSV that belong to target_corridor_id."""
+        matches: set[str] = set()
+        if target_corridor_id in available_cids:
+            matches.add(target_corridor_id)
+
+        from_stn, to_stn = None, None
+        if target_corridor_id in self.corridor_map:
+            from_stn, to_stn = self.corridor_map[target_corridor_id]
+        else:
+            parts = target_corridor_id.split("-")
+            if len(parts) >= 3:
+                from_stn, to_stn = parts[1], parts[2]
+
+        if not from_stn or not to_stn:
+            return matches
+
+        s1_al = _STATION_ALIASES.get(from_stn, from_stn)
+        s2_al = _STATION_ALIASES.get(to_stn, to_stn)
+
+        for prefix in ["WR", "CR", "KR", "COR", "SECR", "SCR", "SWR", "NR", "NWR"]:
+            for sA, sB in [(from_stn, to_stn), (to_stn, from_stn), (s1_al, s2_al), (s2_al, s1_al)]:
+                cand = f"{prefix}-{sA}-{sB}"
+                if cand in available_cids:
+                    matches.add(cand)
+
+        for line in _ALL_NETWORK_LINES:
+            if s1_al in line and s2_al in line:
+                i1 = line.index(s1_al)
+                i2 = line.index(s2_al)
+                span_stns = set(line[min(i1, i2):max(i1, i2) + 1])
+                if "BCT" in span_stns: span_stns.add("MMCT")
+                if "CSMT" in span_stns: span_stns.add("CSTM")
+                if "BA" in span_stns: span_stns.add("BDTS")
+
+                for cid in available_cids:
+                    p = cid.split("-")
+                    if len(p) >= 3 and p[1] in span_stns and p[2] in span_stns:
+                        matches.add(cid)
+                break
+
+        return matches
+
+    def _load_via_timetable_patterns(
+        self,
+        base_date: date,
+        days: int,
+        corridor_ids: Optional[set[str]] = None,
+    ) -> Tuple[List[Train], List[TrainMovement]]:
+        """Load corridor occupancy from timetable_patterns_combined.csv.
+
+        Resolves direct and multi-segment corridors, compiling clean,
+        accurate movements for suburban local trains and express services.
+        """
+        if not self.patterns_path.exists():
+            return [], []
+
+        from collections import defaultdict
+        from app.integrations.railradar_client import infer_priority_from_railradar
+
+        patterns_by_cid = self._get_patterns_by_corridor()
+        if not patterns_by_cid:
+            return [], []
+
+        available_cids = set(patterns_by_cid.keys())
+        target_corridors = corridor_ids if corridor_ids is not None else set(self.corridor_map.keys())
+
+        train_dict: Dict[str, Train] = {}
+        movements: List[TrainMovement] = []
+        mov_counter = 1
+
+        for target_cid in target_corridors:
+            matched_cids = self._resolve_pattern_corridors(target_cid, available_cids)
+            if not matched_cids:
+                continue
+
+            # Group matching rows for this corridor by train_no
+            train_rows: Dict[str, List[dict]] = defaultdict(list)
+            for c in matched_cids:
+                for row in patterns_by_cid[c]:
+                    train_rows[row["train_no"]].append(row)
+
+            for train_no, rows in train_rows.items():
+                first_row = rows[0]
+                train_name = (first_row.get("train_name") or f"Train {train_no}").strip()
+                source_type = (first_row.get("train_type") or "").strip().upper()
+                train_id = f"TR-PAT-{train_no}"
+
+                if train_id not in train_dict:
+                    if source_type == "LOCAL":
+                        t_label, p_class, p_weight = "Suburban Local", "MEDIUM", 4.5
+                    elif source_type == "PASSENGER":
+                        t_label, p_class, p_weight = "Passenger", "MEDIUM", 4.0
+                    elif source_type == "EXPRESS":
+                        t_label, p_class, p_weight = "Express", "HIGH", 6.5
+                    elif source_type == "SUPERFAST":
+                        t_label, p_class, p_weight = "Superfast", "HIGH", 7.5
+                    elif source_type == "MAIL":
+                        t_label, p_class, p_weight = "Mail Express", "HIGH", 7.0
+                    else:
+                        t_label, p_class, p_weight = infer_priority_from_railradar(source_type, train_name)
+
+                    train_dict[train_id] = Train(
+                        train_id=train_id,
+                        train_no=train_no,
+                        train_name=train_name,
+                        train_type=t_label,
+                        priority_class=p_class,
+                        priority_weight=p_weight,
+                    )
+
+                # Filter valid time rows
+                valid_rows = [
+                    r for r in rows
+                    if _parse_hhmm(r.get("entry_time") or "") and _parse_hhmm(r.get("exit_time") or "")
+                ]
+                if not valid_rows:
+                    continue
+
+                # Chronological bounds for this train within this corridor
+                entry_time = _parse_hhmm(valid_rows[0]["entry_time"])
+                exit_time = _parse_hhmm(valid_rows[-1]["exit_time"])
+
+                # Determine direction: map station A->B to UP / DOWN
+                direction_str = (valid_rows[0].get("direction") or "").upper()
+                if "->" in direction_str:
+                    parts = direction_str.split("->")
+                    from_s = _STATION_ALIASES.get(parts[0].strip(), parts[0].strip())
+                    to_s = _STATION_ALIASES.get(parts[1].strip(), parts[1].strip())
+                    is_down = False
+                    for line in _ALL_NETWORK_LINES:
+                        if from_s in line and to_s in line:
+                            is_down = line.index(from_s) > line.index(to_s)
+                            break
+                    direction = Direction.DOWN if is_down else Direction.UP
+                elif "UP" in direction_str:
+                    direction = Direction.UP
+                else:
+                    direction = Direction.DOWN
+
+                days_spec = valid_rows[0].get("days_of_week") or "1234567"
+
+                for day_offset in range(days):
+                    service_date = base_date + timedelta(days=day_offset)
+                    if not self._runs_on_service_date(days_spec, service_date):
+                        continue
+
+                    entry_dt = datetime.combine(service_date, entry_time)
+                    exit_dt = datetime.combine(service_date, exit_time)
+                    if exit_dt <= entry_dt:
+                        exit_dt += timedelta(days=1)
+
+                    # Cap excessive duration (crossing midnight anomalies) to max 180 mins
+                    dur_mins = int((exit_dt - entry_dt).total_seconds() / 60)
+                    if dur_mins > 180:
+                        exit_dt = entry_dt + timedelta(minutes=45)
+
+                    movements.append(TrainMovement(
+                        movement_id=f"MOV-PAT-{mov_counter:07d}",
+                        train_id=train_id,
+                        corridor_id=target_cid,
+                        service_date=service_date,
+                        direction=direction,
+                        entry_time=entry_dt,
+                        exit_time=exit_dt,
+                        source=SourceSystem.COA,
+                    ))
+                    mov_counter += 1
+
+        logger.info(
+            "Timetable pattern COA loader: %d unique trains, %d movements across %d corridors",
+            len(train_dict), len(movements), len(target_corridors)
+        )
+        return list(train_dict.values()), movements
+
+    def load_timetable_patterns_for_corridor(
+        self, corridor_id: str, base_date: date, days: int = 7
+    ) -> Tuple[List[Train], List[TrainMovement]]:
+        """Materialize COA traffic for one selected corridor from timetable_patterns_combined.csv."""
+        return self._load_via_timetable_patterns(
+            base_date=base_date,
+            days=days,
+            corridor_ids={corridor_id},
+        )
 
     # ── CSV fallback path ──────────────────────────────────────────────────
 
@@ -306,14 +562,21 @@ class COALoader:
                 trains, movements = self._load_via_railradar(base_date, days)
                 if trains and movements:
                     return trains, movements
-                logger.warning("RailRadar returned empty data — falling back to CSV")
+                logger.warning("RailRadar returned empty data — falling back to local timetable patterns")
             except Exception as e:
-                logger.warning(f"RailRadar loader failed: {e} — falling back to CSV")
+                logger.warning(f"RailRadar loader failed: {e} — falling back to local timetable patterns")
 
-        # 2. CSV fallback
+        # 2. Local timetable patterns (primary dataset source)
+        trains, movements = self._load_via_timetable_patterns(
+            base_date, days, corridor_ids=set(self.corridor_map.keys())
+        )
+        if trains and movements:
+            return trains, movements
+
+        # 3. Legacy station-level CSV fallback
         trains, movements = self._load_via_csv(base_date, days)
         if trains:
             return trains, movements
 
-        # 3. Caller will fall through to synthetic
+        # 4. Caller will fall through to synthetic
         return [], []

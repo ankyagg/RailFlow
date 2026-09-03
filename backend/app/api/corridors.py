@@ -1,7 +1,7 @@
 """
 Corridors API — serves geodata for the Maharashtra corridor map.
 
-Reads from data/raw/corridors_maharashtra.csv and returns
+Reads from data/raw/corridors_maharashtra_with_locals.csv and returns
 GeoJSON-compatible corridor segments with station lat/lon,
 enriched with live task counts from the in-memory store.
 """
@@ -17,7 +17,7 @@ router = APIRouter()
 _CSV_PATH = os.path.join(
     os.path.dirname(__file__),  # backend/app/api/
     "..", "..", "..",            # → repo root
-    "data", "raw", "corridors_maharashtra.csv",
+    "data", "raw", "corridors_maharashtra_with_locals.csv",
 )
 _CSV_PATH = os.path.abspath(_CSV_PATH)
 
@@ -79,7 +79,7 @@ def _safe_int(v) -> int:
 @router.get("/", summary="List all Maharashtra corridor segments with geodata")
 def list_corridors(state: str = "Maharashtra"):
     """
-    Returns all corridor segments from corridors_maharashtra.csv,
+    Returns all corridor segments from corridors_maharashtra_with_locals.csv,
     enriched with live task counts from the in-memory data store.
     """
     from app.api.data import get_data_store

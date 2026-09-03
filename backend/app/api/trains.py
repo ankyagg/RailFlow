@@ -7,7 +7,7 @@ from typing import Optional
 
 from fastapi import APIRouter, HTTPException, Query
 
-from app.api.data import get_data_store
+from app.api.data import ensure_coa_traffic_for_corridor, get_data_store
 
 router = APIRouter()
 
@@ -34,6 +34,8 @@ def list_movements(
     service_date: Optional[date] = Query(None),
 ):
     store = get_data_store()
+    if corridor_id:
+        ensure_coa_traffic_for_corridor(corridor_id)
     movements = store.get("movements", [])
     trains    = store.get("trains", [])
     train_map = {t.train_id: t for t in trains}

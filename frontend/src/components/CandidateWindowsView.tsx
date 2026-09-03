@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { getCandidateWindows, getTrainMovements } from '../api/client';
+import { getCandidateWindows, getCorridors, getTrainMovements } from '../api/client';
+import type { CorridorSegment } from '../types';
 import {
   Clock,
   CheckCircle2,
@@ -55,25 +56,6 @@ interface GoodsForecastItem {
   confidence: number;
 }
 
-const CORRIDORS = [
-  { id: 'COR-KYN-KSRA', name: 'Kalyan – Kasara (KM 54–74)', zone: 'Central Railway' },
-  { id: 'COR-KYN-KJT', name: 'Kalyan – Karjat (KM 54–82)', zone: 'Central Railway' },
-  { id: 'COR-CSTM-TNA', name: 'CSMT – Thane (KM 0–34)', zone: 'Central Railway' },
-  { id: 'COR-CSMT-KJT', name: 'CSMT – Karjat (KM 0–100)', zone: 'Central Railway' },
-  { id: 'COR-PNVL-ROHA', name: 'Panvel – Roha (KM 0–79)', zone: 'Central / Konkan Railway' },
-  { id: 'COR-SWV-MAO', name: 'Sawantwadi Road – Madgaon (KM 0–78)', zone: 'Konkan Railway' },
-  { id: 'COR-PUNE-MRJ', name: 'Pune – Miraj (KM 0–279)', zone: 'Central Railway' },
-  { id: 'COR-BRC-ADI', name: 'Vadodara – Ahmedabad (KM 0–100)', zone: 'Western Railway' },
-  { id: 'COR-NDLS-AGC', name: 'New Delhi – Agra Cantt (KM 0–188)', zone: 'Northern Railway' },
-  { id: 'COR-NDLS-CNB', name: 'New Delhi – Kanpur Central (KM 0–440)', zone: 'North Central Railway' },
-  { id: 'COR-HWH-MGS', name: 'Howrah – Pt. Deen Dayal Upadhyaya (KM 0–675)', zone: 'Eastern / ECR' },
-  { id: 'COR-HWH-ALD', name: 'Howrah – Prayagraj / Allahabad (KM 0–820)', zone: 'Eastern / NCR' },
-  { id: 'COR-MAS-SBC', name: 'Chennai Central – KSR Bengaluru (KM 0–362)', zone: 'Southern / SWR' },
-  { id: 'COR-MAS-BZA', name: 'Chennai Central – Vijayawada (KM 0–431)', zone: 'Southern / SCR' },
-  { id: 'COR-ADI-JP', name: 'Ahmedabad – Jaipur (KM 0–625)', zone: 'Western / NWR' },
-  { id: 'COR-SWM-JP', name: 'Sawai Madhopur – Jaipur (KM 0–131)', zone: 'North Western Railway' },
-];
-
 const TIME_SLOTS = [
   { id: 'ALL', label: 'All 24 Hours', start: 0, end: 24 },
   { id: 'NIGHT', label: '00:00–06:00 (Night Slot)', start: 0, end: 6 },
@@ -82,8 +64,15 @@ const TIME_SLOTS = [
   { id: 'EVENING', label: '18:00–24:00 (Evening)', start: 18, end: 24 },
 ];
 
+function formatCorridorLabel(corridor: CorridorSegment) {
+  const distance = corridor.length_km === null ? '' : ` · ${corridor.length_km} km`;
+  return `${corridor.from_name} – ${corridor.to_name}${distance} · ${corridor.zone || 'Indian Railways'} [${corridor.corridor_id}]`;
+}
+
 export default function CandidateWindowsView() {
-  const [selectedCorridor, setSelectedCorridor] = useState('COR-KYN-KSRA');
+  const [corridors, setCorridors] = useState<CorridorSegment[]>([]);
+  const [selectedCorridor, setSelectedCorridor] = useState('');
+  const [corridorQuery, setCorridorQuery] = useState('');
   const [selectedDate, setSelectedDate] = useState('2026-09-08');
   const [minDuration, setMinDuration] = useState(30);
   const [viewMode, setViewMode] = useState<'SWIMLANES' | 'HEATMAP'>('SWIMLANES');
@@ -95,7 +84,21 @@ export default function CandidateWindowsView() {
   const [loading, setLoading] = useState(false);
   const [totalCount, setTotalCount] = useState(0);
 
+  useEffect(() => {
+    getCorridors()
+      .then((response) => {
+        const loadedCorridors = (response.corridors || []) as CorridorSegment[];
+        setCorridors(loadedCorridors);
+        if (loadedCorridors.length > 0) {
+          setSelectedCorridor(loadedCorridors[0].corridor_id);
+          setCorridorQuery(formatCorridorLabel(loadedCorridors[0]));
+        }
+      })
+      .catch((error) => console.error('Failed to load Maharashtra corridors:', error));
+  }, []);
+
   const fetchWindowsAndMovements = async () => {
+    if (!selectedCorridor) return;
     setLoading(true);
     try {
       const [winRes, movRes] = await Promise.all([
@@ -123,6 +126,14 @@ export default function CandidateWindowsView() {
   useEffect(() => {
     fetchWindowsAndMovements();
   }, [selectedCorridor, selectedDate, minDuration]);
+
+  const handleCorridorSearch = (value: string) => {
+    setCorridorQuery(value);
+    const matchingCorridor = corridors.find(
+      (corridor) => value === formatCorridorLabel(corridor) || value === corridor.corridor_id,
+    );
+    if (matchingCorridor) setSelectedCorridor(matchingCorridor.corridor_id);
+  };
 
   const totalMinutes = windows.reduce((sum, w) => sum + w.duration_minutes, 0);
   const totalHours = (totalMinutes / 60).toFixed(1);
@@ -198,17 +209,23 @@ export default function CandidateWindowsView() {
           <label className="block text-[11px] font-medium text-slate-400 mb-1.5 uppercase tracking-wider font-mono">
             Select Indian Railways Corridor
           </label>
-          <select
-            value={selectedCorridor}
-            onChange={(e) => setSelectedCorridor(e.target.value)}
+          <input
+            type="search"
+            list="maharashtra-corridors"
+            value={corridorQuery}
+            onChange={(e) => handleCorridorSearch(e.target.value)}
+            placeholder={corridors.length ? 'Search a corridor or station…' : 'Loading corridors…'}
+            disabled={!corridors.length}
             className="w-full bg-slate-900/90 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white font-medium focus:border-emerald-500 focus:outline-none"
-          >
-            {CORRIDORS.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name} ({c.zone})
-              </option>
+          />
+          <datalist id="maharashtra-corridors">
+            {corridors.map((corridor) => (
+              <option key={corridor.corridor_id} value={formatCorridorLabel(corridor)} />
             ))}
-          </select>
+          </datalist>
+          <p className="mt-1 text-[10px] text-slate-500">
+            {corridors.length ? `${corridors.length} Maharashtra corridor segments from the COA reference dataset` : 'Loading COA reference dataset…'}
+          </p>
         </div>
 
         {/* Target Date Selection */}

@@ -3,6 +3,8 @@ Data generation endpoint — triggers synthetic data creation and returns the fu
 """
 
 from fastapi import APIRouter
+from datetime import date
+from threading import Lock
 
 from app.generators.seed_generator import SeedGenerator
 
@@ -10,6 +12,8 @@ router = APIRouter()
 
 # In-memory data store (will be replaced by PostgreSQL in later phases)
 _data_store: dict = {}
+_coa_cache_lock = Lock()
+_loaded_coa_corridors: set[str] = set()
 
 
 @router.post("/generate", summary="Generate synthetic pilot dataset")
@@ -23,6 +27,7 @@ def generate_data():
     global _data_store
     gen = SeedGenerator(seed=42)
     _data_store = gen.generate_all()
+    _loaded_coa_corridors.clear()
 
     # Generate timetable and train movements
     from app.generators.timetable_generator import generate_timetable_and_movements
@@ -97,4 +102,37 @@ def get_data_store() -> dict:
     if not _data_store:
         generate_data()
     return _data_store
+
+
+def ensure_coa_traffic_for_corridor(corridor_id: str) -> list:
+    """Load local timetable-pattern traffic when a CSV corridor is selected.
+
+    This lazy cache prevents the 208k-row COA source from delaying startup,
+    but makes its train occupancy available to the traffic and window APIs.
+    """
+    store = get_data_store()
+    with _coa_cache_lock:
+        existing = [m for m in store.get("movements", []) if m.corridor_id == corridor_id]
+        if corridor_id in _loaded_coa_corridors or existing:
+            _loaded_coa_corridors.add(corridor_id)
+            return existing
+
+        from app.generators.coa_loader import COALoader
+
+        loader = COALoader()
+        trains, movements = loader.load_timetable_patterns_for_corridor(
+            corridor_id=corridor_id,
+            base_date=date(2026, 9, 8),
+            days=7,
+        )
+        _loaded_coa_corridors.add(corridor_id)
+        if not movements:
+            return []
+
+        known_train_ids = {train.train_id for train in store.get("trains", [])}
+        store.setdefault("trains", []).extend(
+            train for train in trains if train.train_id not in known_train_ids
+        )
+        store.setdefault("movements", []).extend(movements)
+        return movements
 

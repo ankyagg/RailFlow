@@ -27,7 +27,7 @@ class Settings:
     JWT_EXPIRE_HOURS: int = int(os.environ.get("JWT_EXPIRE_HOURS", "8"))
 
     # ML
-    ML_AUTO_TRAIN: bool = os.environ.get("ML_AUTO_TRAIN", "true").lower() == "true"
+    ML_AUTO_TRAIN: bool = os.environ.get("ML_AUTO_TRAIN", "false").lower() == "true"
 
     @property
     def railradar_headers(self) -> dict:

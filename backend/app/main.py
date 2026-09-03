@@ -14,12 +14,10 @@ from app.api.router import api_router
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """Startup: auto-train ML model if not already trained."""
-    try:
-        from app.ml.failure_risk_model import ensure_model_ready
-        ensure_model_ready()
-    except Exception as e:
-        print(f"[ML] Startup training skipped: {e}")
+    """Start the API without blocking on optional ML model training."""
+    # Failure-risk ML is a stretch feature. Training it here delayed every API
+    # route (including /health and corridor lookup) and made the demo unusable.
+    # The explicit POST /api/ml/train endpoint remains available when wanted.
     yield
 
 

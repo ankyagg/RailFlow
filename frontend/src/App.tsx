@@ -412,7 +412,7 @@ function App() {
                     <span className="text-xs font-bold text-white tracking-tight">Maharashtra Railway Network — Station Urgency Graph</span>
                   </div>
                   <span className="text-[9px] font-mono text-slate-500 px-2 py-0.5 rounded bg-slate-900 border border-slate-800">
-                    LIVE · corridors_maharashtra.csv
+                    LIVE · corridors_maharashtra_with_locals.csv
                   </span>
                 </div>
                 <div className="p-3">

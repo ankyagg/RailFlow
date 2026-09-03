@@ -7,7 +7,7 @@ from typing import Optional
 
 from fastapi import APIRouter, HTTPException, Query
 
-from app.api.data import get_data_store
+from app.api.data import ensure_coa_traffic_for_corridor, get_data_store
 from app.domain.availability import compute_candidate_windows
 
 router = APIRouter()
@@ -28,6 +28,7 @@ def get_candidate_windows(
     if not store:
         raise HTTPException(status_code=404, detail="No data loaded. Call POST /api/data/generate first.")
 
+    ensure_coa_traffic_for_corridor(corridor_id)
     movements = store.get("movements", [])
     goods = store.get("goods_forecasts", [])
 
