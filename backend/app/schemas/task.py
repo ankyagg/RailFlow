@@ -1,0 +1,119 @@
+"""
+MaintenanceTask schema — the unified defect/work record from TMS, SMMS, or TDMS.
+
+This is the core entity that drives the entire planning pipeline.
+Each task carries its source system origin, required resources,
+isolation needs, and the fields the priority engine scores against.
+"""
+
+from datetime import datetime
+from typing import List, Optional
+
+from pydantic import BaseModel, Field
+
+from app.schemas.enums import (
+    BlockType,
+    Department,
+    Severity,
+    SourceSystem,
+    TaskStatus,
+)
+
+
+class MaintenanceTask(BaseModel):
+    """Canonical maintenance task — one defect or work item from any department."""
+
+    task_id: str = Field(..., description="Unique task ID, e.g. TMS-01042")
+    source_system: SourceSystem = Field(..., description="Originating system: TMS | SMMS | TDMS")
+    source_record_id: str = Field(..., description="Original record ID in the source system")
+    department: Department
+    asset_id: str = Field(..., description="Asset this task relates to")
+    corridor_id: str = Field(..., description="Corridor where work is required")
+
+    # Defect description
+    defect_type: str = Field(..., description="e.g. Rail Fracture, Point Machine Overhaul, OHE Inspection")
+    severity: Severity
+    safety_critical: bool = Field(False, description="True if failure poses immediate safety risk")
+
+    # Timing
+    detected_at: datetime
+    due_at: Optional[datetime] = None
+    overdue_days: int = Field(0, ge=0)
+
+    # Risk & impact scores (inputs to priority engine)
+    failure_risk: Optional[int] = Field(None, ge=0, le=100, description="ML failure-risk score, null until Phase 14")
+    operational_impact: int = Field(0, ge=0, le=100, description="Impact on train operations if not fixed")
+
+    # Work requirements
+    estimated_work_minutes: int = Field(..., gt=0)
+    setup_minutes: int = Field(0, ge=0)
+    clearance_minutes: int = Field(0, ge=0)
+
+    # Block & isolation requirements
+    required_block_type: BlockType
+    track_occupation_required: bool = True
+    signal_disconnection_required: bool = False
+    power_isolation_required: bool = False
+
+    # Resource requirements
+    required_crew_type: str = Field(..., description="e.g. P.Way Gang, S&T Crew, OHE Crew")
+    required_crew_count: int = Field(1, ge=1)
+    required_equipment_ids: List[str] = Field(default_factory=list)
+
+    # Dependencies
+    dependency_ids: List[str] = Field(
+        default_factory=list,
+        description="Task IDs that must complete before this task",
+    )
+
+    # Status
+    status: TaskStatus = TaskStatus.OPEN
+
+    # Priority score (computed by priority engine, not set at ingestion)
+    priority_score: Optional[float] = Field(None, ge=0, le=100)
+
+    model_config = {"json_schema_extra": {"examples": [
+        {
+            "task_id": "TMS-00101",
+            "source_system": "TMS",
+            "source_record_id": "TMS-RAW-00101",
+            "department": "ENGINEERING",
+            "asset_id": "AST-ENG-001",
+            "corridor_id": "COR-KYN-KSRA",
+            "defect_type": "Rail Fracture",
+            "severity": "CRITICAL",
+            "safety_critical": True,
+            "detected_at": "2026-09-01T08:30:00",
+            "overdue_days": 0,
+            "operational_impact": 90,
+            "estimated_work_minutes": 120,
+            "setup_minutes": 15,
+            "clearance_minutes": 10,
+            "required_block_type": "TRACK",
+            "required_crew_type": "P.Way Gang",
+            "required_crew_count": 8,
+            "status": "OPEN",
+        }
+    ]}}
+
+
+class CreateTaskRequest(BaseModel):
+    """Payload for submitting a new field defect/maintenance demand from TMS, SMMS, or TDMS."""
+
+    department: Department
+    defect_type: str
+    corridor_id: str
+    asset_id: Optional[str] = None
+    severity: Severity = Severity.MEDIUM
+    safety_critical: bool = False
+    estimated_work_minutes: int = Field(60, gt=0)
+    setup_minutes: int = Field(15, ge=0)
+    clearance_minutes: int = Field(10, ge=0)
+    operational_impact: int = Field(50, ge=0, le=100)
+    required_block_type: Optional[BlockType] = None
+    track_occupation_required: bool = True
+    signal_disconnection_required: bool = False
+    power_isolation_required: bool = False
+    required_crew_type: Optional[str] = None
+    required_crew_count: int = Field(4, ge=1)
+    location_description: Optional[str] = None

@@ -1,0 +1,713 @@
+import React, { useState, useEffect, useRef } from 'react';
+import {
+  Cpu, Play, Clock, Calendar, Filter, BarChart3, Info,
+  TrendingUp, Sparkles, Zap, Wrench, Radio, AlertTriangle,
+  CheckCircle2, XCircle, ChevronDown, ChevronUp, Activity,
+  ArrowRight, Lock, Layers, Target, GitMerge
+} from 'lucide-react';
+import { runSolver, compareWithBaseline } from '../api/client';
+import type { PlannedBlock, SolverResponse, ComparisonResponse } from '../types';
+
+// ── Constants ──────────────────────────────────────────────────────────────
+
+const CORRIDORS = [
+  { id: 'ALL', name: 'All Corridors' },
+  { id: 'COR-KYN-KSRA', name: 'Kalyan – Kasara' },
+  { id: 'COR-KYN-KJT', name: 'Kalyan – Karjat' },
+  { id: 'COR-CSTM-TNA', name: 'CSMT – Thane' },
+  { id: 'COR-CSMT-KJT', name: 'CSMT – Karjat' },
+  { id: 'COR-PNVL-ROHA', name: 'Panvel – Roha' },
+  { id: 'COR-BRC-ADI', name: 'Vadodara – Ahmedabad' },
+  { id: 'COR-NDLS-AGC', name: 'New Delhi – Agra Cantt' },
+  { id: 'COR-NDLS-CNB', name: 'New Delhi – Kanpur Central' },
+  { id: 'COR-HWH-MGS', name: 'Howrah – Mughalsarai' },
+];
+
+const DEPT_META: Record<string, { color: string; icon: React.ReactNode; bg: string; border: string }> = {
+  ENGINEERING: {
+    color: 'text-cyan-400', bg: 'bg-cyan-500/10', border: 'border-cyan-500/30',
+    icon: <Wrench className="w-3 h-3" />,
+  },
+  S_AND_T: {
+    color: 'text-purple-400', bg: 'bg-purple-500/10', border: 'border-purple-500/30',
+    icon: <Radio className="w-3 h-3" />,
+  },
+  TRACTION: {
+    color: 'text-amber-400', bg: 'bg-amber-500/10', border: 'border-amber-500/30',
+    icon: <Zap className="w-3 h-3" />,
+  },
+};
+
+// ── Atoms ──────────────────────────────────────────────────────────────────
+
+function AnimatedNumber({ value, suffix = '' }: { value: number; suffix?: string }) {
+  const [display, setDisplay] = useState(0);
+  const frame = useRef<ReturnType<typeof requestAnimationFrame>>(undefined);
+  useEffect(() => {
+    const start = 0;
+    const duration = 800;
+    const startTime = performance.now();
+    const animate = (now: number) => {
+      const progress = Math.min((now - startTime) / duration, 1);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      setDisplay(Math.round(start + (value - start) * eased));
+      if (progress < 1) frame.current = requestAnimationFrame(animate);
+    };
+    frame.current = requestAnimationFrame(animate);
+    return () => { if (frame.current) cancelAnimationFrame(frame.current); };
+  }, [value]);
+  return <>{display}{suffix}</>;
+}
+
+function KpiTile({
+  label, value, sub, icon, accent, loading,
+}: {
+  label: string; value: React.ReactNode; sub?: string;
+  icon: React.ReactNode; accent: string; loading?: boolean;
+}) {
+  return (
+    <div className={`glass-panel rounded-xl p-4 border ${accent} relative overflow-hidden`}>
+      <div className={`absolute -top-4 -right-4 w-20 h-20 rounded-full blur-2xl opacity-[0.12] ${accent.replace('border-', 'bg-').split('/')[0]}`} />
+      <div className="relative">
+        <div className="flex items-center justify-between mb-2">
+          <span className="text-[9px] font-mono uppercase tracking-widest text-slate-500">{label}</span>
+          <div className={`p-1 rounded-lg ${accent.replace('border-', 'bg-').split('/')[0]}/10`}>{icon}</div>
+        </div>
+        {loading ? (
+          <div className="h-7 w-16 bg-slate-800 rounded animate-pulse" />
+        ) : (
+          <div className="text-2xl font-black font-mono text-white">{value}</div>
+        )}
+        {sub && <div className="text-[10px] text-slate-500 mt-1">{sub}</div>}
+      </div>
+    </div>
+  );
+}
+
+function BlockTypeBadge({ type }: { type: string }) {
+  const styles: Record<string, string> = {
+    COMBINED: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/40',
+    TRACK:    'bg-emerald-500/15 text-emerald-300 border-emerald-500/40',
+    SIGNAL:   'bg-purple-500/15 text-purple-300 border-purple-500/40',
+    OHE:      'bg-amber-500/15 text-amber-300 border-amber-500/40',
+  };
+  const icons: Record<string, React.ReactNode> = {
+    COMBINED: <GitMerge className="w-2.5 h-2.5" />,
+    TRACK:    <Wrench className="w-2.5 h-2.5" />,
+    SIGNAL:   <Radio className="w-2.5 h-2.5" />,
+    OHE:      <Zap className="w-2.5 h-2.5" />,
+  };
+  return (
+    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-mono font-bold border ${styles[type] || styles.TRACK}`}>
+      {icons[type]}
+      {type}
+    </span>
+  );
+}
+
+// ── Gantt timeline bar ─────────────────────────────────────────────────────
+
+function GanttBar({ blocks }: { blocks: PlannedBlock[] }) {
+  const timeToX = (time: string) => {
+    const [h, m] = time.split('T')[1]?.split(':').map(Number) ?? time.split(':').map(Number);
+    return ((h * 60 + m) / (24 * 60)) * 100;
+  };
+  const durationPct = (start: string, end: string) => {
+    const sx = timeToX(start);
+    const ex = timeToX(end);
+    return Math.max(0.5, ex > sx ? ex - sx : (100 - sx + ex));
+  };
+  const colors: Record<string, string> = {
+    COMBINED: '#22d3ee',
+    TRACK:    '#34d399',
+    SIGNAL:   '#c084fc',
+    OHE:      '#fbbf24',
+  };
+
+  return (
+    <div className="relative h-8 bg-slate-900/60 rounded-lg overflow-hidden border border-slate-800">
+      {/* Hour ticks */}
+      {[0, 6, 12, 18].map(h => (
+        <div key={h} className="absolute top-0 bottom-0 w-px bg-slate-800/80"
+             style={{ left: `${(h / 24) * 100}%` }}>
+          <span className="absolute top-0.5 left-1 text-[8px] font-mono text-slate-600">{h.toString().padStart(2, '0')}:00</span>
+        </div>
+      ))}
+      {blocks.map(b => {
+        const left = timeToX(b.start_time);
+        const width = durationPct(b.start_time, b.end_time);
+        const color = colors[b.block_type] || colors.TRACK;
+        return (
+          <div
+            key={b.block_id}
+            className="absolute top-1.5 bottom-1.5 rounded-sm opacity-80 hover:opacity-100 transition-opacity cursor-pointer"
+            style={{ left: `${left}%`, width: `${Math.max(width, 1)}%`, background: color }}
+            title={`${b.block_id} · ${b.explanation?.time_window ?? ''} · ${b.block_type}`}
+          />
+        );
+      })}
+    </div>
+  );
+}
+
+// ── Block card ─────────────────────────────────────────────────────────────
+
+function BlockCard({ block, onExplain }: { block: PlannedBlock; onExplain: (b: PlannedBlock) => void }) {
+  const isCombined = block.block_type === 'COMBINED';
+  const util = block.explanation?.utilization_pct ?? Math.round(block.utilization * 100);
+  const departments = block.department_set ?? block.explanation?.departments ?? [];
+
+  const utilColor = util >= 80 ? 'bg-emerald-400' : util >= 50 ? 'bg-cyan-400' : 'bg-amber-400';
+  const cardBorder = isCombined
+    ? 'border-cyan-500/40 hover:border-cyan-400/70 bg-gradient-to-b from-cyan-950/20 to-transparent'
+    : 'border-slate-700/60 hover:border-slate-600';
+
+  return (
+    <div className={`glass-panel p-4 rounded-2xl border transition-all duration-200 hover:shadow-lg hover:shadow-black/30 ${cardBorder}`}>
+      {/* Header */}
+      <div className="flex items-start justify-between mb-3">
+        <div className="flex flex-col gap-1">
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <BlockTypeBadge type={block.block_type} />
+            {isCombined && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-mono font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
+                <Sparkles className="w-2.5 h-2.5" />CO-POSSESSION
+              </span>
+            )}
+            {block.locked && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-mono font-bold bg-slate-700/80 text-slate-300 border border-slate-600">
+                <Lock className="w-2.5 h-2.5" />LOCKED
+              </span>
+            )}
+          </div>
+          <span className="text-[10px] font-mono text-slate-500">{block.block_id}</span>
+        </div>
+        <button
+          onClick={() => onExplain(block)}
+          className="p-1.5 rounded-lg hover:bg-cyan-500/10 text-slate-500 hover:text-cyan-400 transition-colors cursor-pointer flex-shrink-0"
+          title="Explain this block"
+        >
+          <Info className="w-3.5 h-3.5" />
+        </button>
+      </div>
+
+      {/* Corridor + time */}
+      <div className="text-xs font-mono text-white mb-1 truncate">
+        {block.corridor_id.replace('COR-', '').replace(/-/g, ' → ')}
+      </div>
+      <div className="flex items-center gap-1 text-[11px] text-slate-400 mb-3">
+        <Clock className="w-3 h-3" />
+        {block.explanation?.time_window ?? `${new Date(block.start_time).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: false })} – ${new Date(block.end_time).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: false })}`}
+      </div>
+
+      {/* Departments */}
+      <div className="flex flex-wrap gap-1 mb-3">
+        {departments.map(d => {
+          const m = DEPT_META[d] || DEPT_META.ENGINEERING;
+          return (
+            <span key={d} className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-mono font-semibold ${m.bg} ${m.color} border ${m.border}`}>
+              {m.icon}{d.replace('S_AND_T', 'S&T').replace('ENGINEERING', 'ENG').replace('TRACTION', 'TRD')}
+            </span>
+          );
+        })}
+      </div>
+
+      {/* Task IDs */}
+      <div className="text-[9px] font-mono text-slate-600 mb-3 truncate">
+        {block.task_ids.slice(0, 4).join(' · ')}{block.task_ids.length > 4 ? ` +${block.task_ids.length - 4}` : ''}
+      </div>
+
+      {/* Utilization bar */}
+      <div className="space-y-1">
+        <div className="flex justify-between text-[9px] font-mono text-slate-500">
+          <span>Window utilization</span>
+          <span className={util >= 80 ? 'text-emerald-400' : util >= 50 ? 'text-cyan-400' : 'text-amber-400'}>
+            {util}%
+          </span>
+        </div>
+        <div className="h-1.5 bg-slate-800 rounded-full overflow-hidden">
+          <div
+            className={`h-full rounded-full transition-all duration-1000 ${utilColor}`}
+            style={{ width: `${util}%` }}
+          />
+        </div>
+      </div>
+
+      {/* Isolation chips */}
+      {block.isolation_requirements.length > 0 && (
+        <div className="flex flex-wrap gap-1 mt-2">
+          {block.isolation_requirements.map(r => (
+            <span key={r} className="text-[8px] font-mono px-1.5 py-0.5 rounded bg-rose-950/50 text-rose-400 border border-rose-500/20">
+              {r.replace('_', ' ')}
+            </span>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── Explain Modal ──────────────────────────────────────────────────────────
+
+function ExplainModal({ block, onClose }: { block: PlannedBlock; onClose: () => void }) {
+  const ex = block.explanation ?? {};
+  const departments = block.department_set ?? ex.departments ?? [];
+  return (
+    <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm" onClick={onClose}>
+      <div className="glass-panel rounded-2xl border border-cyan-500/30 p-6 max-w-lg w-full max-h-[90vh] overflow-y-auto shadow-2xl shadow-cyan-500/10"
+           onClick={e => e.stopPropagation()}>
+        <div className="flex items-center justify-between mb-5">
+          <div>
+            <div className="flex items-center gap-2 mb-1">
+              <Info className="w-4 h-4 text-cyan-400" />
+              <h3 className="text-sm font-bold text-white">Block Explanation</h3>
+              {ex.co_possession && (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-mono font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
+                  <Sparkles className="w-2.5 h-2.5" />CO-POSSESSION
+                </span>
+              )}
+            </div>
+            <div className="text-[10px] font-mono text-slate-500">{block.block_id}</div>
+          </div>
+          <button onClick={onClose} className="text-slate-500 hover:text-white transition-colors cursor-pointer p-1.5 hover:bg-slate-800 rounded-lg">
+            <XCircle className="w-4 h-4" />
+          </button>
+        </div>
+
+        {/* Rationale */}
+        {ex.selection_rationale && (
+          <div className="mb-4 p-3 rounded-xl bg-cyan-950/30 border border-cyan-500/20 text-xs text-cyan-200 leading-relaxed">
+            {ex.selection_rationale}
+          </div>
+        )}
+
+        {/* Window stats grid */}
+        <div className="grid grid-cols-2 gap-3 mb-4">
+          {[
+            { label: 'Corridor', value: ex.corridor ?? block.corridor_id },
+            { label: 'Date', value: ex.date ?? block.date },
+            { label: 'Time Window', value: ex.time_window ?? '—' },
+            { label: 'Departments', value: departments.join(', ').replace('S_AND_T', 'S&T') || '—' },
+            { label: 'Work Time', value: `${ex.total_work_minutes ?? '—'} min` },
+            { label: 'Window', value: `${ex.window_duration_minutes ?? '—'} min` },
+            { label: 'Utilization', value: `${ex.utilization_pct ?? Math.round(block.utilization * 100)}%` },
+            { label: 'Train Cost', value: (ex.train_conflict_cost ?? 0).toFixed(1) },
+          ].map(({ label, value }) => (
+            <div key={label} className="bg-slate-900/60 rounded-lg p-2.5 border border-slate-800">
+              <div className="text-[9px] font-mono text-slate-500 uppercase tracking-wider mb-0.5">{label}</div>
+              <div className="text-xs font-semibold text-white truncate">{value}</div>
+            </div>
+          ))}
+        </div>
+
+        {/* Per-task priority scores */}
+        {ex.priority_scores && Object.keys(ex.priority_scores).length > 0 && (
+          <div>
+            <div className="text-[10px] font-mono text-slate-500 uppercase tracking-widest mb-2">Task Priority Scores</div>
+            <div className="space-y-1.5">
+              {Object.entries(ex.priority_scores as Record<string, number>).map(([tid, score]) => (
+                <div key={tid} className="flex items-center gap-2">
+                  <span className="text-[10px] font-mono text-slate-400 w-32 truncate flex-shrink-0">{tid}</span>
+                  <div className="flex-1 h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                    <div className="h-full bg-gradient-to-r from-cyan-500 to-blue-500 rounded-full"
+                         style={{ width: `${Math.round(score)}%` }} />
+                  </div>
+                  <span className="text-[10px] font-mono text-cyan-400 w-8 text-right">{score.toFixed(0)}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Isolation requirements */}
+        {block.isolation_requirements.length > 0 && (
+          <div className="mt-4 p-3 rounded-xl bg-rose-950/20 border border-rose-500/20">
+            <div className="text-[9px] font-mono text-rose-400 uppercase tracking-widest mb-1">Isolation Required</div>
+            <div className="flex flex-wrap gap-1">
+              {block.isolation_requirements.map(r => (
+                <span key={r} className="text-[10px] font-mono text-rose-300">{r.replace(/_/g, ' ')}</span>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ── Main Component ─────────────────────────────────────────────────────────
+
+export default function PlannerView() {
+  const [loading, setLoading] = useState(false);
+  const [comparing, setComparing] = useState(false);
+  const [selectedCorridor, setSelectedCorridor] = useState('ALL');
+  const [maxSolveTime, setMaxSolveTime] = useState(15);
+  const [planResult, setPlanResult] = useState<SolverResponse | null>(null);
+  const [comparisonResult, setComparisonResult] = useState<ComparisonResponse | null>(null);
+  const [explainBlock, setExplainBlock] = useState<PlannedBlock | null>(null);
+  const [activeView, setActiveView] = useState<'schedule' | 'comparison' | 'deferred'>('schedule');
+  const [expandedDates, setExpandedDates] = useState<Record<string, boolean>>({});
+
+  useEffect(() => { handleRunSolver(); }, []);
+
+  const handleRunSolver = async () => {
+    setLoading(true);
+    try {
+      const res = await runSolver({ max_time_seconds: maxSolveTime });
+      setPlanResult(res);
+      setActiveView('schedule');
+      // Auto-expand first 2 dates
+      const dates = [...new Set(res.planned_blocks.map((b: PlannedBlock) => b.date))].slice(0, 2) as string[];
+      const exp: Record<string, boolean> = {};
+      dates.forEach((d: string) => { exp[d] = true; });
+      setExpandedDates(exp);
+    } catch (err) {
+      console.error('Solver failed:', err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleRunComparison = async () => {
+    setComparing(true);
+    try {
+      const res = await compareWithBaseline({ max_time_seconds: maxSolveTime });
+      setComparisonResult(res);
+      setPlanResult(res.cpsat_plan);
+      setActiveView('comparison');
+    } catch (err) {
+      console.error('Comparison failed:', err);
+    } finally {
+      setComparing(false);
+    }
+  };
+
+  const filteredBlocks = planResult?.planned_blocks.filter(b =>
+    selectedCorridor === 'ALL' || b.corridor_id === selectedCorridor
+  ) ?? [];
+
+  const blocksByDate: Record<string, PlannedBlock[]> = {};
+  filteredBlocks.forEach(b => {
+    if (!blocksByDate[b.date]) blocksByDate[b.date] = [];
+    blocksByDate[b.date].push(b);
+  });
+
+  const toggleDate = (date: string) =>
+    setExpandedDates(prev => ({ ...prev, [date]: !prev[date] }));
+
+  const combinedBlocks = filteredBlocks.filter(b => b.block_type === 'COMBINED').length;
+  const avgUtil = filteredBlocks.length
+    ? Math.round(filteredBlocks.reduce((s, b) => s + (b.explanation?.utilization_pct ?? b.utilization * 100), 0) / filteredBlocks.length)
+    : 0;
+
+  return (
+    <div className="space-y-5 animate-in fade-in duration-300">
+      {/* ── Header ── */}
+      <div className="glass-panel p-5 rounded-2xl border border-slate-700/50 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div>
+          <div className="flex items-center gap-2 mb-1">
+            <div className="p-1.5 rounded-lg bg-rose-500/10 text-rose-400 border border-rose-500/20">
+              <Cpu className="w-4 h-4" />
+            </div>
+            <h2 className="text-sm font-bold text-white tracking-tight">
+              AI Block Optimizer — Google OR-Tools CP-SAT
+            </h2>
+            <span className={`px-2 py-0.5 rounded text-[9px] font-mono font-bold border ${
+              loading ? 'bg-amber-500/10 text-amber-400 border-amber-500/30' : 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
+            }`}>
+              {loading ? '⟳ SOLVING' : '● READY'}
+            </span>
+          </div>
+          <p className="text-[10px] text-slate-500">
+            Multi-dept co-possession · TMS + SMMS + TDMS · 7-day planning horizon · XGBoost failure-risk scoring
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Corridor filter */}
+          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900/80 border border-slate-700 text-xs">
+            <Filter className="w-3 h-3 text-cyan-400" />
+            <select
+              value={selectedCorridor}
+              onChange={e => setSelectedCorridor(e.target.value)}
+              className="bg-transparent text-slate-200 outline-none cursor-pointer text-xs"
+            >
+              {CORRIDORS.map(c => (
+                <option key={c.id} value={c.id} className="bg-slate-900">{c.name}</option>
+              ))}
+            </select>
+          </div>
+
+          {/* Time limit */}
+          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900/80 border border-slate-700 text-xs text-slate-300">
+            <Clock className="w-3 h-3 text-slate-400" />
+            <select
+              value={maxSolveTime}
+              onChange={e => setMaxSolveTime(Number(e.target.value))}
+              className="bg-transparent text-cyan-400 font-bold outline-none cursor-pointer"
+            >
+              {[10, 15, 30].map(t => <option key={t} value={t} className="bg-slate-900">{t}s</option>)}
+            </select>
+          </div>
+
+          {/* Baseline Benchmark */}
+          <button
+            onClick={handleRunComparison}
+            disabled={comparing || loading}
+            className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-cyan-300 border border-cyan-500/30 hover:border-cyan-400/60 transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+          >
+            <BarChart3 className={`w-3.5 h-3.5 ${comparing ? 'animate-spin' : ''}`} />
+            {comparing ? 'Benchmarking…' : 'Baseline Benchmark'}
+          </button>
+
+          {/* Run Solver */}
+          <button
+            onClick={handleRunSolver}
+            disabled={loading || comparing}
+            className="px-4 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-cyan-500 via-blue-600 to-indigo-600 hover:from-cyan-400 hover:to-blue-500 text-white flex items-center gap-2 shadow-lg shadow-cyan-500/20 transition-all cursor-pointer disabled:opacity-50"
+          >
+            <Play className={`w-3.5 h-3.5 fill-current ${loading ? 'animate-spin' : ''}`} />
+            {loading ? 'Solving…' : 'Re-Optimize'}
+          </button>
+        </div>
+      </div>
+
+      {/* ── KPI Ribbon ── */}
+      {(loading || planResult) && (
+        <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+          <KpiTile label="Blocks Created" loading={loading}
+            value={planResult ? <AnimatedNumber value={planResult.planned_blocks.length} /> : '—'}
+            icon={<Layers className="w-3.5 h-3.5 text-cyan-400" />} accent="border-cyan-500/20" />
+          <KpiTile label="Co-Possession Rate" loading={loading}
+            value={planResult ? <><AnimatedNumber value={planResult.explanation.co_possession_rate_pct ?? 0} />%</> : '—'}
+            sub="Multi-dept blocks"
+            icon={<GitMerge className="w-3.5 h-3.5 text-emerald-400" />} accent="border-emerald-500/20" />
+          <KpiTile label="Avg Utilization" loading={loading}
+            value={planResult ? <><AnimatedNumber value={planResult.explanation.average_utilization_pct ?? 0} />%</> : '—'}
+            icon={<Target className="w-3.5 h-3.5 text-purple-400" />} accent="border-purple-500/20" />
+          <KpiTile label="Tasks Scheduled" loading={loading}
+            value={planResult ? (
+              <><AnimatedNumber value={planResult.tasks_scheduled} />
+              <span className="text-sm text-slate-500 font-normal"> / {planResult.tasks_scheduled + planResult.tasks_deferred}</span></>
+            ) : '—'}
+            icon={<CheckCircle2 className="w-3.5 h-3.5 text-indigo-400" />} accent="border-indigo-500/20" />
+          <KpiTile label="Solve Time" loading={loading}
+            value={planResult ? <>{planResult.solve_time_seconds.toFixed(1)}s</> : '—'}
+            sub={planResult?.status}
+            icon={<Activity className="w-3.5 h-3.5 text-amber-400" />} accent="border-amber-500/20" />
+        </div>
+      )}
+
+      {/* ── View Tabs ── */}
+      <div className="flex items-center gap-2 border-b border-slate-800/80 pb-2">
+        {[
+          { id: 'schedule', label: `Possessions Schedule (${filteredBlocks.length})`, icon: <Calendar className="w-3.5 h-3.5" /> },
+          ...(comparisonResult ? [{ id: 'comparison', label: 'Baseline Comparison', icon: <BarChart3 className="w-3.5 h-3.5" /> }] : []),
+          { id: 'deferred', label: `Deferred Backlog (${planResult?.tasks_deferred ?? 0})`, icon: <AlertTriangle className="w-3.5 h-3.5" /> },
+        ].map(v => (
+          <button
+            key={v.id}
+            onClick={() => setActiveView(v.id as any)}
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 ${
+              activeView === v.id
+                ? 'bg-cyan-500/15 text-cyan-300 border border-cyan-500/30'
+                : 'text-slate-500 hover:text-slate-200'
+            }`}
+          >
+            {v.icon}{v.label}
+          </button>
+        ))}
+      </div>
+
+      {/* ── SCHEDULE VIEW ── */}
+      {activeView === 'schedule' && (
+        <div className="space-y-5">
+          {Object.keys(blocksByDate).length === 0 && !loading ? (
+            <div className="glass-panel p-12 text-center rounded-2xl text-slate-500 border border-slate-800">
+              {selectedCorridor !== 'ALL' ? 'No blocks for selected corridor.' : 'Run the optimizer to generate a plan.'}
+            </div>
+          ) : (
+            Object.entries(blocksByDate).map(([dayDate, blocks]) => {
+              const isOpen = expandedDates[dayDate] !== false;
+              const dateLabel = new Date(dayDate).toLocaleDateString('en-IN', {
+                weekday: 'long', year: 'numeric', month: 'short', day: 'numeric',
+              });
+              const hasMultiDept = blocks.some(b => b.block_type === 'COMBINED');
+              return (
+                <div key={dayDate} className="glass-panel rounded-2xl border border-slate-800/60 overflow-hidden">
+                  {/* Day header — clickable */}
+                  <button
+                    onClick={() => toggleDate(dayDate)}
+                    className="w-full flex items-center justify-between px-5 py-3.5 hover:bg-slate-800/30 transition-colors cursor-pointer text-left border-b border-slate-800/60"
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className="w-2 h-2 rounded-full bg-cyan-400 flex-shrink-0" />
+                      <span className="text-xs font-bold uppercase tracking-wider font-mono text-cyan-400">{dateLabel}</span>
+                      <span className="text-[10px] font-mono text-slate-500">{blocks.length} block{blocks.length > 1 ? 's' : ''}</span>
+                      {hasMultiDept && (
+                        <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 font-mono">
+                          ✦ co-possession
+                        </span>
+                      )}
+                    </div>
+                    {isOpen ? <ChevronUp className="w-4 h-4 text-slate-500" /> : <ChevronDown className="w-4 h-4 text-slate-500" />}
+                  </button>
+
+                  {isOpen && (
+                    <div className="p-4 space-y-4">
+                      {/* Gantt timeline for this day */}
+                      <GanttBar blocks={blocks} />
+                      {/* Block cards grid */}
+                      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                        {blocks.map(block => (
+                          <BlockCard key={block.block_id} block={block} onExplain={setExplainBlock} />
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })
+          )}
+        </div>
+      )}
+
+      {/* ── COMPARISON VIEW ── */}
+      {activeView === 'comparison' && comparisonResult && (
+        <div className="space-y-5 animate-in fade-in duration-300">
+          {/* Headline */}
+          <div className="glass-panel p-5 rounded-2xl border border-emerald-500/20 bg-gradient-to-r from-emerald-950/20 to-cyan-950/10">
+            <p className="text-sm font-bold text-emerald-300 mb-1">
+              {comparisonResult.comparison.summary.headline}
+            </p>
+            <p className="text-xs text-slate-400">
+              CP-SAT optimizer vs. current manual/greedy departmental planning
+            </p>
+          </div>
+
+          {/* 4 improvement metrics */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            {[
+              {
+                label: 'Block Reduction',
+                value: `${comparisonResult.comparison.summary.block_reduction_pct}%`,
+                desc: 'Fewer possessions needed',
+                color: 'text-emerald-400', border: 'border-emerald-500/20',
+              },
+              {
+                label: 'Train Disruption ↓',
+                value: `${comparisonResult.comparison.summary.train_disruption_reduction_pct}%`,
+                desc: 'Less impact on services',
+                color: 'text-cyan-400', border: 'border-cyan-500/20',
+              },
+              {
+                label: 'Co-Possession Rate',
+                value: `${comparisonResult.comparison.summary.co_possession_ratio_pct}%`,
+                desc: 'Multi-dept shared blocks',
+                color: 'text-purple-400', border: 'border-purple-500/20',
+              },
+              {
+                label: 'Utilization Gain',
+                value: `+${comparisonResult.comparison.summary.utilization_gain_pct}%`,
+                desc: 'Better window efficiency',
+                color: 'text-amber-400', border: 'border-amber-500/20',
+              },
+            ].map(m => (
+              <div key={m.label} className={`glass-panel p-5 rounded-2xl border ${m.border}`}>
+                <div className="text-[10px] font-mono uppercase tracking-widest text-slate-500 mb-1">{m.label}</div>
+                <div className={`text-3xl font-black font-mono ${m.color}`}>{m.value}</div>
+                <div className="text-xs text-slate-500 mt-1">{m.desc}</div>
+              </div>
+            ))}
+          </div>
+
+          {/* Side-by-side table */}
+          <div className="glass-panel rounded-2xl border border-slate-700/50 overflow-hidden">
+            <div className="grid grid-cols-3 text-[11px] font-mono font-bold uppercase tracking-wider border-b border-slate-800">
+              <div className="p-4 text-slate-500">Metric</div>
+              <div className="p-4 text-rose-400 border-l border-slate-800">Baseline (Manual)</div>
+              <div className="p-4 text-emerald-400 border-l border-slate-800">CP-SAT (Optimized)</div>
+            </div>
+            {[
+              {
+                label: 'Total Blocks',
+                baseline: comparisonResult.comparison.baseline.total_blocks,
+                cpsat: comparisonResult.comparison.cpsat.total_blocks,
+                better: 'lower',
+              },
+              {
+                label: 'Tasks Scheduled',
+                baseline: comparisonResult.comparison.baseline.tasks_scheduled,
+                cpsat: comparisonResult.comparison.cpsat.tasks_scheduled,
+                better: 'higher',
+              },
+              {
+                label: 'Co-Possession Blocks',
+                baseline: comparisonResult.comparison.baseline.multi_department_blocks,
+                cpsat: comparisonResult.comparison.cpsat.multi_department_blocks,
+                better: 'higher',
+              },
+              {
+                label: 'Train Conflict Cost',
+                baseline: comparisonResult.comparison.baseline.total_train_conflict_cost.toFixed(1),
+                cpsat: comparisonResult.comparison.cpsat.total_train_conflict_cost.toFixed(1),
+                better: 'lower',
+              },
+              {
+                label: 'Avg Window Utilization',
+                baseline: `${comparisonResult.comparison.baseline.average_window_utilization_pct}%`,
+                cpsat: `${comparisonResult.comparison.cpsat.average_window_utilization_pct}%`,
+                better: 'higher',
+              },
+            ].map((row, i) => {
+              const baseV = Number(row.baseline);
+              const cpsatV = Number(row.cpsat);
+              const cpsatWins = row.better === 'higher' ? cpsatV >= baseV : cpsatV <= baseV;
+              return (
+                <div key={i} className="grid grid-cols-3 text-xs border-b border-slate-800/60 last:border-0 hover:bg-slate-800/20 transition-colors">
+                  <div className="p-3.5 text-slate-400 font-mono">{row.label}</div>
+                  <div className="p-3.5 font-mono text-slate-300 border-l border-slate-800/60">{row.baseline}</div>
+                  <div className={`p-3.5 font-mono font-bold border-l border-slate-800/60 flex items-center gap-1.5 ${cpsatWins ? 'text-emerald-400' : 'text-slate-300'}`}>
+                    {row.cpsat}
+                    {cpsatWins && <TrendingUp className="w-3 h-3" />}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* ── DEFERRED VIEW ── */}
+      {activeView === 'deferred' && (
+        <div className="space-y-3 animate-in fade-in duration-300">
+          {!planResult?.unscheduled_task_ids?.length ? (
+            <div className="glass-panel p-8 text-center rounded-2xl text-slate-500 border border-slate-800">
+              No deferred tasks — all tasks were scheduled.
+            </div>
+          ) : (
+            planResult.unscheduled_task_ids.map(tid => (
+              <div key={tid} className="glass-panel p-4 rounded-xl border border-amber-500/20 flex items-start gap-4">
+                <AlertTriangle className="w-4 h-4 text-amber-400 mt-0.5 flex-shrink-0" />
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2 mb-0.5">
+                    <span className="text-xs font-mono font-bold text-white">{tid}</span>
+                    <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-400 border border-amber-500/30">DEFERRED</span>
+                  </div>
+                  <p className="text-[11px] text-slate-400 leading-relaxed">
+                    {planResult.deferral_reasons?.[tid] ?? 'No suitable window found within planning horizon.'}
+                  </p>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      )}
+
+      {/* ── Explain Modal ── */}
+      {explainBlock && (
+        <ExplainModal block={explainBlock} onClose={() => setExplainBlock(null)} />
+      )}
+    </div>
+  );
+}

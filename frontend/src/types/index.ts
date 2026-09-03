@@ -1,0 +1,224 @@
+// Canonical TypeScript interfaces matching backend Pydantic models
+
+export type Department = 'ENGINEERING' | 'S_AND_T' | 'TRACTION';
+export type Severity = 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
+export type TaskStatus = 'OPEN' | 'PLANNED' | 'APPROVED' | 'DEFERRED' | 'COMPLETED' | 'CANCELLED' | 'ESCALATED';
+export type BlockType = 'TRACK' | 'SIGNAL' | 'OHE' | 'COMBINED';
+export type PlannedBlockStatus = 'PROPOSED' | 'APPROVED' | 'ACTIVE' | 'COMPLETED' | 'CANCELLED';
+
+export interface MaintenanceTask {
+  task_id: string;
+  source_system: string;
+  source_record_id: string;
+  department: Department;
+  asset_id: string;
+  corridor_id: string;
+  defect_type: string;
+  severity: Severity;
+  safety_critical: boolean;
+  detected_at: string;
+  due_at: string | null;
+  overdue_days: number;
+  failure_risk: number | null;
+  operational_impact: number;
+  estimated_work_minutes: number;
+  setup_minutes: number;
+  clearance_minutes: number;
+  required_block_type: BlockType;
+  track_occupation_required: boolean;
+  signal_disconnection_required: boolean;
+  power_isolation_required: boolean;
+  required_crew_type: string;
+  required_crew_count: number;
+  required_equipment_ids: string[];
+  dependency_ids: string[];
+  status: TaskStatus;
+  priority_score: number | null;
+}
+
+export interface PlannedBlock {
+  block_id: string;
+  plan_id: string;
+  corridor_id: string;
+  date: string;
+  start_time: string;
+  end_time: string;
+  block_type: BlockType;
+  task_ids: string[];
+  department_set: string[];
+  crew_ids: string[];
+  equipment_ids: string[];
+  isolation_requirements: string[];
+  status: PlannedBlockStatus;
+  objective_score: number;
+  operational_cost: number;
+  utilization: number;
+  locked: boolean;
+  explanation: {
+    window_selected?: string;
+    corridor?: string;
+    date?: string;
+    time_window?: string;
+    tasks_batched?: number;
+    departments?: string[];
+    co_possession?: boolean;
+    total_work_minutes?: number;
+    window_duration_minutes?: number;
+    utilization_pct?: number;
+    train_conflict_cost?: number;
+    goods_conflict_cost?: number;
+    priority_scores?: Record<string, number>;
+    selection_rationale?: string;
+    [key: string]: any;
+  };
+}
+
+export interface PlanningRun {
+  run_id: string;
+  plan_id: string;
+  planning_horizon: string;
+  data_version: string;
+  started_at: string;
+  completed_at: string | null;
+  status: string;
+  objective_value: number;
+  tasks_considered: number;
+  tasks_scheduled: number;
+  tasks_deferred: number;
+}
+
+export interface SolverResponse {
+  status: string;
+  objective_value: number;
+  solve_time_seconds: number;
+  planned_blocks: PlannedBlock[];
+  tasks_scheduled: number;
+  tasks_deferred: number;
+  unscheduled_task_ids: string[];
+  deferral_reasons?: Record<string, string>;
+  validation_passed: boolean;
+  validation_errors?: string[];
+  planning_run?: PlanningRun;
+  explanation: {
+    solver_status?: string;
+    solve_time_seconds?: number;
+    total_windows_evaluated?: number;
+    feasible_pairs?: number;
+    blocks_created?: number;
+    multi_department_co_possessions?: number;
+    co_possession_rate_pct?: number;
+    corridors_covered?: number;
+    departments_covered?: number;
+    average_utilization_pct?: number;
+    validation_passed?: boolean;
+    message?: string;
+    [key: string]: any;
+  };
+}
+
+export interface ComparisonResponse {
+  comparison: {
+    summary: {
+      headline: string;
+      block_reduction_pct: number;
+      train_disruption_reduction_pct: number;
+      co_possession_ratio_pct: number;
+      utilization_gain_pct: number;
+    };
+    cpsat: {
+      total_blocks: number;
+      tasks_scheduled: number;
+      multi_department_blocks: number;
+      co_possession_ratio_pct: number;
+      total_train_conflict_cost: number;
+      average_window_utilization_pct: number;
+    };
+    baseline: {
+      total_blocks: number;
+      tasks_scheduled: number;
+      multi_department_blocks: number;
+      co_possession_ratio_pct: number;
+      total_train_conflict_cost: number;
+      average_window_utilization_pct: number;
+    };
+  };
+  cpsat_plan: SolverResponse;
+  baseline_summary: {
+    total_blocks: number;
+    tasks_scheduled: number;
+    total_possession_minutes: number;
+    total_train_conflict_cost: number;
+  };
+}
+
+export interface PriorityFactor {
+  raw: number;
+  weight: number;
+  contribution: number;
+}
+
+export interface PriorityResult {
+  priority_score: number;
+  factors: {
+    safety_criticality: PriorityFactor;
+    asset_criticality: PriorityFactor;
+    urgency: PriorityFactor;
+    failure_risk: PriorityFactor;
+    operational_impact: PriorityFactor;
+  };
+}
+
+export interface DepartmentSummary {
+  total: number;
+  safety_critical: number;
+  by_severity: Record<Severity, number>;
+}
+
+export interface DataSummary {
+  corridors: number;
+  assets: number;
+  tasks: number;
+  crews: number;
+  equipment: number;
+  goods_forecasts: number;
+}
+
+export type UrgencyLevel = 'CRITICAL' | 'HIGH' | 'MEDIUM' | 'LOW';
+
+export interface CorridorSegment {
+  corridor_id: string;
+  from_code: string;
+  from_name: string;
+  to_code: string;
+  to_name: string;
+  zone: string;
+  division: string;
+  length_km: number | null;
+  from_lat: number | null;
+  from_lng: number | null;
+  to_lat: number | null;
+  to_lng: number | null;
+  state: string;
+  total_trains: number;
+  is_bidirectional: boolean;
+  task_count: number;
+  critical_task_count: number;
+  urgency_level: UrgencyLevel;
+}
+
+export interface Station {
+  code: string;
+  name: string;
+  lat: number;
+  lng: number;
+}
+
+export interface MLEnrichResult {
+  enriched_count: number;
+  model_status: string;
+  sample_predictions: Array<{
+    task_id: string;
+    failure_risk: number;
+    confidence: 'HIGH' | 'MEDIUM' | 'LOW';
+  }>;
+}

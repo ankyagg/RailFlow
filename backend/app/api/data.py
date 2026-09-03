@@ -1,0 +1,100 @@
+"""
+Data generation endpoint — triggers synthetic data creation and returns the full dataset.
+"""
+
+from fastapi import APIRouter
+
+from app.generators.seed_generator import SeedGenerator
+
+router = APIRouter()
+
+# In-memory data store (will be replaced by PostgreSQL in later phases)
+_data_store: dict = {}
+
+
+@router.post("/generate", summary="Generate synthetic pilot dataset")
+def generate_data():
+    """
+    Generate the full synthetic dataset for pilot corridors.
+
+    Creates TMS, SMMS, TDMS tasks, assets, crews, equipment,
+    and goods forecasts. Results are stored in memory and returned.
+    """
+    global _data_store
+    gen = SeedGenerator(seed=42)
+    _data_store = gen.generate_all()
+
+    # Generate timetable and train movements
+    from app.generators.timetable_generator import generate_timetable_and_movements
+    from app.generators.coa_loader import COALoader
+
+    loader = COALoader()
+    trains, movements = generate_timetable_and_movements(base_date=gen.base_date, days=7)
+    _data_store["trains"] = trains
+    _data_store["movements"] = movements
+    _data_store["dataset_metadata"] = loader.get_metadata()
+
+    # ML Phase 14: auto-enrich all tasks with failure_risk predictions
+    try:
+        from app.ml.failure_risk_model import predict_failure_risks_batch
+        risk_map = predict_failure_risks_batch(_data_store["tasks"], _data_store["assets"])
+        _data_store["tasks"] = [
+            t.model_copy(update={"failure_risk": risk_map.get(t.task_id, t.failure_risk)})
+            for t in _data_store["tasks"]
+        ]
+    except Exception as e:
+        print(f"[ML] failure_risk enrichment skipped: {e}")
+
+    # Serialize Pydantic models
+    return {
+        "status": "generated",
+        "summary": {
+            "corridors": len(_data_store["corridors"]),
+            "assets": len(_data_store["assets"]),
+            "tasks": len(_data_store["tasks"]),
+            "crews": len(_data_store["crews"]),
+            "equipment": len(_data_store["equipment"]),
+            "goods_forecasts": len(_data_store["goods_forecasts"]),
+            "trains": len(_data_store["trains"]),
+            "movements": len(_data_store["movements"]),
+        },
+        "dataset_metadata": _data_store["dataset_metadata"],
+        "corridors": _data_store["corridors"],
+        "assets": [a.model_dump() for a in _data_store["assets"]],
+        "tasks": [t.model_dump() for t in _data_store["tasks"]],
+        "crews": [c.model_dump() for c in _data_store["crews"]],
+        "equipment": [e.model_dump() for e in _data_store["equipment"]],
+        "goods_forecasts": [g.model_dump() for g in _data_store["goods_forecasts"]],
+        "trains": [t.model_dump() for t in _data_store["trains"]],
+        "movements_count": len(_data_store["movements"]),
+    }
+
+
+@router.get("/store", summary="Get current in-memory dataset")
+def get_store():
+    """Return a summary of currently loaded data."""
+    if not _data_store:
+        return {"status": "empty", "message": "Call POST /api/data/generate first"}
+    return {
+        "status": "loaded",
+        "summary": {
+            "corridors": len(_data_store.get("corridors", [])),
+            "assets": len(_data_store.get("assets", [])),
+            "tasks": len(_data_store.get("tasks", [])),
+            "crews": len(_data_store.get("crews", [])),
+            "equipment": len(_data_store.get("equipment", [])),
+            "goods_forecasts": len(_data_store.get("goods_forecasts", [])),
+            "trains": len(_data_store.get("trains", [])),
+            "movements": len(_data_store.get("movements", [])),
+        },
+        "dataset_metadata": _data_store.get("dataset_metadata", {}),
+    }
+
+
+def get_data_store() -> dict:
+    """Accessor for other modules to read the in-memory store. Auto-generates if empty."""
+    global _data_store
+    if not _data_store:
+        generate_data()
+    return _data_store
+

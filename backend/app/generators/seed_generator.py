@@ -1,0 +1,309 @@
+"""
+Deterministic Synthetic Data Generator for RailFlow.
+
+Generates realistic TMS (Engineering), SMMS (S&T), and TDMS (Traction)
+maintenance tasks, assets, crews, equipment, and goods forecasts for
+pilot corridors on Indian Railways.
+
+All data is seeded deterministically so results are reproducible.
+All records are clearly labelled as synthetic.
+"""
+
+import random
+from datetime import date, datetime, timedelta
+from typing import List, Optional, Tuple
+
+from app.schemas.asset import Asset
+from app.schemas.enums import (
+    BlockType,
+    Department,
+    Severity,
+    SourceSystem,
+)
+from app.schemas.resource import Crew, CrewAvailability, Equipment, EquipmentAvailability
+from app.schemas.task import MaintenanceTask
+from app.schemas.train import GoodsForecast
+
+# ---------------------------------------------------------------------------
+# Constants — Indian Railways domain-accurate defect types & equipment
+# ---------------------------------------------------------------------------
+
+PILOT_CORRIDORS = [
+    {"corridor_id": "COR-KYN-KSRA", "name": "Kalyan – Kasara", "km_start": 54, "km_end": 74},
+    {"corridor_id": "COR-KYN-KJT", "name": "Kalyan – Karjat", "km_start": 54, "km_end": 82},
+    {"corridor_id": "COR-CSTM-TNA", "name": "CSMT – Thane", "km_start": 0, "km_end": 34},
+    {"corridor_id": "COR-CSMT-KJT", "name": "CSMT – Karjat", "km_start": 0, "km_end": 100},
+    {"corridor_id": "COR-PNVL-ROHA", "name": "Panvel – Roha", "km_start": 0, "km_end": 79},
+    {"corridor_id": "COR-SWV-MAO", "name": "Sawantwadi Road – Madgaon", "km_start": 0, "km_end": 78},
+    {"corridor_id": "COR-PUNE-MRJ", "name": "Pune – Miraj", "km_start": 0, "km_end": 279},
+    {"corridor_id": "COR-BRC-ADI", "name": "Vadodara – Ahmedabad", "km_start": 0, "km_end": 100},
+    {"corridor_id": "COR-NDLS-AGC", "name": "New Delhi – Agra Cantt", "km_start": 0, "km_end": 188},
+    {"corridor_id": "COR-NDLS-CNB", "name": "New Delhi – Kanpur Central", "km_start": 0, "km_end": 440},
+    {"corridor_id": "COR-HWH-MGS", "name": "Howrah – Pt. Deen Dayal Upadhyaya (Mughalsarai)", "km_start": 0, "km_end": 675},
+    {"corridor_id": "COR-HWH-ALD", "name": "Howrah – Prayagraj (Allahabad)", "km_start": 0, "km_end": 820},
+    {"corridor_id": "COR-MAS-SBC", "name": "Chennai Central – KSR Bengaluru", "km_start": 0, "km_end": 362},
+    {"corridor_id": "COR-MAS-BZA", "name": "Chennai Central – Vijayawada", "km_start": 0, "km_end": 431},
+    {"corridor_id": "COR-ADI-JP", "name": "Ahmedabad – Jaipur", "km_start": 0, "km_end": 625},
+    {"corridor_id": "COR-SWM-JP", "name": "Sawai Madhopur – Jaipur", "km_start": 0, "km_end": 131},
+]
+
+TMS_DEFECT_TYPES = [
+    ("Rail Fracture", Severity.CRITICAL, True, 90, 120, "P.Way Gang", BlockType.TRACK),
+    ("Track Geometry OMS Peak", Severity.HIGH, False, 70, 90, "P.Way Gang", BlockType.TRACK),
+    ("Ballast Renewal", Severity.MEDIUM, False, 50, 180, "P.Way Gang", BlockType.TRACK),
+    ("Switch/Crossing Renewal", Severity.HIGH, True, 80, 150, "P.Way Gang", BlockType.TRACK),
+    ("Rail Grinding", Severity.LOW, False, 30, 240, "P.Way Gang", BlockType.TRACK),
+    ("Weld Repair (AT/FB)", Severity.HIGH, True, 75, 60, "P.Way Gang", BlockType.TRACK),
+    ("Bridge Inspection", Severity.MEDIUM, False, 40, 120, "Bridge Gang", BlockType.TRACK),
+    ("Level Crossing Repair", Severity.MEDIUM, False, 55, 90, "P.Way Gang", BlockType.TRACK),
+]
+
+SMMS_DEFECT_TYPES = [
+    ("Point Machine Overhaul", Severity.HIGH, True, 85, 120, "S&T Technician", BlockType.SIGNAL),
+    ("Axle Counter Reset/Repair", Severity.CRITICAL, True, 95, 60, "S&T Technician", BlockType.SIGNAL),
+    ("Track Circuit Maintenance", Severity.MEDIUM, False, 50, 90, "S&T Technician", BlockType.SIGNAL),
+    ("Signal Head Replacement", Severity.HIGH, True, 70, 45, "S&T Technician", BlockType.SIGNAL),
+    ("Cable Jointing/Repair", Severity.LOW, False, 30, 120, "S&T Cable Gang", BlockType.SIGNAL),
+    ("Interlocking Relay Testing", Severity.CRITICAL, True, 90, 180, "S&T Technician", BlockType.SIGNAL),
+    ("LED Signal Conversion", Severity.LOW, False, 20, 60, "S&T Technician", BlockType.SIGNAL),
+]
+
+TDMS_DEFECT_TYPES = [
+    ("OHE Annual Inspection", Severity.MEDIUM, False, 40, 180, "OHE Lineman", BlockType.OHE),
+    ("Contact Wire Replacement", Severity.CRITICAL, True, 95, 240, "OHE Lineman", BlockType.OHE),
+    ("Cantilever Adjustment", Severity.HIGH, False, 60, 90, "OHE Lineman", BlockType.OHE),
+    ("Isolator Replacement", Severity.HIGH, True, 80, 60, "OHE Lineman", BlockType.OHE),
+    ("Dropper Renewal", Severity.MEDIUM, False, 45, 120, "OHE Lineman", BlockType.OHE),
+    ("Mast Foundation Repair", Severity.HIGH, False, 70, 150, "OHE Lineman", BlockType.OHE),
+    ("Feeder Cable Inspection", Severity.LOW, False, 25, 90, "OHE Cable Gang", BlockType.OHE),
+]
+
+EQUIPMENT_TEMPLATES = [
+    ("EQ-TMM", "Tamping Machine", "ENGINEERING", ["Track Geometry OMS Peak", "Ballast Renewal"]),
+    ("EQ-RGM", "Rail Grinder", "ENGINEERING", ["Rail Grinding"]),
+    ("EQ-BCM", "Ballast Cleaning Machine", "ENGINEERING", ["Ballast Renewal"]),
+    ("EQ-TWG", "Tower Wagon", "TRACTION", ["OHE Annual Inspection", "Contact Wire Replacement",
+                                             "Cantilever Adjustment", "Dropper Renewal"]),
+    ("EQ-WRT", "Wiring Train", "TRACTION", ["Contact Wire Replacement"]),
+    ("EQ-PTT", "Point Testing Trolley", "S_AND_T", ["Point Machine Overhaul"]),
+]
+
+
+class SeedGenerator:
+    """Deterministic synthetic data generator for RailFlow pilot data."""
+
+    def __init__(self, seed: int = 42, base_date: Optional[date] = None):
+        self.rng = random.Random(seed)
+        self.base_date = base_date or date(2026, 9, 8)  # Monday of planning week
+
+    # ------------------------------------------------------------------
+    # Assets
+    # ------------------------------------------------------------------
+
+    def generate_assets(self) -> List[Asset]:
+        """Generate assets across all pilot corridors and departments."""
+        assets: List[Asset] = []
+        counter = 1
+        for cor in PILOT_CORRIDORS:
+            for dept, prefix, types in [
+                (Department.ENGINEERING, "ENG", ["Rail Section", "Switch", "Bridge", "Level Crossing"]),
+                (Department.S_AND_T, "SNT", ["Point Machine", "Axle Counter", "Track Circuit", "Signal Head"]),
+                (Department.TRACTION, "TRD", ["OHE Mast", "Contact Wire Span", "Isolator", "Feeder"]),
+            ]:
+                for asset_type in types:
+                    km = self.rng.randint(cor["km_start"], cor["km_end"])
+                    assets.append(Asset(
+                        asset_id=f"AST-{prefix}-{counter:04d}",
+                        asset_type=asset_type,
+                        department=dept,
+                        corridor_id=cor["corridor_id"],
+                        location_description=f"KM {km}/{self.rng.randint(0, 900):03d}, {cor['name']}",
+                        criticality_score=self.rng.randint(20, 100),
+                        status="ACTIVE",
+                    ))
+                    counter += 1
+        return assets
+
+    # ------------------------------------------------------------------
+    # Maintenance Tasks
+    # ------------------------------------------------------------------
+
+    def _generate_dept_tasks(
+        self,
+        assets: List[Asset],
+        department: Department,
+        source_system: SourceSystem,
+        defect_pool: list,
+        count: int,
+        id_prefix: str,
+    ) -> List[MaintenanceTask]:
+        dept_assets = [a for a in assets if a.department == department]
+        tasks: List[MaintenanceTask] = []
+        for i in range(1, count + 1):
+            asset = self.rng.choice(dept_assets)
+            defect_name, severity, safety, impact, duration, crew_type, block_type = self.rng.choice(defect_pool)
+            detected_days_ago = self.rng.randint(0, 30)
+            detected_at = datetime.combine(self.base_date - timedelta(days=detected_days_ago), datetime.min.time())
+            due_delta = self.rng.randint(1, 14)
+            due_at = datetime.combine(self.base_date + timedelta(days=due_delta), datetime.min.time())
+            overdue = max(0, (self.base_date - (detected_at.date() + timedelta(days=due_delta))).days)
+
+            tasks.append(MaintenanceTask(
+                task_id=f"{id_prefix}-{i:05d}",
+                source_system=source_system,
+                source_record_id=f"{id_prefix}-RAW-{i:05d}",
+                department=department,
+                asset_id=asset.asset_id,
+                corridor_id=asset.corridor_id,
+                defect_type=defect_name,
+                severity=severity,
+                safety_critical=safety,
+                detected_at=detected_at,
+                due_at=due_at,
+                overdue_days=overdue,
+                failure_risk=None,  # Placeholder until ML Phase 14
+                operational_impact=min(100, max(0, impact + self.rng.randint(-10, 10))),
+                estimated_work_minutes=max(15, duration + self.rng.randint(-15, 30)),
+                setup_minutes=self.rng.choice([10, 15, 20]),
+                clearance_minutes=self.rng.choice([5, 10, 15]),
+                required_block_type=block_type,
+                track_occupation_required=True,
+                signal_disconnection_required=(department == Department.S_AND_T),
+                power_isolation_required=(department == Department.TRACTION),
+                required_crew_type=crew_type,
+                required_crew_count=self.rng.randint(2, 12),
+                required_equipment_ids=[],
+                dependency_ids=[],
+                status="OPEN",
+            ))
+        return tasks
+
+    def generate_tasks(self, assets: List[Asset]) -> List[MaintenanceTask]:
+        """Generate 15-20 tasks per department (45-60 total)."""
+        tms = self._generate_dept_tasks(assets, Department.ENGINEERING, SourceSystem.TMS, TMS_DEFECT_TYPES, 20, "TMS")
+        smms = self._generate_dept_tasks(assets, Department.S_AND_T, SourceSystem.SMMS, SMMS_DEFECT_TYPES, 15, "SMMS")
+        tdms = self._generate_dept_tasks(assets, Department.TRACTION, SourceSystem.TDMS, TDMS_DEFECT_TYPES, 15, "TDMS")
+        return tms + smms + tdms
+
+    # ------------------------------------------------------------------
+    # Crews
+    # ------------------------------------------------------------------
+
+    def generate_crews(self) -> Tuple[List[Crew], List[CrewAvailability]]:
+        crews: List[Crew] = []
+        avail: List[CrewAvailability] = []
+        templates = [
+            (Department.ENGINEERING, "P.Way Gang", ["track_renewal", "welding", "tamping"], 12),
+            (Department.ENGINEERING, "Bridge Gang", ["bridge_inspection", "masonry"], 8),
+            (Department.S_AND_T, "S&T Technician", ["signalling", "interlocking", "relay_testing"], 6),
+            (Department.S_AND_T, "S&T Cable Gang", ["cable_jointing", "cable_laying"], 8),
+            (Department.TRACTION, "OHE Lineman", ["ohe_maintenance", "contact_wire", "isolator"], 8),
+            (Department.TRACTION, "OHE Cable Gang", ["feeder_cable", "earthing"], 6),
+        ]
+        depots = ["Kalyan Depot", "Thane Depot", "CSMT Depot", "Vadodara Depot", "Delhi Depot"]
+        idx = 1
+        for dept, crew_type, skills, size in templates:
+            for depot in depots[:3]:  # 3 depots per crew type
+                crew_id = f"CRW-{idx:03d}"
+                crews.append(Crew(
+                    crew_id=crew_id,
+                    department=dept,
+                    crew_type=crew_type,
+                    skill_tags=skills,
+                    crew_size=size,
+                    home_location=depot,
+                ))
+                # Available 06:00 – 18:00 on each day of the planning week
+                for day_offset in range(7):
+                    d = self.base_date + timedelta(days=day_offset)
+                    avail.append(CrewAvailability(
+                        crew_id=crew_id,
+                        available_from=datetime.combine(d, datetime.min.time().replace(hour=6)),
+                        available_to=datetime.combine(d, datetime.min.time().replace(hour=18)),
+                        status="AVAILABLE",
+                    ))
+                idx += 1
+        return crews, avail
+
+    # ------------------------------------------------------------------
+    # Equipment
+    # ------------------------------------------------------------------
+
+    def generate_equipment(self) -> Tuple[List[Equipment], List[EquipmentAvailability]]:
+        equip: List[Equipment] = []
+        avail: List[EquipmentAvailability] = []
+        idx = 1
+        depots = ["Kalyan Depot", "Thane Depot", "Vadodara Depot"]
+        for prefix, eq_type, dept_str, compat in EQUIPMENT_TEMPLATES:
+            for depot in depots[:2]:
+                eq_id = f"{prefix}-{idx:03d}"
+                equip.append(Equipment(
+                    equipment_id=eq_id,
+                    equipment_type=eq_type,
+                    home_location=depot,
+                    compatible_task_types=compat,
+                    status="ACTIVE",
+                ))
+                for day_offset in range(7):
+                    d = self.base_date + timedelta(days=day_offset)
+                    avail.append(EquipmentAvailability(
+                        equipment_id=eq_id,
+                        available_from=datetime.combine(d, datetime.min.time().replace(hour=0)),
+                        available_to=datetime.combine(d, datetime.min.time().replace(hour=23, minute=59)),
+                        status="AVAILABLE",
+                    ))
+                idx += 1
+        return equip, avail
+
+    # ------------------------------------------------------------------
+    # Goods Forecast
+    # ------------------------------------------------------------------
+
+    def generate_goods_forecasts(self) -> List[GoodsForecast]:
+        forecasts: List[GoodsForecast] = []
+        idx = 1
+        for cor in PILOT_CORRIDORS:
+            for day_offset in range(7):
+                d = self.base_date + timedelta(days=day_offset)
+                # 2-3 goods windows per corridor per day
+                for slot_start_hour in [1, 14, 20]:
+                    duration_hours = self.rng.choice([2, 3])
+                    end_hour = min(23, slot_start_hour + duration_hours)
+                    forecasts.append(GoodsForecast(
+                        forecast_id=f"GF-{idx:05d}",
+                        corridor_id=cor["corridor_id"],
+                        service_date=d,
+                        window_start=datetime.combine(d, datetime.min.time().replace(hour=slot_start_hour)),
+                        window_end=datetime.combine(d, datetime.min.time().replace(
+                            hour=end_hour
+                        )),
+                        expected_goods_trains=self.rng.randint(1, 6),
+                        confidence=round(self.rng.uniform(0.6, 0.95), 2),
+                        commodity_class=self.rng.choice(["Coal", "Foodgrain", "Container", "POL", "Cement"]),
+                        source=SourceSystem.SYNTHETIC,
+                    ))
+                    idx += 1
+        return forecasts
+
+    # ------------------------------------------------------------------
+    # Generate All
+    # ------------------------------------------------------------------
+
+    def generate_all(self) -> dict:
+        """Generate the complete pilot dataset and return as a dict of lists."""
+        assets = self.generate_assets()
+        tasks = self.generate_tasks(assets)
+        crews, crew_avail = self.generate_crews()
+        equipment, equip_avail = self.generate_equipment()
+        goods = self.generate_goods_forecasts()
+
+        return {
+            "corridors": PILOT_CORRIDORS,
+            "assets": assets,
+            "tasks": tasks,
+            "crews": crews,
+            "crew_availability": crew_avail,
+            "equipment": equipment,
+            "equipment_availability": equip_avail,
+            "goods_forecasts": goods,
+        }

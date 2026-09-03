@@ -1,0 +1,255 @@
+"""
+Corridors API — serves geodata for the Maharashtra corridor map.
+
+Reads from data/raw/corridors_maharashtra.csv and returns
+GeoJSON-compatible corridor segments with station lat/lon,
+enriched with live task counts from the in-memory store.
+"""
+
+import os
+import csv
+from fastapi import APIRouter
+from typing import List, Optional
+
+router = APIRouter()
+
+# Path to the raw corridor CSV (relative to repo root)
+_CSV_PATH = os.path.join(
+    os.path.dirname(__file__),  # backend/app/api/
+    "..", "..", "..",            # → repo root
+    "data", "raw", "corridors_maharashtra.csv",
+)
+_CSV_PATH = os.path.abspath(_CSV_PATH)
+
+_corridor_cache: Optional[List[dict]] = None
+
+
+def _load_corridors() -> List[dict]:
+    """Load and cache corridor geodata from CSV."""
+    global _corridor_cache
+    if _corridor_cache is not None:
+        return _corridor_cache
+
+    corridors = []
+    if not os.path.exists(_CSV_PATH):
+        return corridors
+
+    with open(_CSV_PATH, newline="", encoding="utf-8") as f:
+        reader = csv.DictReader(f)
+        for row in reader:
+            try:
+                corridors.append({
+                    "corridor_id": row["corridor_id"],
+                    "from_code": row["from_station_code"],
+                    "from_name": row["from_station_name"],
+                    "to_code": row["to_station_code"],
+                    "to_name": row["to_station_name"],
+                    "zone": row.get("zone_code", ""),
+                    "division": row.get("division", ""),
+                    "length_km": _safe_float(row.get("length_km")),
+                    "from_lat": _safe_float(row.get("from_latitude")),
+                    "from_lng": _safe_float(row.get("from_longitude")),
+                    "to_lat": _safe_float(row.get("to_latitude")),
+                    "to_lng": _safe_float(row.get("to_longitude")),
+                    "state": row.get("state", "Maharashtra"),
+                    "total_trains": _safe_int(row.get("total_train_count")),
+                    "is_bidirectional": row.get("is_bidirectional", "TRUE").upper() == "TRUE",
+                })
+            except Exception:
+                continue
+
+    _corridor_cache = corridors
+    return corridors
+
+
+def _safe_float(v) -> Optional[float]:
+    try:
+        return float(v) if v and v.strip() else None
+    except Exception:
+        return None
+
+
+def _safe_int(v) -> int:
+    try:
+        return int(float(v)) if v and v.strip() else 0
+    except Exception:
+        return 0
+
+
+@router.get("/", summary="List all Maharashtra corridor segments with geodata")
+def list_corridors(state: str = "Maharashtra"):
+    """
+    Returns all corridor segments from corridors_maharashtra.csv,
+    enriched with live task counts from the in-memory data store.
+    """
+    from app.api.data import get_data_store
+
+    corridors = _load_corridors()
+    store = get_data_store()
+    tasks = store.get("tasks", [])
+
+    # Build per-corridor task counts
+    task_counts: dict = {}
+    critical_counts: dict = {}
+    for task in tasks:
+        cid = task.corridor_id
+        task_counts[cid] = task_counts.get(cid, 0) + 1
+        if task.severity.value in ("CRITICAL", "HIGH"):
+            critical_counts[cid] = critical_counts.get(cid, 0) + 1
+
+    enriched = []
+    for c in corridors:
+        cid = c["corridor_id"]
+        total = task_counts.get(cid, 0)
+        critical = critical_counts.get(cid, 0)
+
+        # Urgency level for map colour coding
+        if critical >= 2:
+            urgency = "CRITICAL"
+        elif critical == 1 or total >= 3:
+            urgency = "HIGH"
+        elif total >= 1:
+            urgency = "MEDIUM"
+        else:
+            urgency = "LOW"
+
+        enriched.append({
+            **c,
+            "task_count": total,
+            "critical_task_count": critical,
+            "urgency_level": urgency,
+        })
+
+    return {
+        "count": len(enriched),
+        "corridors": enriched,
+    }
+
+
+@router.get("/geojson", summary="GeoJSON FeatureCollection of all corridor segments")
+def corridors_geojson():
+    """
+    Returns a GeoJSON FeatureCollection suitable for Leaflet rendering.
+    Each segment is a LineString from (from_lat, from_lng) to (to_lat, to_lng).
+    """
+    from app.api.data import get_data_store
+
+    corridors = _load_corridors()
+    store = get_data_store()
+    tasks = store.get("tasks", [])
+
+    task_counts: dict = {}
+    critical_counts: dict = {}
+    for task in tasks:
+        cid = task.corridor_id
+        task_counts[cid] = task_counts.get(cid, 0) + 1
+        if task.severity.value in ("CRITICAL", "HIGH"):
+            critical_counts[cid] = critical_counts.get(cid, 0) + 1
+
+    features = []
+    for c in corridors:
+        if not all([c["from_lat"], c["from_lng"], c["to_lat"], c["to_lng"]]):
+            continue
+        cid = c["corridor_id"]
+        critical = critical_counts.get(cid, 0)
+        total = task_counts.get(cid, 0)
+        urgency = "CRITICAL" if critical >= 2 else "HIGH" if (critical == 1 or total >= 3) else "MEDIUM" if total >= 1 else "LOW"
+
+        features.append({
+            "type": "Feature",
+            "properties": {
+                "corridor_id": cid,
+                "from_name": c["from_name"],
+                "to_name": c["to_name"],
+                "from_code": c["from_code"],
+                "to_code": c["to_code"],
+                "length_km": c["length_km"],
+                "total_trains": c["total_trains"],
+                "task_count": total,
+                "critical_task_count": critical,
+                "urgency_level": urgency,
+                "zone": c["zone"],
+            },
+            "geometry": {
+                "type": "LineString",
+                "coordinates": [
+                    [c["from_lng"], c["from_lat"]],
+                    [c["to_lng"], c["to_lat"]],
+                ],
+            },
+        })
+
+    return {
+        "type": "FeatureCollection",
+        "features": features,
+    }
+
+
+@router.get("/stations", summary="Unique station list with coordinates")
+def list_stations():
+    """Returns all unique stations with lat/lng for marker rendering."""
+    corridors = _load_corridors()
+    seen = set()
+    stations = []
+    for c in corridors:
+        for code, name, lat, lng in [
+            (c["from_code"], c["from_name"], c["from_lat"], c["from_lng"]),
+            (c["to_code"], c["to_name"], c["to_lat"], c["to_lng"]),
+        ]:
+            if code not in seen and lat and lng:
+                seen.add(code)
+                stations.append({
+                    "code": code,
+                    "name": name,
+                    "lat": lat,
+                    "lng": lng,
+                })
+    return {"count": len(stations), "stations": stations}
+
+
+@router.get("/tracks/{train_number}",
+            summary="Real track GeoJSON for a train, clipped to Maharashtra bounds")
+def get_corridor_track(train_number: str):
+    """
+    Fetches the real track geometry for a train from RailRadar and returns it
+    as a GeoJSON Feature with coordinates clipped to Maharashtra + nearby bounds.
+    Used by the frontend CorridorMap to draw actual rail lines.
+    """
+    from app.integrations.railradar_client import (
+        get_train_route_geojson as _route,
+        RailRadarUnavailable,
+    )
+    from app.config import settings
+
+    if not settings.railradar_available:
+        return {"error": "RailRadar not configured", "geojson": None}
+
+    try:
+        data = _route(train_number)
+        geojson = data.get("geojson", {})
+        coords = geojson.get("geometry", {}).get("coordinates", [])
+
+        # Clip to a generous bounding box covering Maharashtra + adjacent states
+        # lat: 15.5 – 22.5,  lng: 72.0 – 80.5
+        clipped = [
+            c for c in coords
+            if isinstance(c, list) and len(c) >= 2
+            and 72.0 <= float(c[0]) <= 80.5
+            and 15.5 <= float(c[1]) <= 22.5
+        ]
+
+        return {
+            "train_number": train_number,
+            "total_coords": len(coords),
+            "clipped_coords": len(clipped),
+            "geojson": {
+                "type": "Feature",
+                "properties": {"train_number": train_number},
+                "geometry": {
+                    "type": "LineString",
+                    "coordinates": clipped,
+                },
+            },
+        }
+    except RailRadarUnavailable as e:
+        return {"error": str(e), "geojson": None}
