@@ -191,9 +191,24 @@ export default function CandidateWindowsView() {
   const slotStartHour = selectedSlot.start;
   const slotEndHour = selectedSlot.end;
 
-  // Separate movements into UP and DOWN direction swimlanes
-  const upMovements = movements.filter(m => m.direction === 'UP');
-  const downMovements = movements.filter(m => m.direction === 'DOWN');
+  // Filter movements by service date & active time slot using useMemo for high-speed rendering
+  const { upMovements, downMovements } = React.useMemo(() => {
+    const activeDateMovs = movements.filter(m => {
+      if (!m.service_date) return true;
+      return m.service_date === selectedDate || m.entry_time.startsWith(selectedDate);
+    });
+
+    const isVisibleInSlot = (m: TrainMovementItem) => {
+      const leftPct = getPositionPercent(m.entry_time, slotStartHour, slotEndHour);
+      const endPct = getPositionPercent(m.exit_time, slotStartHour, slotEndHour);
+      return (leftPct >= -10 && leftPct <= 110) || (endPct >= -10 && endPct <= 110);
+    };
+
+    return {
+      upMovements: activeDateMovs.filter(m => m.direction === 'UP' && isVisibleInSlot(m)),
+      downMovements: activeDateMovs.filter(m => m.direction === 'DOWN' && isVisibleInSlot(m)),
+    };
+  }, [movements, selectedDate, slotStartHour, slotEndHour]);
 
   return (
     <div className="space-y-6">

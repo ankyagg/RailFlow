@@ -192,28 +192,47 @@ def prepare_solver_input(
     scored_tasks = score_all_tasks(tasks, assets)
     open_tasks = [t for t in scored_tasks if t.status == "OPEN"]
 
-    # 2. Build candidate windows for each corridor × day
+    # Active corridor pruning: only compute windows for corridors with open tasks or locked blocks
+    active_corridor_ids = {t.corridor_id for t in open_tasks}
+    if locked_blocks:
+        active_corridor_ids.update(b.corridor_id for b in locked_blocks)
+
+    target_corridors = [
+        cor for cor in corridors
+        if cor["corridor_id"] in active_corridor_ids
+    ] if active_corridor_ids else corridors[:16]
+
+    # Pre-index movements and goods forecasts by corridor ID for O(1) conflict lookup
+    from collections import defaultdict
+    movs_by_cor: Dict[str, List[TrainMovement]] = defaultdict(list)
+    for m in movements:
+        movs_by_cor[m.corridor_id].append(m)
+
+    goods_by_cor: Dict[str, List[GoodsForecast]] = defaultdict(list)
+    for g in goods:
+        goods_by_cor[g.corridor_id].append(g)
+
+    # 2. Build candidate windows for active corridors × 7 days
     windows_map: Dict[str, Dict[date, List[CandidateWindow]]] = {}
-    for cor in corridors:
+    for cor in target_corridors:
         cid = cor["corridor_id"]
         windows_map[cid] = {}
+        cor_movements = movs_by_cor.get(cid, [])
+        cor_goods = goods_by_cor.get(cid, [])
         for day_offset in range(planning_days):
             target = week_start + timedelta(days=day_offset)
             wins = compute_candidate_windows(
                 corridor_id=cid,
                 target_date=target,
-                train_movements=movements,
-                goods_forecasts=goods,
+                train_movements=cor_movements,
+                goods_forecasts=cor_goods,
                 min_duration_minutes=30,
                 include_operational_shadows=True,
             )
-            # Annotate with train conflict cost and screen out windows whose
-            # operational impact breaches policy (premium service or too many
-            # regulations). Rejected windows stay in the list as INVALID so the
-            # UI can still explain why a slot was unavailable.
             for w in wins:
                 impact = summarize_window_regulation(
-                    w.start_time, w.end_time, cid, movements, train_lookup
+                    w.start_time, w.end_time, cid, cor_movements, train_lookup,
+                    movements_by_corridor=movs_by_cor
                 )
                 w.train_conflict_cost = impact["cost"]
                 w.trains_regulated = len(impact["trains_regulated"])
@@ -651,9 +670,11 @@ def solve_weekly_plan(
     # -----------------------------------------------------------------------
     # Solve CP-SAT Model
     # -----------------------------------------------------------------------
+    import os
     solver = cp_model.CpSolver()
     solver.parameters.max_time_in_seconds = max_time_seconds
-    solver.parameters.num_workers = 4
+    solver.parameters.num_workers = max(4, os.cpu_count() or 4)
+    solver.parameters.relative_gap_limit = 0.01
 
     import time
     t0 = time.time()

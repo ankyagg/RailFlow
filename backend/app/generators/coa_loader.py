@@ -268,11 +268,34 @@ class COALoader:
         by_cid = defaultdict(list)
         try:
             with self.patterns_path.open(newline="", encoding="utf-8") as handle:
-                reader = csv.DictReader(handle)
-                for row in reader:
-                    cid = (row.get("corridor_id") or "").strip()
-                    if cid:
-                        by_cid[cid].append(row)
+                reader = csv.reader(handle)
+                header = next(reader, None)
+                if header:
+                    col_map = {name.strip(): idx for idx, name in enumerate(header)}
+                    c_idx = col_map.get("corridor_id", 3)
+                    t_no_idx = col_map.get("train_no", 0)
+                    t_name_idx = col_map.get("train_name", 1)
+                    t_type_idx = col_map.get("train_type", 2)
+                    entry_idx = col_map.get("entry_time", 4)
+                    exit_idx = col_map.get("exit_time", 5)
+                    dir_idx = col_map.get("direction", 6)
+                    days_idx = col_map.get("days_of_week", 7)
+
+                    for row in reader:
+                        if not row or len(row) <= c_idx:
+                            continue
+                        cid = row[c_idx].strip()
+                        if cid:
+                            by_cid[cid].append({
+                                "train_no": row[t_no_idx],
+                                "train_name": row[t_name_idx] if len(row) > t_name_idx else "",
+                                "train_type": row[t_type_idx] if len(row) > t_type_idx else "",
+                                "corridor_id": cid,
+                                "entry_time": row[entry_idx] if len(row) > entry_idx else "",
+                                "exit_time": row[exit_idx] if len(row) > exit_idx else "",
+                                "direction": row[dir_idx] if len(row) > dir_idx else "",
+                                "days_of_week": row[days_idx] if len(row) > days_idx else "1234567",
+                            })
         except Exception as err:
             logger.error("Error reading timetable pattern CSV: %s", err)
 

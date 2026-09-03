@@ -125,23 +125,31 @@ def compute_train_conflict_cost(
     corridor_id: str,
     train_movements: List[TrainMovement],
     train_lookup: Optional[Dict[str, Train]] = None,
+    movements_by_corridor: Optional[Dict[str, List[TrainMovement]]] = None,
 ) -> Tuple[float, List[dict]]:
     """
     Compute the total train-conflict cost for a candidate window.
 
     Sums the disruption cost across all train movements on the same corridor
     that overlap or are proximate to the window.
-
-    Returns:
-        (total_cost, list_of_per_train_details)
     """
     total_cost = 0.0
     conflict_details: List[dict] = []
 
-    for m in train_movements:
-        if m.corridor_id != corridor_id:
-            continue
+    target_movements = (
+        movements_by_corridor.get(corridor_id, [])
+        if movements_by_corridor is not None
+        else [m for m in train_movements if m.corridor_id == corridor_id]
+    )
 
+    w_date = window_start.date()
+    date_filtered_movements = [
+        m for m in target_movements
+        if (m.service_date and abs((m.service_date - w_date).days) <= 1)
+        or (abs((m.entry_time.date() - w_date).days) <= 1)
+    ]
+
+    for m in date_filtered_movements:
         cost, details = compute_single_train_conflict(window_start, window_end, m, train_lookup)
         if cost > 0:
             total_cost += cost
@@ -156,30 +164,30 @@ def summarize_window_regulation(
     corridor_id: str,
     train_movements: List[TrainMovement],
     train_lookup: Optional[Dict[str, Train]] = None,
+    movements_by_corridor: Optional[Dict[str, List[TrainMovement]]] = None,
 ) -> dict:
     """
     Classify the operational impact of taking possession over a window.
-
-    Separates trains that must actually be *regulated* (the window sits on top
-    of them) from those merely running close to the block boundary, and applies
-    the admissibility policy above.
-
-    Returns a dict with:
-        cost                : full minute-weighted disruption cost (for reporting)
-        trains_regulated    : per-train details for directly-overlapped services
-        trains_proximate    : count of services only inside the safety buffer
-        max_priority_weight : heaviest service the window would regulate
-        admissible          : False if the window breaches operating policy
-        rejection_reason    : human-readable reason when not admissible
     """
     regulated: List[dict] = []
     proximate = 0
     total_cost = 0.0
 
-    for m in train_movements:
-        if m.corridor_id != corridor_id:
-            continue
+    target_movements = (
+        movements_by_corridor.get(corridor_id, [])
+        if movements_by_corridor is not None
+        else [m for m in train_movements if m.corridor_id == corridor_id]
+    )
 
+    # Date-bound pre-filter: only check movements within 1 day of window date
+    w_date = window_start.date()
+    date_filtered_movements = [
+        m for m in target_movements
+        if (m.service_date and abs((m.service_date - w_date).days) <= 1)
+        or (abs((m.entry_time.date() - w_date).days) <= 1)
+    ]
+
+    for m in date_filtered_movements:
         cost, details = compute_single_train_conflict(window_start, window_end, m, train_lookup)
         if cost <= 0:
             continue

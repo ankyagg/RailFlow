@@ -74,13 +74,15 @@ def compute_candidate_windows(
     # 1. Natural Free Timetable Gaps
     occupied_intervals: List[Tuple[datetime, datetime]] = []
 
+    buf = timedelta(minutes=safety_buffer_minutes)
     for m in train_movements:
         if m.corridor_id != corridor_id:
             continue
-        buf = timedelta(minutes=safety_buffer_minutes)
+        if m.service_date and abs((m.service_date - target_date).days) > 1:
+            continue
         t_start = m.entry_time - buf
         t_end = m.exit_time + buf
-        if m.service_date == target_date or (t_start < day_end and t_end > day_start):
+        if t_start < day_end and t_end > day_start:
             start = max(day_start, t_start)
             end = min(day_end, t_end)
             if start < end:
