@@ -11,6 +11,7 @@ from app.api.windows import router as windows_router
 from app.api.solve import router as solve_router
 from app.api.ml import router as ml_router
 from app.api.corridors import router as corridors_router
+from app.api.approvals import router as approvals_router
 from app.auth.router import router as auth_router
 
 api_router = APIRouter()
@@ -23,3 +24,4 @@ api_router.include_router(windows_router, prefix="/windows", tags=["Candidate Wi
 api_router.include_router(solve_router, prefix="/solve", tags=["CP-SAT Solver"])
 api_router.include_router(ml_router, prefix="/ml", tags=["ML — Failure Risk"])
 api_router.include_router(corridors_router, prefix="/corridors", tags=["Corridors & Geodata"])
+api_router.include_router(approvals_router, prefix="/block-approvals", tags=["Block Approval Workflow"])

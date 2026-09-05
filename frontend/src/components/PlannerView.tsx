@@ -1,26 +1,22 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Cpu, Play, Clock, Calendar, Filter, BarChart3, Info,
   TrendingUp, Sparkles, Zap, Wrench, Radio, AlertTriangle,
   CheckCircle2, XCircle, ChevronDown, ChevronUp, Activity,
-  ArrowRight, Lock, Layers, Target, GitMerge
+  ArrowRight, Lock, Layers, Target, GitMerge, MapPin, Download
 } from 'lucide-react';
-import { runSolver, compareWithBaseline } from '../api/client';
+import { runSolver, compareWithBaseline, getCorridors, assessBlockApproval, downloadApprovalDocument } from '../api/client';
 import type { PlannedBlock, SolverResponse, ComparisonResponse } from '../types';
 
 // ── Constants ──────────────────────────────────────────────────────────────
 
-const CORRIDORS = [
+const FALLBACK_CORRIDORS = [
   { id: 'ALL', name: 'All Corridors' },
-  { id: 'COR-KYN-KSRA', name: 'Kalyan – Kasara' },
-  { id: 'COR-KYN-KJT', name: 'Kalyan – Karjat' },
-  { id: 'COR-CSTM-TNA', name: 'CSMT – Thane' },
-  { id: 'COR-CSMT-KJT', name: 'CSMT – Karjat' },
-  { id: 'COR-PNVL-ROHA', name: 'Panvel – Roha' },
-  { id: 'COR-BRC-ADI', name: 'Vadodara – Ahmedabad' },
-  { id: 'COR-NDLS-AGC', name: 'New Delhi – Agra Cantt' },
-  { id: 'COR-NDLS-CNB', name: 'New Delhi – Kanpur Central' },
-  { id: 'COR-HWH-MGS', name: 'Howrah – Mughalsarai' },
+  { id: 'WR-BDTS-BVI', name: 'Mumbai Bandra – Borivali' },
+  { id: 'WR-BCT-BVI', name: 'Mumbai Central – Borivali' },
+  { id: 'CR-PNVL-ROHA', name: 'Panvel – Roha' },
+  { id: 'KR-KUDL-SWV', name: 'Kudal – Sawantwadi Road' },
 ];
 
 const DEPT_META: Record<string, { color: string; icon: React.ReactNode; bg: string; border: string }> = {
@@ -191,9 +187,14 @@ function BlockCard({ block, onExplain }: { block: PlannedBlock; onExplain: (b: P
         </button>
       </div>
 
-      {/* Corridor + time */}
-      <div className="text-xs font-mono text-white mb-1 truncate">
-        {block.corridor_id.replace('COR-', '').replace(/-/g, ' → ')}
+      {/* Corridor + location */}
+      <div className="text-xs font-mono text-white mb-1 truncate flex items-center justify-between gap-1">
+        <span className="truncate">{block.corridor_id.replace('COR-', '').replace(/-/g, ' → ')}</span>
+        {block.explanation?.km_chainage && (
+          <span className="text-[10px] font-mono text-cyan-400 font-bold bg-cyan-950/40 px-1.5 py-0.5 rounded border border-cyan-500/30 flex-shrink-0">
+            KM {block.explanation.km_chainage}
+          </span>
+        )}
       </div>
       <div className="flex items-center gap-1 text-[11px] text-slate-400 mb-3">
         <Clock className="w-3 h-3" />
@@ -252,8 +253,49 @@ function BlockCard({ block, onExplain }: { block: PlannedBlock; onExplain: (b: P
 function ExplainModal({ block, onClose }: { block: PlannedBlock; onClose: () => void }) {
   const ex = block.explanation ?? {};
   const departments = block.department_set ?? ex.departments ?? [];
-  return (
-    <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm" onClick={onClose}>
+  const [generatingDocument, setGeneratingDocument] = useState(false);
+  const [documentError, setDocumentError] = useState('');
+
+  const generateDetailedReport = async () => {
+    setGeneratingDocument(true);
+    setDocumentError('');
+    try {
+      const timeOnly = (value: string) => value.includes('T') ? value.split('T')[1].slice(0, 5) : value.slice(0, 5);
+      // This is a fresh server assessment, not a client-side export. Source
+      // task IDs let the backend populate scope from stored task records.
+      const assessment = await assessBlockApproval({
+        block_id: block.block_id,
+        block_date: ex.date ?? block.date,
+        start_time: timeOnly(block.start_time),
+        end_time: timeOnly(block.end_time),
+        corridor_id: block.corridor_id,
+        track_ids: ex.lines ? ex.lines.split(',').map((line: string) => line.trim()).filter(Boolean) : ['Data unavailable - manual verification required'],
+        work_type: block.block_type,
+        block_type: block.block_type,
+        departments,
+        work_purpose: 'Resolved from stored source task records',
+        detailed_work_description: 'Resolved from stored source task records',
+        protection_requirements: block.isolation_requirements.join(', ') || 'Data unavailable - manual verification required',
+        personnel_equipment_departments: 'Resolved from stored source task records',
+        prepared_by: 'AI Block Optimizer',
+        source_task_ids: block.task_ids,
+      });
+      await downloadApprovalDocument(assessment.assessment_id, `${block.block_id}_approval.docx`);
+    } catch (error: any) {
+      setDocumentError(error.message || 'Could not generate the approval document.');
+    } finally {
+      setGeneratingDocument(false);
+    }
+  };
+
+  // Lock body scroll while modal is open
+  useEffect(() => {
+    document.body.style.overflow = 'hidden';
+    return () => { document.body.style.overflow = 'unset'; };
+  }, []);
+
+  return createPortal(
+    <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm" onClick={onClose}>
       <div className="glass-panel rounded-2xl border border-cyan-500/30 p-6 max-w-lg w-full max-h-[90vh] overflow-y-auto shadow-2xl shadow-cyan-500/10"
            onClick={e => e.stopPropagation()}>
         <div className="flex items-center justify-between mb-5">
@@ -281,6 +323,27 @@ function ExplainModal({ block, onClose }: { block: PlannedBlock; onClose: () => 
           </div>
         )}
 
+        {/* Location & KM Chainage */}
+        {(ex.km_chainage || ex.lines || ex.location_summary) && (
+          <div className="mb-4 p-3 rounded-xl bg-slate-900/80 border border-slate-700/60">
+            <div className="text-[9px] font-mono text-cyan-400 uppercase tracking-widest mb-1 flex items-center gap-1">
+              <MapPin className="w-3 h-3 text-cyan-400" />
+              Railway Location Identification
+            </div>
+            {ex.lines && (
+              <div className="text-xs font-semibold text-white mb-0.5">
+                Line: <span className="text-cyan-300 font-mono">{ex.lines}</span>
+                {ex.km_chainage && <span className="text-slate-300 font-mono font-bold"> @ KM {ex.km_chainage}</span>}
+              </div>
+            )}
+            {ex.location_summary && (
+              <div className="text-[11px] font-mono text-slate-400 mt-1 leading-snug">
+                {ex.location_summary}
+              </div>
+            )}
+          </div>
+        )}
+
         {/* Window stats grid */}
         <div className="grid grid-cols-2 gap-3 mb-4">
           {[
@@ -298,6 +361,58 @@ function ExplainModal({ block, onClose }: { block: PlannedBlock; onClose: () => 
               <div className="text-xs font-semibold text-white truncate">{value}</div>
             </div>
           ))}
+        </div>
+
+        {/* Train-level cost traceability */}
+        {(ex.train_conflict_cost ?? 0) > 0 && (
+          <div className="mb-4 p-3 rounded-xl bg-amber-950/20 border border-amber-500/20">
+            <div className="flex items-center justify-between gap-3 mb-2">
+              <div className="text-[9px] font-mono text-amber-400 uppercase tracking-widest">Affected Trains</div>
+              <span className="text-[9px] font-mono text-amber-300">Cost contribution</span>
+            </div>
+            {ex.affected_trains?.length ? (
+              <div className="space-y-2">
+                {ex.affected_trains.map((train, index) => {
+                  const isProximity = train.impact_type === 'PROXIMITY';
+                  const impactLabel = isProximity
+                    ? `Within ${train.proximity_minutes.toFixed(0)} min buffer`
+                    : train.impact_type === 'SHIFTED'
+                      ? `Shifted via TAL · ${train.direct_overlap_minutes.toFixed(0)} min overlap`
+                      : `Regulated · ${train.direct_overlap_minutes.toFixed(0)} min overlap`;
+                  return (
+                    <div key={`${train.train_id}-${index}`} className="flex items-center gap-2 rounded-lg bg-slate-950/50 border border-slate-800 px-2.5 py-2">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <span className="text-[11px] font-mono font-bold text-white">{train.train_number}</span>
+                          <span className="text-[10px] text-slate-300 truncate">{train.train_name}</span>
+                          <span className="text-[8px] font-mono px-1 py-0.5 rounded bg-slate-800 text-slate-400 flex-shrink-0">{train.priority_class}</span>
+                        </div>
+                        <div className="text-[9px] font-mono text-slate-500 mt-0.5">{impactLabel}</div>
+                      </div>
+                      <span className="text-[11px] font-mono font-bold text-amber-300 flex-shrink-0">{train.cost.toFixed(1)}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <p className="text-[10px] text-amber-200/70 leading-relaxed">
+                Train-level impact details are unavailable for this plan version. Re-run the plan to populate the affected services.
+              </p>
+            )}
+          </div>
+        )}
+
+        <div className="mb-4 pt-4 border-t border-slate-800">
+          <button
+            onClick={generateDetailedReport}
+            disabled={generatingDocument}
+            className="w-full px-3 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 text-slate-950 text-xs font-bold flex items-center justify-center gap-2 disabled:opacity-50"
+          >
+            <Download className="w-4 h-4" />
+            {generatingDocument ? 'Preparing detailed report…' : 'Generate detailed approval report (.docx)'}
+          </button>
+          <p className="mt-1.5 text-[9px] text-slate-500 text-center">Uses this planned block, source tasks, master corridor, timetable and train-cost engine.</p>
+          {documentError && <p className="mt-2 text-[10px] text-rose-300">{documentError}</p>}
         </div>
 
         {/* Per-task priority scores */}
@@ -331,16 +446,32 @@ function ExplainModal({ block, onClose }: { block: PlannedBlock; onClose: () => 
           </div>
         )}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
 
 // ── Main Component ─────────────────────────────────────────────────────────
 
 export default function PlannerView() {
+  const [corridors, setCorridors] = useState<Array<{ id: string; name: string }>>(FALLBACK_CORRIDORS);
   const [loading, setLoading] = useState(false);
   const [comparing, setComparing] = useState(false);
   const [selectedCorridor, setSelectedCorridor] = useState('ALL');
+
+  useEffect(() => {
+    getCorridors()
+      .then((res) => {
+        if (res.corridors && res.corridors.length > 0) {
+          const list = res.corridors.map((c: any) => ({
+            id: c.corridor_id,
+            name: `${c.from_name} – ${c.to_name} [${c.corridor_id}]`,
+          }));
+          setCorridors([{ id: 'ALL', name: 'All Corridors' }, ...list]);
+        }
+      })
+      .catch((err) => console.error('Failed to load corridors in PlannerView:', err));
+  }, []);
   const [maxSolveTime, setMaxSolveTime] = useState(15);
   const [planResult, setPlanResult] = useState<SolverResponse | null>(null);
   const [comparisonResult, setComparisonResult] = useState<ComparisonResponse | null>(null);
@@ -382,8 +513,23 @@ export default function PlannerView() {
     }
   };
 
+  const isCorridorMatch = (itemCorridor: string, targetCorridor: string) => {
+    if (targetCorridor === 'ALL') return true;
+    if (!itemCorridor) return false;
+    if (itemCorridor === targetCorridor) return true;
+
+    // WR-CCG-BVI (Churchgate – Borivali) is the main Western Suburban corridor.
+    // Sub-segments like WR-BCT-MEL (Mumbai Central – Marine Lines), WR-BDTS-BVI, WR-BVI-DDR fall under WR-CCG-BVI.
+    if (targetCorridor === 'WR-CCG-BVI' && itemCorridor.startsWith('WR-')) return true;
+    if (targetCorridor.startsWith('WR-') && itemCorridor === 'WR-CCG-BVI') return true;
+
+    const cleanTarget = targetCorridor.replace('COR-', '');
+    const cleanItem = itemCorridor.replace('COR-', '');
+    return cleanItem.includes(cleanTarget) || cleanTarget.includes(cleanItem);
+  };
+
   const filteredBlocks = planResult?.planned_blocks.filter(b =>
-    selectedCorridor === 'ALL' || b.corridor_id === selectedCorridor
+    isCorridorMatch(b.corridor_id, selectedCorridor)
   ) ?? [];
 
   const blocksByDate: Record<string, PlannedBlock[]> = {};
@@ -399,6 +545,14 @@ export default function PlannerView() {
   const avgUtil = filteredBlocks.length
     ? Math.round(filteredBlocks.reduce((s, b) => s + (b.explanation?.utilization_pct ?? b.utilization * 100), 0) / filteredBlocks.length)
     : 0;
+
+  const filteredDeferredTasks = planResult?.unscheduled_task_ids?.filter(tid => {
+    if (selectedCorridor === 'ALL') return true;
+    const reason = planResult.deferral_reasons?.[tid] || '';
+    const match = reason.match(/corridor\s+([A-Z0-9-]+)/i);
+    const taskCorridor = match ? match[1] : '';
+    return isCorridorMatch(taskCorridor, selectedCorridor) || reason.includes(selectedCorridor);
+  }) ?? [];
 
   return (
     <div className="space-y-5 animate-in fade-in duration-300">
@@ -432,7 +586,7 @@ export default function PlannerView() {
               onChange={e => setSelectedCorridor(e.target.value)}
               className="bg-transparent text-slate-200 outline-none cursor-pointer text-xs"
             >
-              {CORRIDORS.map(c => (
+              {corridors.map(c => (
                 <option key={c.id} value={c.id} className="bg-slate-900">{c.name}</option>
               ))}
             </select>
@@ -503,7 +657,7 @@ export default function PlannerView() {
         {[
           { id: 'schedule', label: `Possessions Schedule (${filteredBlocks.length})`, icon: <Calendar className="w-3.5 h-3.5" /> },
           ...(comparisonResult ? [{ id: 'comparison', label: 'Baseline Comparison', icon: <BarChart3 className="w-3.5 h-3.5" /> }] : []),
-          { id: 'deferred', label: `Deferred Backlog (${planResult?.tasks_deferred ?? 0})`, icon: <AlertTriangle className="w-3.5 h-3.5" /> },
+          { id: 'deferred', label: `Deferred Backlog (${filteredDeferredTasks.length})`, icon: <AlertTriangle className="w-3.5 h-3.5" /> },
         ].map(v => (
           <button
             key={v.id}
@@ -681,12 +835,12 @@ export default function PlannerView() {
       {/* ── DEFERRED VIEW ── */}
       {activeView === 'deferred' && (
         <div className="space-y-3 animate-in fade-in duration-300">
-          {!planResult?.unscheduled_task_ids?.length ? (
+          {filteredDeferredTasks.length === 0 ? (
             <div className="glass-panel p-8 text-center rounded-2xl text-slate-500 border border-slate-800">
-              No deferred tasks — all tasks were scheduled.
+              {selectedCorridor !== 'ALL' ? 'No deferred tasks for selected corridor.' : 'No deferred tasks — all tasks were scheduled.'}
             </div>
           ) : (
-            planResult.unscheduled_task_ids.map(tid => (
+            filteredDeferredTasks.map(tid => (
               <div key={tid} className="glass-panel p-4 rounded-xl border border-amber-500/20 flex items-start gap-4">
                 <AlertTriangle className="w-4 h-4 text-amber-400 mt-0.5 flex-shrink-0" />
                 <div className="flex-1 min-w-0">
@@ -695,7 +849,7 @@ export default function PlannerView() {
                     <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-400 border border-amber-500/30">DEFERRED</span>
                   </div>
                   <p className="text-[11px] text-slate-400 leading-relaxed">
-                    {planResult.deferral_reasons?.[tid] ?? 'No suitable window found within planning horizon.'}
+                    {planResult?.deferral_reasons?.[tid] ?? 'No suitable window found within planning horizon.'}
                   </p>
                 </div>
               </div>

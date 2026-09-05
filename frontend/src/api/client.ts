@@ -220,3 +220,36 @@ export async function enrichFailureRisk() {
   if (!res.ok) throw new Error('Failed to enrich failure risk');
   return res.json();
 }
+
+// ── Formal block approval workflow ────────────────────────────────────────
+
+export async function assessBlockApproval(payload: Record<string, unknown>) {
+  const res = await fetch(`${BASE}/block-approvals/assess`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    const error = await res.json().catch(() => ({ detail: 'Impact assessment failed' }));
+    throw new Error(error.detail || 'Impact assessment failed');
+  }
+  return res.json();
+}
+
+export async function downloadApprovalDocument(assessmentId: string, filename: string) {
+  const res = await fetch(`${BASE}/block-approvals/${assessmentId}/document`, { method: 'POST' });
+  if (!res.ok) {
+    const error = await res.json().catch(() => ({ detail: 'Document generation failed' }));
+    throw new Error(error.detail || 'Document generation failed');
+  }
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a'); link.href = url; link.download = filename; link.click();
+  URL.revokeObjectURL(url);
+}
+
+export async function recordApprovalDecision(assessmentId: string, payload: Record<string, string>) {
+  const res = await fetch(`${BASE}/block-approvals/${assessmentId}/decision`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
+  });
+  if (!res.ok) throw new Error('Could not store inspector decision');
+  return res.json();
+}

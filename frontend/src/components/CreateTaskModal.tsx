@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { createTask } from '../api/client';
+import React, { useState, useEffect } from 'react';
+import { createTask, getCorridors } from '../api/client';
 import {
   X,
   PlusCircle,
@@ -83,7 +83,22 @@ export default function CreateTaskModal({
   const [department, setDepartment] = useState<string>(defaultDepartment);
   const [defectType, setDefectType] = useState('');
   const [customDefect, setCustomDefect] = useState('');
+  const [availableCorridors, setAvailableCorridors] = useState<Array<{ id: string; name: string }>>(PILOT_CORRIDORS);
   const [corridorId, setCorridorId] = useState(PILOT_CORRIDORS[0].id);
+
+  useEffect(() => {
+    getCorridors()
+      .then((res) => {
+        if (res.corridors && res.corridors.length > 0) {
+          const list = res.corridors.map((c: any) => ({
+            id: c.corridor_id,
+            name: `${c.from_name} – ${c.to_name} (${c.zone || 'IR'})`,
+          }));
+          setAvailableCorridors(list);
+        }
+      })
+      .catch((err) => console.error('Failed to load corridors in CreateTaskModal:', err));
+  }, []);
 
   // Railway Location Reporting Fields
   const [zone, setZone] = useState('CR');
@@ -278,7 +293,7 @@ export default function CreateTaskModal({
                   value={corridorId}
                   onChange={(e) => {
                     setCorridorId(e.target.value);
-                    const selectedCorr = PILOT_CORRIDORS.find(c => c.id === e.target.value);
+                    const selectedCorr = availableCorridors.find(c => c.id === e.target.value);
                     if (selectedCorr) {
                       const prefix = e.target.value.split('-')[0];
                       if (ZONES.includes(prefix)) setZone(prefix);
@@ -287,7 +302,7 @@ export default function CreateTaskModal({
                   }}
                   className="w-full px-3 py-1.5 rounded-lg bg-slate-950 border border-slate-800 text-slate-200 text-xs focus:outline-none focus:border-cyan-500/60"
                 >
-                  {PILOT_CORRIDORS.map((c) => (
+                  {availableCorridors.map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.id} — {c.name}
                     </option>

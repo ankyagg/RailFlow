@@ -135,3 +135,49 @@ class TestComputeTrainConflictCost:
         )
         assert cost == 0.0
         assert len(details) == 0
+
+
+class TestTALLogic:
+    def test_tal_cost_reduction(self):
+        movement = _make_movement(train_id="TR-12124")
+        lookup = _make_train_lookup()
+
+        # Single-track cost
+        cost_single, details_single = compute_single_train_conflict(
+            datetime(2026, 9, 8, 10, 0), datetime(2026, 9, 8, 10, 30),
+            movement, train_lookup=lookup, number_of_tracks=1,
+        )
+
+        # Multi-track cost (TAL applies: 15% factor)
+        cost_multi, details_multi = compute_single_train_conflict(
+            datetime(2026, 9, 8, 10, 0), datetime(2026, 9, 8, 10, 30),
+            movement, train_lookup=lookup, number_of_tracks=2,
+        )
+
+        assert cost_multi < cost_single
+        assert abs(cost_multi - cost_single * 0.15) < 1e-5
+        assert details_multi["tal_applicable"] is True
+        assert details_single["tal_applicable"] is False
+
+    def test_tal_summarize_window_regulation(self):
+        from app.domain.conflict import summarize_window_regulation
+        movement = _make_movement(train_id="TR-12124")
+
+        # Single-track window regulation
+        res_single = summarize_window_regulation(
+            datetime(2026, 9, 8, 10, 0), datetime(2026, 9, 8, 10, 30),
+            "COR-KYN-KSRA", [movement], number_of_tracks=1
+        )
+        assert res_single["tal_applicable"] is False
+        assert len(res_single["trains_regulated"]) == 1
+        assert len(res_single["trains_shifted"]) == 0
+
+        # Multi-track window regulation (TAL)
+        res_multi = summarize_window_regulation(
+            datetime(2026, 9, 8, 10, 0), datetime(2026, 9, 8, 10, 30),
+            "COR-KYN-KSRA", [movement], number_of_tracks=2
+        )
+        assert res_multi["tal_applicable"] is True
+        assert len(res_multi["trains_regulated"]) == 0
+        assert len(res_multi["trains_shifted"]) == 1
+

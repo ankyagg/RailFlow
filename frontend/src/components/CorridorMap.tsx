@@ -429,14 +429,16 @@ export default function CorridorMap({ height = '480px', onCorridorSelect }: Corr
               {[
                 ['Length',    `${selected.length_km ?? '—'} km`],
                 ['Trains/day', selected.total_trains],
+                ['Tracks',    selected.number_of_tracks ?? 1],
                 ['Open tasks', selected.task_count],
                 ['Urgency',    selected.urgency_level],
+                ['Zone',       selected.zone || '—'],
               ].map(([k, v]) => (
                 <div key={String(k)} className="bg-slate-900/60 rounded px-2 py-1 border border-slate-800">
                   <div className="text-slate-500 text-[8px] uppercase">{k}</div>
                   <div
                     className="font-mono font-bold"
-                    style={{ color: k === 'Urgency' ? URGENCY_COLOR[v as UrgencyLevel] : undefined }}
+                    style={{ color: k === 'Urgency' ? URGENCY_COLOR[v as UrgencyLevel] : k === 'Tracks' && Number(v) > 1 ? '#22d3ee' : undefined }}
                   >
                     {String(v)}
                   </div>
@@ -452,15 +454,19 @@ export default function CorridorMap({ height = '480px', onCorridorSelect }: Corr
 
 // ── Popup HTML builder ─────────────────────────────────────────────────────
 function buildPopupHTML(corridor: CorridorSegment, color: string): string {
+  const tracks = corridor.number_of_tracks ?? 1;
+  const tracksLabel = tracks === 1 ? 'Single' : tracks === 2 ? 'Double' : `${tracks}-track`;
   return `
-    <div style="font-family:monospace;min-width:200px;background:#0d1424;color:#e2e8f0;border-radius:8px;padding:12px;border:1px solid rgba(255,255,255,0.1)">
+    <div style="font-family:monospace;min-width:210px;background:#0d1424;color:#e2e8f0;border-radius:8px;padding:12px;border:1px solid rgba(255,255,255,0.1)">
       <div style="font-size:10px;color:#64748b;margin-bottom:4px;text-transform:uppercase;letter-spacing:0.08em">Corridor</div>
       <div style="font-weight:700;font-size:12px;margin-bottom:8px">${corridor.from_name} → ${corridor.to_name}</div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:11px">
         <div><span style="color:#475569">Length: </span><span>${corridor.length_km ?? '—'} km</span></div>
         <div><span style="color:#475569">Trains: </span><span>${corridor.total_trains}/day</span></div>
+        <div><span style="color:#475569">Tracks: </span><span style="color:${tracks > 1 ? '#22d3ee' : '#94a3b8'};font-weight:700">${tracksLabel}</span></div>
         <div><span style="color:#475569">Tasks: </span><span style="color:${color};font-weight:700">${corridor.task_count}</span></div>
         <div><span style="color:#475569">Critical: </span><span style="color:#ef4444;font-weight:700">${corridor.critical_task_count}</span></div>
+        <div><span style="color:#475569">Zone: </span><span>${corridor.zone || '—'}</span></div>
       </div>
       <div style="margin-top:8px;padding:3px 8px;border-radius:4px;background:${color}22;color:${color};font-weight:700;font-size:10px;display:inline-block">● ${corridor.urgency_level}</div>
     </div>`;

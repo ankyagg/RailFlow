@@ -74,6 +74,17 @@ export interface PlannedBlock {
     window_duration_minutes?: number;
     utilization_pct?: number;
     train_conflict_cost?: number;
+    affected_trains?: Array<{
+      train_id: string;
+      train_number: string;
+      train_name: string;
+      priority_class: string;
+      direct_overlap_minutes: number;
+      proximity_minutes: number;
+      cost: number;
+      tal_applicable: boolean;
+      impact_type: 'REGULATED' | 'SHIFTED' | 'PROXIMITY';
+    }>;
     goods_conflict_cost?: number;
     priority_scores?: Record<string, number>;
     selection_rationale?: string;
@@ -208,6 +219,7 @@ export interface CorridorSegment {
   to_lng: number | null;
   state: string;
   total_trains: number;
+  number_of_tracks: number;
   is_bidirectional: boolean;
   task_count: number;
   critical_task_count: number;

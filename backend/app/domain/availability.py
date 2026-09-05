@@ -105,6 +105,16 @@ def compute_candidate_windows(
             if start < end:
                 occupied_intervals.append((start, end))
 
+    # Protect Suburban Morning (07:00–11:00) and Evening (17:00–21:00) Peak Rush Hours
+    if corridor_id.startswith("WR-") or corridor_id.startswith("CR-"):
+        for start_h, start_m, end_h, end_m, _label in [
+            (7, 0, 11, 0, "Morning Suburban Peak 07:00–11:00"),
+            (17, 0, 21, 0, "Evening Suburban Peak 17:00–21:00"),
+        ]:
+            p_start = day_start.replace(hour=start_h, minute=start_m)
+            p_end = day_start.replace(hour=end_h, minute=end_m)
+            occupied_intervals.append((p_start, p_end))
+
     merged_occupied = _merge_intervals(occupied_intervals)
     current_cursor = day_start
 

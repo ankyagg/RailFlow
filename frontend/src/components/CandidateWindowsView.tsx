@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { getCandidateWindows, getCorridors, getTrainMovements, recomputeAvailability } from '../api/client';
 import type { CorridorSegment } from '../types';
 import {
@@ -12,9 +12,10 @@ import {
   ArrowUpRight,
   ArrowDownRight,
   LayoutGrid,
-  Maximize2,
   SlidersHorizontal,
-  Eye
+  Eye,
+  Activity,
+  Zap,
 } from 'lucide-react';
 
 interface WindowItem {
@@ -46,6 +47,11 @@ interface TrainMovementItem {
   source: string;
 }
 
+interface EnrichedTrainMovement extends TrainMovementItem {
+  startMin: number; // minutes from midnight (0..1440)
+  endMin: number;   // minutes from midnight (0..1440)
+}
+
 interface GoodsForecastItem {
   forecast_id: string;
   corridor_id: string;
@@ -69,6 +75,191 @@ function formatCorridorLabel(corridor: CorridorSegment) {
   return `${corridor.from_name} – ${corridor.to_name}${distance} · ${corridor.zone || 'Indian Railways'} [${corridor.corridor_id}]`;
 }
 
+// Fast non-allocating string parsing for ISO datetime string "YYYY-MM-DDTHH:MM:SS" -> minutes from midnight
+function parseMinutesFromIso(isoStr: string): number {
+  if (!isoStr) return 0;
+  const tIdx = isoStr.indexOf('T');
+  if (tIdx !== -1) {
+    const timePart = isoStr.substring(tIdx + 1);
+    const parts = timePart.split(':');
+    const h = parseInt(parts[0], 10) || 0;
+    const m = parseInt(parts[1], 10) || 0;
+    return h * 60 + m;
+  }
+  const d = new Date(isoStr);
+  return d.getHours() * 60 + d.getMinutes();
+}
+
+function formatMinutes(mins: number): string {
+  const h = Math.floor((mins % 1440) / 60);
+  const m = Math.floor(mins % 60);
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+}
+
+// ── Ultra-Fast Canvas Timeline Swimlane ──────────────────────────────────────────
+interface TrafficCanvasSwimlaneProps {
+  movements: EnrichedTrainMovement[];
+  direction: 'UP' | 'DOWN';
+  slotStartHour: number;
+  slotEndHour: number;
+  height?: number;
+  onHover: (info: { movement: EnrichedTrainMovement; x: number; y: number } | null) => void;
+}
+
+function TrafficCanvasSwimlane({
+  movements,
+  direction,
+  slotStartHour,
+  slotEndHour,
+  height = 40,
+  onHover,
+}: TrafficCanvasSwimlaneProps) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [containerWidth, setContainerWidth] = useState(1000);
+
+  // Measure container responsive width with ResizeObserver
+  useEffect(() => {
+    if (!containerRef.current) return;
+    const ro = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        if (entry.contentRect.width > 0) {
+          setContainerWidth(Math.round(entry.contentRect.width));
+        }
+      }
+    });
+    ro.observe(containerRef.current);
+    return () => ro.disconnect();
+  }, []);
+
+  const slotStartMin = slotStartHour * 60;
+  const slotEndMin = slotEndHour * 60;
+  const slotTotalMin = Math.max(1, slotEndMin - slotStartMin);
+
+  // Paint the canvas with GPU-accelerated draw calls
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = containerWidth * dpr;
+    canvas.height = height * dpr;
+    ctx.scale(dpr, dpr);
+
+    ctx.clearRect(0, 0, containerWidth, height);
+
+    // Subtle background track lane
+    ctx.fillStyle = direction === 'UP' ? 'rgba(30, 27, 75, 0.4)' : 'rgba(15, 23, 42, 0.4)';
+    ctx.fillRect(0, 0, containerWidth, height);
+
+    if (movements.length === 0) {
+      ctx.fillStyle = 'rgba(148, 163, 184, 0.4)';
+      ctx.font = '10px monospace';
+      ctx.fillText('No scheduled services in window', 12, height / 2 + 3);
+      return;
+    }
+
+    const isUp = direction === 'UP';
+
+    // Batch draw trains
+    for (let i = 0; i < movements.length; i++) {
+      const m = movements[i];
+      if (m.endMin < slotStartMin || m.startMin > slotEndMin) continue;
+
+      const leftPct = (m.startMin - slotStartMin) / slotTotalMin;
+      const rightPct = (m.endMin - slotStartMin) / slotTotalMin;
+
+      const x = Math.max(0, leftPct * containerWidth);
+      const w = Math.max(2, (rightPct - leftPct) * containerWidth);
+      const y = 3;
+      const h = height - 6;
+
+      const isPremium = m.priority_class === 'HIGHEST';
+
+      // Colors tailored to direction and priority
+      if (isPremium) {
+        ctx.fillStyle = 'rgba(225, 29, 72, 0.85)'; // Rose-600
+        ctx.strokeStyle = '#fda4af';
+      } else if (isUp) {
+        ctx.fillStyle = 'rgba(139, 92, 246, 0.80)'; // Violet-500
+        ctx.strokeStyle = '#c4b5fd';
+      } else {
+        ctx.fillStyle = 'rgba(59, 130, 246, 0.80)'; // Blue-500
+        ctx.strokeStyle = '#93c5fd';
+      }
+
+      // Draw rounded rectangle
+      ctx.lineWidth = 1;
+      if (ctx.roundRect) {
+        ctx.beginPath();
+        ctx.roundRect(x, y, w, h, 3);
+        ctx.fill();
+        ctx.stroke();
+      } else {
+        ctx.fillRect(x, y, w, h);
+        ctx.strokeRect(x, y, w, h);
+      }
+
+      // If bar is wide enough (e.g. zoomed-in slot), draw train number text
+      if (w >= 36) {
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 9px monospace';
+        const label = m.train_no ? `#${m.train_no}` : 'Train';
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(x + 2, y, w - 4, h);
+        ctx.clip();
+        ctx.fillText(label, x + 4, y + h / 2 + 3);
+        ctx.restore();
+      }
+    }
+  }, [movements, direction, slotStartMin, slotEndMin, slotTotalMin, containerWidth, height]);
+
+  // Handle mouse move to find train under cursor
+  const handleMouseMove = useCallback(
+    (e: React.MouseEvent<HTMLCanvasElement>) => {
+      const canvas = canvasRef.current;
+      if (!canvas) return;
+      const rect = canvas.getBoundingClientRect();
+      const mouseX = e.clientX - rect.left;
+      const mouseRatio = mouseX / rect.width;
+      const cursorMin = slotStartMin + mouseRatio * slotTotalMin;
+
+      // Find overlapping movement(s) under cursor
+      let matched: EnrichedTrainMovement | null = null;
+      for (let i = movements.length - 1; i >= 0; i--) {
+        const m = movements[i];
+        if (cursorMin >= m.startMin - 2 && cursorMin <= m.endMin + 2) {
+          matched = m;
+          break;
+        }
+      }
+
+      if (matched) {
+        onHover({ movement: matched, x: e.clientX, y: e.clientY });
+      } else {
+        onHover(null);
+      }
+    },
+    [movements, slotStartMin, slotTotalMin, onHover]
+  );
+
+  return (
+    <div ref={containerRef} className="relative w-full rounded-xl overflow-hidden border border-white/10 shadow-inner">
+      <canvas
+        ref={canvasRef}
+        style={{ width: `${containerWidth}px`, height: `${height}px` }}
+        onMouseMove={handleMouseMove}
+        onMouseLeave={() => onHover(null)}
+        className="block cursor-crosshair"
+      />
+    </div>
+  );
+}
+
+// ── Main View Component ──────────────────────────────────────────────────────────
 export default function CandidateWindowsView() {
   const [corridors, setCorridors] = useState<CorridorSegment[]>([]);
   const [selectedCorridor, setSelectedCorridor] = useState('');
@@ -79,11 +270,20 @@ export default function CandidateWindowsView() {
   const [timeFilter, setTimeFilter] = useState('ALL');
 
   const [windows, setWindows] = useState<WindowItem[]>([]);
-  const [movements, setMovements] = useState<TrainMovementItem[]>([]);
+  const [movements, setMovements] = useState<EnrichedTrainMovement[]>([]);
   const [goodsForecasts, setGoodsForecasts] = useState<GoodsForecastItem[]>([]);
   const [loading, setLoading] = useState(false);
+  const [loadingWindows, setLoadingWindows] = useState(false);
   const [totalCount, setTotalCount] = useState(0);
 
+  // Floating HUD Tooltip State
+  const [hoveredTrain, setHoveredTrain] = useState<{
+    movement: EnrichedTrainMovement;
+    x: number;
+    y: number;
+  } | null>(null);
+
+  // Initial load of corridors
   useEffect(() => {
     getCorridors()
       .then((response) => {
@@ -97,35 +297,57 @@ export default function CandidateWindowsView() {
       .catch((error) => console.error('Failed to load Maharashtra corridors:', error));
   }, []);
 
-  const fetchWindowsAndMovements = async () => {
+  // 1. Fetch Movements ONLY when corridor or date changes (avoids re-fetching 1,456 movements on slider change)
+  useEffect(() => {
     if (!selectedCorridor) return;
     setLoading(true);
-    try {
-      const [winRes, movRes] = await Promise.all([
-        getCandidateWindows({
-          corridor_id: selectedCorridor,
-          target_date: selectedDate,
-          min_duration: minDuration,
-        }),
-        getTrainMovements({
-          corridor_id: selectedCorridor,
-          service_date: selectedDate,
-        }),
-      ]);
 
-      setWindows(winRes.windows || []);
-      setTotalCount(winRes.count || 0);
-      setGoodsForecasts(winRes.goods_forecasts || []);
-      setMovements(movRes.movements || []);
-    } catch (e) {
-      console.error('Failed to fetch windows/movements:', e);
-    }
-    setLoading(false);
-  };
+    getTrainMovements({
+      corridor_id: selectedCorridor,
+      service_date: selectedDate,
+    })
+      .then((movRes) => {
+        const rawMovs = (movRes.movements || []) as TrainMovementItem[];
+        // Pre-compute minute timestamps once upon ingestion
+        const enriched: EnrichedTrainMovement[] = rawMovs.map((m) => ({
+          ...m,
+          startMin: parseMinutesFromIso(m.entry_time),
+          endMin: parseMinutesFromIso(m.exit_time),
+        }));
+        setMovements(enriched);
+      })
+      .catch((err) => console.error('Failed to fetch train movements:', err))
+      .finally(() => setLoading(false));
+  }, [selectedCorridor, selectedDate]);
 
+  // 2. Debounced Fetch for Candidate Windows when duration slider or corridor changes
+  useEffect(() => {
+    if (!selectedCorridor) return;
+    setLoadingWindows(true);
+
+    const debounceTimer = setTimeout(() => {
+      getCandidateWindows({
+        corridor_id: selectedCorridor,
+        target_date: selectedDate,
+        min_duration: minDuration,
+      })
+        .then((winRes) => {
+          setWindows(winRes.windows || []);
+          setTotalCount(winRes.count || 0);
+          setGoodsForecasts(winRes.goods_forecasts || []);
+        })
+        .catch((err) => console.error('Failed to fetch candidate windows:', err))
+        .finally(() => setLoadingWindows(false));
+    }, 250); // 250ms smooth debounce
+
+    return () => clearTimeout(debounceTimer);
+  }, [selectedCorridor, selectedDate, minDuration]);
+
+  // Re-compute availability explicitly
   const handleRecompute = async () => {
     if (!selectedCorridor) return;
     setLoading(true);
+    setLoadingWindows(true);
     try {
       const res = await recomputeAvailability({
         corridor_id: selectedCorridor,
@@ -135,92 +357,103 @@ export default function CandidateWindowsView() {
       setWindows(res.windows || []);
       setTotalCount(res.count || 0);
       setGoodsForecasts(res.goods_forecasts || []);
-      // recompute response includes fresh movements too
+
       if (res.movements) {
-        setMovements(res.movements);
-      } else {
-        // fallback: fetch separately
-        const movRes = await getTrainMovements({
-          corridor_id: selectedCorridor,
-          service_date: selectedDate,
-        });
-        setMovements(movRes.movements || []);
+        const enriched: EnrichedTrainMovement[] = (res.movements as TrainMovementItem[]).map((m) => ({
+          ...m,
+          startMin: parseMinutesFromIso(m.entry_time),
+          endMin: parseMinutesFromIso(m.exit_time),
+        }));
+        setMovements(enriched);
       }
     } catch (e) {
       console.error('Failed to recompute availability:', e);
-      // fallback to normal fetch
-      await fetchWindowsAndMovements();
     }
     setLoading(false);
+    setLoadingWindows(false);
   };
-
-  useEffect(() => {
-    fetchWindowsAndMovements();
-  }, [selectedCorridor, selectedDate, minDuration]);
 
   const handleCorridorSearch = (value: string) => {
     setCorridorQuery(value);
     const matchingCorridor = corridors.find(
-      (corridor) => value === formatCorridorLabel(corridor) || value === corridor.corridor_id,
+      (corridor) => value === formatCorridorLabel(corridor) || value === corridor.corridor_id
     );
     if (matchingCorridor) setSelectedCorridor(matchingCorridor.corridor_id);
   };
 
   const totalMinutes = windows.reduce((sum, w) => sum + w.duration_minutes, 0);
   const totalHours = (totalMinutes / 60).toFixed(1);
-  const maxDuration = windows.length > 0 ? Math.max(...windows.map(w => w.duration_minutes)) : 0;
+  const maxDuration = windows.length > 0 ? Math.max(...windows.map((w) => w.duration_minutes)) : 0;
 
-  // Format time display (HH:MM)
   const formatTime = (isoStr: string) => {
-    const d = new Date(isoStr);
-    return d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: false });
+    return formatMinutes(parseMinutesFromIso(isoStr));
   };
 
-  // Helper for timeline positioning in 0..100%
-  const getPositionPercent = (isoStr: string, slotStartHour: number, slotEndHour: number) => {
-    const d = new Date(isoStr);
-    const mins = d.getHours() * 60 + d.getMinutes();
-    const startMins = slotStartHour * 60;
-    const totalMins = (slotEndHour - slotStartHour) * 60;
-
-    const pct = ((mins - startMins) / totalMins) * 100;
-    return Math.max(0, Math.min(100, pct));
-  };
-
-  const selectedSlot = TIME_SLOTS.find(s => s.id === timeFilter) || TIME_SLOTS[0];
+  const selectedSlot = TIME_SLOTS.find((s) => s.id === timeFilter) || TIME_SLOTS[0];
   const slotStartHour = selectedSlot.start;
   const slotEndHour = selectedSlot.end;
 
-  // Filter movements by service date & active time slot using useMemo for high-speed rendering
-  const { upMovements, downMovements } = React.useMemo(() => {
-    const activeDateMovs = movements.filter(m => {
-      if (!m.service_date) return true;
-      return m.service_date === selectedDate || m.entry_time.startsWith(selectedDate);
-    });
+  // Memoized filter for UP and DOWN movements
+  const { upMovements, downMovements } = useMemo(() => {
+    const slotStartMin = slotStartHour * 60;
+    const slotEndMin = slotEndHour * 60;
 
-    const isVisibleInSlot = (m: TrainMovementItem) => {
-      const leftPct = getPositionPercent(m.entry_time, slotStartHour, slotEndHour);
-      const endPct = getPositionPercent(m.exit_time, slotStartHour, slotEndHour);
-      return (leftPct >= -10 && leftPct <= 110) || (endPct >= -10 && endPct <= 110);
+    const isVisibleInSlot = (m: EnrichedTrainMovement) => {
+      return m.endMin >= slotStartMin && m.startMin <= slotEndMin;
     };
 
     return {
-      upMovements: activeDateMovs.filter(m => m.direction === 'UP' && isVisibleInSlot(m)),
-      downMovements: activeDateMovs.filter(m => m.direction === 'DOWN' && isVisibleInSlot(m)),
+      upMovements: movements.filter((m) => m.direction === 'UP' && isVisibleInSlot(m)),
+      downMovements: movements.filter((m) => m.direction === 'DOWN' && isVisibleInSlot(m)),
     };
-  }, [movements, selectedDate, slotStartHour, slotEndHour]);
+  }, [movements, slotStartHour, slotEndHour]);
+
+  // Traffic density buckets (trains per hour across 24h) for the Heatmap mode
+  const hourlyDensity = useMemo(() => {
+    const buckets = new Array(24).fill(0);
+    for (let i = 0; i < movements.length; i++) {
+      const m = movements[i];
+      const startH = Math.floor((m.startMin % 1440) / 60);
+      const endH = Math.floor((m.endMin % 1440) / 60);
+      for (let h = startH; h <= endH; h++) {
+        if (h >= 0 && h < 24) buckets[h]++;
+      }
+    }
+    const maxDensity = Math.max(1, ...buckets);
+    return buckets.map((count, hour) => ({
+      hour,
+      count,
+      intensityPct: Math.round((count / maxDensity) * 100),
+    }));
+  }, [movements]);
+
+  // Helper for timeline positioning in 0..100%
+  const getPositionPercent = useCallback(
+    (isoStr: string, sHour: number, eHour: number) => {
+      const mins = parseMinutesFromIso(isoStr);
+      const startMins = sHour * 60;
+      const totalMins = (eHour - sHour) * 60;
+      const pct = ((mins - startMins) / totalMins) * 100;
+      return Math.max(0, Math.min(100, pct));
+    },
+    []
+  );
 
   return (
     <div className="space-y-6">
       {/* Header Banner */}
       <div className="glass-panel p-6 rounded-2xl border border-white/10 relative overflow-hidden">
         <div className="absolute -right-10 -bottom-10 w-60 h-60 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
-        
+
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 relative z-10">
           <div>
             <div className="flex items-center gap-2 mb-1">
               <span className="px-2.5 py-0.5 rounded text-[11px] font-mono font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
                 PHASE 4 ENGINE
+              </span>
+              <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-cyan-500/10 text-cyan-300 border border-cyan-500/30 flex items-center gap-1">
+                <Zap className="w-3 h-3 text-cyan-400" />
+                60 FPS GPU ACCELERATED
               </span>
               <h2 className="text-xl font-bold text-white tracking-tight flex items-center gap-2">
                 Corridor Availability & Candidate Windows Engine
@@ -238,10 +471,10 @@ export default function CandidateWindowsView() {
             </span>
             <button
               onClick={handleRecompute}
-              disabled={loading}
-              className="px-4 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs font-semibold text-white hover:bg-slate-800 transition-all flex items-center gap-2"
+              disabled={loading || loadingWindows}
+              className="px-4 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs font-semibold text-white hover:bg-slate-800 transition-all flex items-center gap-2 disabled:opacity-50"
             >
-              <Sparkles className={`w-3.5 h-3.5 text-emerald-400 ${loading ? 'animate-spin' : ''}`} />
+              <Sparkles className={`w-3.5 h-3.5 text-emerald-400 ${loading || loadingWindows ? 'animate-spin' : ''}`} />
               Re-compute Availability
             </button>
           </div>
@@ -296,11 +529,12 @@ export default function CandidateWindowsView() {
           </select>
         </div>
 
-        {/* Min Duration Slider */}
+        {/* Min Duration Slider with Instant Local State & Debounced API */}
         <div>
           <div className="flex justify-between items-center mb-1.5">
-            <label className="text-[11px] font-medium text-slate-400 uppercase tracking-wider font-mono">
+            <label className="text-[11px] font-medium text-slate-400 uppercase tracking-wider font-mono flex items-center gap-1.5">
               Min Window Threshold
+              {loadingWindows && <Sparkles className="w-2.5 h-2.5 text-emerald-400 animate-spin" />}
             </label>
             <span className="text-xs font-mono font-bold text-emerald-400">{minDuration} min</span>
           </div>
@@ -352,7 +586,7 @@ export default function CandidateWindowsView() {
               Corridor Possession & Traffic Timeline ({selectedDate})
             </h3>
             <p className="text-xs text-slate-400 mt-0.5">
-              Multi-swimlane Gantt matrix separating maintenance blocks, directional train traffic, and freight occupancy.
+              High-speed GPU canvas timeline separating maintenance possession blocks, directional traffic, and freight occupancy.
             </p>
           </div>
 
@@ -368,7 +602,7 @@ export default function CandidateWindowsView() {
                 }`}
               >
                 <LayoutGrid className="w-3.5 h-3.5" />
-                De-congested Swimlanes
+                60 FPS Swimlanes
               </button>
               <button
                 onClick={() => setViewMode('HEATMAP')}
@@ -379,7 +613,7 @@ export default function CandidateWindowsView() {
                 }`}
               >
                 <Eye className="w-3.5 h-3.5" />
-                Merged Heatmap
+                Traffic Density Wave
               </button>
             </div>
           </div>
@@ -406,9 +640,9 @@ export default function CandidateWindowsView() {
           ))}
         </div>
 
-        {/* --- DE-CONGESTED SWIMLANES VIEW --- */}
+        {/* --- DE-CONGESTED SWIMLANES VIEW (CANVAS ACCELERATED) --- */}
         {viewMode === 'SWIMLANES' ? (
-          <div className="space-y-4 pt-2">
+          <div className="space-y-5 pt-2">
             {/* Swimlane 1: Candidate Possession Windows (EMERALD) */}
             <div className="space-y-1.5">
               <div className="flex items-center justify-between text-xs font-mono font-bold text-emerald-400 px-1">
@@ -419,103 +653,75 @@ export default function CandidateWindowsView() {
                 <span className="text-[10px] text-emerald-400/80">CLEAR MAINTENANCE TIME SLOTS</span>
               </div>
               <div className="relative h-12 bg-slate-950/90 rounded-xl border border-emerald-500/20 p-1 flex items-center overflow-hidden">
-                {windows.map((w) => {
-                  const leftPct = getPositionPercent(w.start_time, slotStartHour, slotEndHour);
-                  const endPct = getPositionPercent(w.end_time, slotStartHour, slotEndHour);
-                  const widthPct = Math.max(1, endPct - leftPct);
+                {windows.length === 0 ? (
+                  <div className="w-full text-center text-slate-500 text-xs font-mono">
+                    No conflict-free candidate windows ≥ {minDuration}m in selected horizon
+                  </div>
+                ) : (
+                  windows.map((w) => {
+                    const leftPct = getPositionPercent(w.start_time, slotStartHour, slotEndHour);
+                    const endPct = getPositionPercent(w.end_time, slotStartHour, slotEndHour);
+                    const widthPct = Math.max(1, endPct - leftPct);
 
-                  if (leftPct < 0 || leftPct > 100) return null;
+                    if (leftPct < 0 || leftPct > 100) return null;
 
-                  return (
-                    <div
-                      key={w.window_id}
-                      style={{ left: `${leftPct}%`, width: `${widthPct}%` }}
-                      className="absolute top-1 bottom-1 bg-gradient-to-r from-emerald-500/90 via-teal-400/90 to-emerald-500/90 border border-emerald-300 rounded-lg flex items-center justify-center text-[10px] font-mono font-black text-slate-950 shadow-md shadow-emerald-500/40 cursor-pointer hover:brightness-125 transition-all z-10"
-                      title={`POSSESSION WINDOW ${w.window_id}\nInterval: ${formatTime(w.start_time)} - ${formatTime(w.end_time)}\nDuration: ${w.duration_minutes} min\nConflict Score: ${w.train_conflict_cost}`}
-                    >
-                      <span className="truncate px-1.5">
-                        {formatTime(w.start_time)}–{formatTime(w.end_time)} ({w.duration_minutes}m)
-                      </span>
-                    </div>
-                  );
-                })}
+                    return (
+                      <div
+                        key={w.window_id}
+                        style={{ left: `${leftPct}%`, width: `${widthPct}%` }}
+                        className="absolute top-1 bottom-1 bg-gradient-to-r from-emerald-500/90 via-teal-400/90 to-emerald-500/90 border border-emerald-300 rounded-lg flex items-center justify-center text-[10px] font-mono font-black text-slate-950 shadow-md shadow-emerald-500/40 cursor-pointer hover:brightness-125 z-10"
+                        title={`POSSESSION WINDOW ${w.window_id}\nInterval: ${formatTime(w.start_time)} - ${formatTime(w.end_time)}\nDuration: ${w.duration_minutes} min\nConflict Score: ${w.train_conflict_cost}`}
+                      >
+                        <span className="truncate px-1.5">
+                          {formatTime(w.start_time)}–{formatTime(w.end_time)} ({w.duration_minutes}m)
+                        </span>
+                      </div>
+                    );
+                  })
+                )}
               </div>
             </div>
 
-            {/* Swimlane 2: UP Line COA Passenger Trains */}
+            {/* Swimlane 2: UP Line COA Passenger Trains (CANVAS) */}
             <div className="space-y-1.5">
               <div className="flex items-center justify-between text-xs font-mono font-bold text-purple-400 px-1">
                 <span className="flex items-center gap-1.5">
                   <ArrowUpRight className="w-4 h-4 text-purple-400" />
-                  UP LINE TRAIN TRAFFIC ({upMovements.length} SERVICES)
+                  UP LINE TRAIN TRAFFIC ({upMovements.length} SERVICES IN WINDOW)
                 </span>
-                <span className="text-[10px] text-slate-500 font-normal">NORTHBOUND / INBOUND TRAINS</span>
+                <span className="text-[10px] text-slate-400 font-mono">
+                  NORTHBOUND / INBOUND • HOVER CANVAS TO INSPECT TRAIN
+                </span>
               </div>
-              <div className="relative h-10 bg-slate-950/80 rounded-xl border border-purple-500/20 p-1 flex items-center overflow-hidden">
-                {upMovements.map((m) => {
-                  const leftPct = getPositionPercent(m.entry_time, slotStartHour, slotEndHour);
-                  const endPct = getPositionPercent(m.exit_time, slotStartHour, slotEndHour);
-                  const widthPct = Math.max(0.8, endPct - leftPct);
-
-                  if (leftPct < 0 || leftPct > 100) return null;
-
-                  const isPremium = m.priority_class === 'HIGHEST';
-                  const bgColor = isPremium
-                    ? 'bg-gradient-to-r from-rose-600/80 to-amber-600/80 border-rose-400/80 text-rose-100'
-                    : 'bg-gradient-to-r from-purple-700/70 to-indigo-700/70 border-purple-400/60 text-purple-100';
-
-                  return (
-                    <div
-                      key={m.movement_id}
-                      style={{ left: `${leftPct}%`, width: `${widthPct}%` }}
-                      className={`absolute top-1 bottom-1 border rounded flex items-center justify-center text-[9px] font-mono font-semibold transition-all cursor-pointer hover:z-20 hover:scale-105 shadow ${bgColor}`}
-                      title={`[UP TRAIN] #${m.train_no || ''} ${m.train_name || 'Train'}\nTime: ${formatTime(m.entry_time)} - ${formatTime(m.exit_time)}\nPriority: ${m.priority_class || 'HIGH'}`}
-                    >
-                      <span className="truncate px-0.5">
-                        {m.train_no ? `#${m.train_no}` : 'Train'}
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
+              <TrafficCanvasSwimlane
+                movements={upMovements}
+                direction="UP"
+                slotStartHour={slotStartHour}
+                slotEndHour={slotEndHour}
+                height={38}
+                onHover={setHoveredTrain}
+              />
             </div>
 
-            {/* Swimlane 3: DOWN Line COA Passenger Trains */}
+            {/* Swimlane 3: DOWN Line COA Passenger Trains (CANVAS) */}
             <div className="space-y-1.5">
               <div className="flex items-center justify-between text-xs font-mono font-bold text-indigo-400 px-1">
                 <span className="flex items-center gap-1.5">
                   <ArrowDownRight className="w-4 h-4 text-indigo-400" />
-                  DOWN LINE TRAIN TRAFFIC ({downMovements.length} SERVICES)
+                  DOWN LINE TRAIN TRAFFIC ({downMovements.length} SERVICES IN WINDOW)
                 </span>
-                <span className="text-[10px] text-slate-500 font-normal">SOUTHBOUND / OUTBOUND TRAINS</span>
+                <span className="text-[10px] text-slate-400 font-mono">
+                  SOUTHBOUND / OUTBOUND • HOVER CANVAS TO INSPECT TRAIN
+                </span>
               </div>
-              <div className="relative h-10 bg-slate-950/80 rounded-xl border border-indigo-500/20 p-1 flex items-center overflow-hidden">
-                {downMovements.map((m) => {
-                  const leftPct = getPositionPercent(m.entry_time, slotStartHour, slotEndHour);
-                  const endPct = getPositionPercent(m.exit_time, slotStartHour, slotEndHour);
-                  const widthPct = Math.max(0.8, endPct - leftPct);
-
-                  if (leftPct < 0 || leftPct > 100) return null;
-
-                  const isPremium = m.priority_class === 'HIGHEST';
-                  const bgColor = isPremium
-                    ? 'bg-gradient-to-r from-rose-600/80 to-amber-600/80 border-rose-400/80 text-rose-100'
-                    : 'bg-gradient-to-r from-indigo-700/70 to-blue-700/70 border-indigo-400/60 text-indigo-100';
-
-                  return (
-                    <div
-                      key={m.movement_id}
-                      style={{ left: `${leftPct}%`, width: `${widthPct}%` }}
-                      className={`absolute top-1 bottom-1 border rounded flex items-center justify-center text-[9px] font-mono font-semibold transition-all cursor-pointer hover:z-20 hover:scale-105 shadow ${bgColor}`}
-                      title={`[DOWN TRAIN] #${m.train_no || ''} ${m.train_name || 'Train'}\nTime: ${formatTime(m.entry_time)} - ${formatTime(m.exit_time)}\nPriority: ${m.priority_class || 'HIGH'}`}
-                    >
-                      <span className="truncate px-0.5">
-                        {m.train_no ? `#${m.train_no}` : 'Train'}
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
+              <TrafficCanvasSwimlane
+                movements={downMovements}
+                direction="DOWN"
+                slotStartHour={slotStartHour}
+                slotEndHour={slotEndHour}
+                height={38}
+                onHover={setHoveredTrain}
+              />
             </div>
 
             {/* Swimlane 4: Freight & Goods Train Forecasts */}
@@ -528,48 +734,73 @@ export default function CandidateWindowsView() {
                 <span className="text-[10px] text-amber-400/80 font-normal">HEAVY GOODS CORRIDOR OCCUPANCY</span>
               </div>
               <div className="relative h-10 bg-slate-950/80 rounded-xl border border-amber-500/20 p-1 flex items-center overflow-hidden">
-                {goodsForecasts.map((g) => {
-                  const leftPct = getPositionPercent(g.window_start, slotStartHour, slotEndHour);
-                  const endPct = getPositionPercent(g.window_end, slotStartHour, slotEndHour);
-                  const widthPct = Math.max(1, endPct - leftPct);
+                {goodsForecasts.length === 0 ? (
+                  <div className="w-full text-center text-slate-600 text-xs font-mono">
+                    No scheduled heavy goods train slots on this section
+                  </div>
+                ) : (
+                  goodsForecasts.map((g) => {
+                    const leftPct = getPositionPercent(g.window_start, slotStartHour, slotEndHour);
+                    const endPct = getPositionPercent(g.window_end, slotStartHour, slotEndHour);
+                    const widthPct = Math.max(1, endPct - leftPct);
 
-                  if (leftPct < 0 || leftPct > 100) return null;
+                    if (leftPct < 0 || leftPct > 100) return null;
 
-                  return (
-                    <div
-                      key={g.forecast_id}
-                      style={{ left: `${leftPct}%`, width: `${widthPct}%` }}
-                      className="absolute top-1 bottom-1 border border-amber-400/90 bg-gradient-to-r from-amber-600/90 via-yellow-600/90 to-amber-600/90 rounded-lg flex items-center justify-center text-[9px] font-mono font-bold text-amber-950 shadow-md cursor-pointer hover:brightness-125 transition-all z-10"
-                      title={`[FREIGHT SLOT] Goods Train Occupancy Window\nInterval: ${formatTime(g.window_start)} - ${formatTime(g.window_end)}\nExpected Goods Trains: ${g.expected_goods_trains}`}
-                    >
-                      <span className="truncate px-1.5 uppercase font-bold tracking-tight">
-                        Freight ({formatTime(g.window_start)}–{formatTime(g.window_end)})
-                      </span>
-                    </div>
-                  );
-                })}
+                    return (
+                      <div
+                        key={g.forecast_id}
+                        style={{ left: `${leftPct}%`, width: `${widthPct}%` }}
+                        className="absolute top-1 bottom-1 border border-amber-400/90 bg-gradient-to-r from-amber-600/90 via-yellow-600/90 to-amber-600/90 rounded-lg flex items-center justify-center text-[9px] font-mono font-bold text-amber-950 shadow-md cursor-pointer hover:brightness-125 z-10"
+                        title={`[FREIGHT SLOT] Goods Train Occupancy Window\nInterval: ${formatTime(g.window_start)} - ${formatTime(g.window_end)}\nExpected Goods Trains: ${g.expected_goods_trains}`}
+                      >
+                        <span className="truncate px-1.5 uppercase font-bold tracking-tight">
+                          Freight ({formatTime(g.window_start)}–{formatTime(g.window_end)})
+                        </span>
+                      </div>
+                    );
+                  })
+                )}
               </div>
             </div>
           </div>
         ) : (
-          /* --- CLEAN AGGREGATE HEATMAP VIEW --- */
+          /* --- CLEAN AGGREGATE TRAFFIC DENSITY WAVE --- */
           <div className="space-y-4 pt-2">
             <div className="text-xs font-mono font-bold text-slate-300 flex items-center justify-between">
-              <span>CLEAN MERGED CORRIDOR OCCUPANCY VS POSSESSION WINDOWS</span>
-              <span className="text-emerald-400">GREEN = MAINTENANCE POSSESSION POSSIBLITY</span>
+              <span className="flex items-center gap-2">
+                <Activity className="w-4 h-4 text-purple-400" />
+                HOURLY TRAFFIC FREQUENCY HISTOGRAM (24H DISTRIBUTION)
+              </span>
+              <span className="text-emerald-400 font-mono">GREEN OVERLAY = FREE POSSESSION SLOTS</span>
             </div>
-            <div className="relative h-16 bg-slate-950 rounded-xl overflow-hidden border border-slate-800 p-1 flex flex-col justify-center">
-              {/* Background Occupied Zone */}
-              <div className="absolute inset-1 bg-purple-950/40 rounded flex items-center justify-center">
-                <span className="text-[10px] font-mono text-purple-400/40 font-bold uppercase tracking-widest">
-                  Busy Corridor Traffic Zone ({movements.length} Trains)
-                </span>
+
+            {/* Hourly Density Bars */}
+            <div className="relative h-28 bg-slate-950 rounded-xl overflow-hidden border border-slate-800 p-3 flex flex-col justify-end">
+              <div className="flex items-end justify-between h-full gap-1">
+                {hourlyDensity.map(({ hour, count, intensityPct }) => {
+                  return (
+                    <div key={hour} className="flex-1 flex flex-col items-center justify-end h-full group relative">
+                      <div
+                        style={{ height: `${Math.max(4, intensityPct)}%` }}
+                        className={`w-full rounded-t transition-all ${
+                          count > 25
+                            ? 'bg-rose-500/80 group-hover:bg-rose-400'
+                            : count > 10
+                            ? 'bg-purple-600/80 group-hover:bg-purple-500'
+                            : 'bg-indigo-600/50 group-hover:bg-indigo-400'
+                        }`}
+                        title={`${String(hour).padStart(2, '0')}:00 – ${count} trains`}
+                      />
+                      <span className="text-[8px] font-mono text-slate-500 mt-1">{String(hour).padStart(2, '0')}</span>
+                    </div>
+                  );
+                })}
               </div>
 
-              {/* Free Possessions overlay in bright emerald */}
+              {/* Free Possessions Overlay */}
               {windows.map((w) => {
-                const leftPct = getPositionPercent(w.start_time, slotStartHour, slotEndHour);
-                const endPct = getPositionPercent(w.end_time, slotStartHour, slotEndHour);
+                const leftPct = getPositionPercent(w.start_time, 0, 24);
+                const endPct = getPositionPercent(w.end_time, 0, 24);
                 const widthPct = Math.max(1, endPct - leftPct);
 
                 if (leftPct < 0 || leftPct > 100) return null;
@@ -578,10 +809,9 @@ export default function CandidateWindowsView() {
                   <div
                     key={w.window_id}
                     style={{ left: `${leftPct}%`, width: `${widthPct}%` }}
-                    className="absolute top-1 bottom-1 bg-gradient-to-r from-emerald-500/90 via-teal-400/90 to-emerald-500/90 border border-emerald-300 rounded-lg flex items-center justify-center text-[11px] font-mono font-black text-slate-950 shadow-lg shadow-emerald-500/50 cursor-pointer hover:brightness-125 transition-all z-10"
-                    title={`POSSESSION WINDOW ${w.window_id}\n${formatTime(w.start_time)} - ${formatTime(w.end_time)} (${w.duration_minutes} min)`}
+                    className="absolute top-2 bottom-6 bg-emerald-500/30 border border-emerald-400/90 rounded-lg flex items-center justify-center text-[10px] font-mono font-black text-emerald-200 backdrop-blur-sm pointer-events-none z-10"
                   >
-                    <span className="truncate px-2">
+                    <span className="truncate px-1 text-center bg-slate-950/80 rounded px-1.5 py-0.5 border border-emerald-500/40">
                       POSSESSION: {formatTime(w.start_time)}–{formatTime(w.end_time)} ({w.duration_minutes}m)
                     </span>
                   </div>
@@ -601,6 +831,55 @@ export default function CandidateWindowsView() {
         </div>
       </div>
 
+      {/* Floating HUD Scrubber Tooltip */}
+      {hoveredTrain && (
+        <div
+          style={{
+            position: 'fixed',
+            left: `${Math.min(window.innerWidth - 260, hoveredTrain.x + 15)}px`,
+            top: `${Math.min(window.innerHeight - 140, hoveredTrain.y - 45)}px`,
+          }}
+          className="pointer-events-none z-50 bg-slate-900/95 backdrop-blur-md border border-purple-500/30 rounded-xl p-3 shadow-2xl text-xs space-y-1 w-60"
+        >
+          <div className="flex items-center justify-between">
+            <span
+              className={`px-1.5 py-0.5 rounded text-[9px] font-mono font-bold ${
+                hoveredTrain.movement.direction === 'UP'
+                  ? 'bg-purple-500/20 text-purple-300 border border-purple-500/30'
+                  : 'bg-blue-500/20 text-blue-300 border border-blue-500/30'
+              }`}
+            >
+              {hoveredTrain.movement.direction} TRAIN
+            </span>
+            <span
+              className={`px-1.5 py-0.5 rounded text-[9px] font-mono font-bold ${
+                hoveredTrain.movement.priority_class === 'HIGHEST'
+                  ? 'bg-rose-500/20 text-rose-300 border border-rose-500/30'
+                  : 'bg-slate-800 text-slate-400'
+              }`}
+            >
+              {hoveredTrain.movement.priority_class || 'NORMAL'}
+            </span>
+          </div>
+          <div className="font-bold text-white font-mono truncate">
+            {hoveredTrain.movement.train_no ? `#${hoveredTrain.movement.train_no} ` : ''}
+            {hoveredTrain.movement.train_name || 'Train Movement'}
+          </div>
+          <div className="text-[10px] text-slate-400 flex items-center justify-between pt-1 border-t border-white/5">
+            <span>Interval:</span>
+            <span className="text-cyan-300 font-mono font-bold">
+              {formatTime(hoveredTrain.movement.entry_time)} – {formatTime(hoveredTrain.movement.exit_time)}
+            </span>
+          </div>
+          <div className="text-[10px] text-slate-400 flex items-center justify-between">
+            <span>Type:</span>
+            <span className="text-slate-300 font-medium truncate max-w-[140px]">
+              {hoveredTrain.movement.train_type || 'Suburban Local'}
+            </span>
+          </div>
+        </div>
+      )}
+
       {/* Candidate Windows Detail Table */}
       <div className="glass-panel rounded-2xl border border-white/5 overflow-hidden">
         <div className="px-6 py-4 border-b border-white/5 flex items-center justify-between">
@@ -610,7 +889,7 @@ export default function CandidateWindowsView() {
           </h3>
         </div>
 
-        {loading ? (
+        {loading || loadingWindows ? (
           <div className="p-12 text-center text-slate-400 font-mono text-xs flex items-center justify-center gap-2">
             <Sparkles className="w-4 h-4 animate-spin text-emerald-400" />
             Calculating availability matrix across corridor timetable...
@@ -639,9 +918,7 @@ export default function CandidateWindowsView() {
               <tbody className="divide-y divide-white/5 text-xs">
                 {windows.map((w) => (
                   <tr key={w.window_id} className="hover:bg-slate-900/60 transition-colors">
-                    <td className="py-3 px-4 font-mono font-bold text-white">
-                      {w.window_id}
-                    </td>
+                    <td className="py-3 px-4 font-mono font-bold text-white">{w.window_id}</td>
                     <td className="py-3 px-4 font-mono text-cyan-300 font-semibold">
                       {formatTime(w.start_time)} – {formatTime(w.end_time)}
                     </td>

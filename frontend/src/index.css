@@ -1,5 +1,9 @@
 @import "tailwindcss";
 
+@layer components {
+  .input { @apply w-full rounded-lg bg-slate-950 border border-slate-800 px-2.5 py-2 text-xs text-slate-200 outline-none focus:border-cyan-500/60; }
+}
+
 /* ── Custom fonts via Google Fonts (loaded in index.html) ── */
 @layer base {
   :root {

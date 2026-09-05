@@ -22,24 +22,36 @@ _CSV_PATH = os.path.join(
 _CSV_PATH = os.path.abspath(_CSV_PATH)
 
 _corridor_cache: Optional[List[dict]] = None
+_cache_mtime: float = 0.0
 
 
-def _load_corridors() -> List[dict]:
-    """Load and cache corridor geodata from CSV."""
-    global _corridor_cache
-    if _corridor_cache is not None:
+def _load_corridors(force_reload: bool = False) -> List[dict]:
+    """Load and cache corridor geodata from CSV, automatically invalidating if CSV is updated on disk."""
+    global _corridor_cache, _cache_mtime
+    if not os.path.exists(_CSV_PATH):
+        return []
+
+    try:
+        mtime = os.path.getmtime(_CSV_PATH)
+    except Exception:
+        mtime = 0.0
+
+    if not force_reload and _corridor_cache is not None and mtime == _cache_mtime:
         return _corridor_cache
 
+    # CSV has one row per (corridor_id × day_of_week) — deduplicate by corridor_id,
+    # keeping the first encountered row's geometry/metadata.
+    seen_ids: set = set()
     corridors = []
-    if not os.path.exists(_CSV_PATH):
-        return corridors
-
     with open(_CSV_PATH, newline="", encoding="utf-8") as f:
         reader = csv.DictReader(f)
         for row in reader:
+            cid = row.get("corridor_id", "").strip()
+            if not cid or cid in seen_ids:
+                continue
             try:
                 corridors.append({
-                    "corridor_id": row["corridor_id"],
+                    "corridor_id": cid,
                     "from_code": row["from_station_code"],
                     "from_name": row["from_station_name"],
                     "to_code": row["to_station_code"],
@@ -54,11 +66,14 @@ def _load_corridors() -> List[dict]:
                     "state": row.get("state", "Maharashtra"),
                     "total_trains": _safe_int(row.get("total_train_count")),
                     "is_bidirectional": row.get("is_bidirectional", "TRUE").upper() == "TRUE",
+                    "number_of_tracks": _safe_int(row.get("number_of_tracks", "1")) or 1,
                 })
+                seen_ids.add(cid)
             except Exception:
                 continue
 
     _corridor_cache = corridors
+    _cache_mtime = mtime
     return corridors
 
 
@@ -74,6 +89,17 @@ def _safe_int(v) -> int:
         return int(float(v)) if v and v.strip() else 0
     except Exception:
         return 0
+
+
+@router.post("/reload", summary="Force-reload corridors from the updated CSV file")
+def reload_corridors():
+    """Force evicts the in-memory corridor cache and reloads from CSV."""
+    corridors = _load_corridors(force_reload=True)
+    return {
+        "status": "reloaded",
+        "count": len(corridors),
+        "message": f"Successfully reloaded {len(corridors)} corridors from CSV",
+    }
 
 
 @router.get("/", summary="List all Maharashtra corridor segments with geodata")
@@ -165,6 +191,7 @@ def corridors_geojson():
                 "to_code": c["to_code"],
                 "length_km": c["length_km"],
                 "total_trains": c["total_trains"],
+                "number_of_tracks": c.get("number_of_tracks", 1),
                 "task_count": total,
                 "critical_task_count": critical,
                 "urgency_level": urgency,

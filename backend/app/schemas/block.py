@@ -59,6 +59,10 @@ class CandidateWindow(BaseModel):
         0.0, ge=0,
         description="Heaviest service the window would regulate (0 if none)",
     )
+    affected_trains: List[Dict[str, Any]] = Field(
+        default_factory=list,
+        description="Train-level operational impacts that contribute to train_conflict_cost",
+    )
     rejection_reason: Optional[str] = Field(
         None,
         description="Why the window was marked INVALID, for operator explainability",

@@ -29,28 +29,30 @@ from app.schemas.train import GoodsForecast
 # ---------------------------------------------------------------------------
 
 PILOT_CORRIDORS = [
-    # WR Suburban — Mumbai Western Railway
-    {"corridor_id": "WR-BDTS-BVI", "name": "Mumbai Bandra – Borivali", "km_start": 0, "km_end": 19},
-    {"corridor_id": "WR-BVI-DDR", "name": "Borivali – Mumbai Dadar West", "km_start": 0, "km_end": 13},
-    {"corridor_id": "WR-BVI-VR", "name": "Borivali – Virar", "km_start": 0, "km_end": 41},
-    {"corridor_id": "WR-BVI-PLG", "name": "Borivali – Palghar", "km_start": 0, "km_end": 77},
+    # WR Suburban — Mumbai Western Railway (4-track: Up/Down Slow + Up/Down Fast)
+    {"corridor_id": "WR-BDTS-BVI",  "name": "Mumbai Bandra – Borivali",        "km_start": 0, "km_end": 19,  "number_of_tracks": 4},
+    {"corridor_id": "WR-BVI-DDR",   "name": "Borivali – Mumbai Dadar West",    "km_start": 0, "km_end": 13,  "number_of_tracks": 4},
+    {"corridor_id": "WR-BCT-MEL",   "name": "Mumbai Central – Marine Lines",   "km_start": 0, "km_end": 5,   "number_of_tracks": 4},
+    {"corridor_id": "WR-BVI-VR",    "name": "Borivali – Virar",                "km_start": 0, "km_end": 41,  "number_of_tracks": 4},
+    {"corridor_id": "WR-BVI-PLG",   "name": "Borivali – Palghar",              "km_start": 0, "km_end": 77,  "number_of_tracks": 2},
     # CR Suburban — Mumbai Central Railway
-    {"corridor_id": "CR-PNVL-ROHA", "name": "Panvel – Roha", "km_start": 0, "km_end": 78},
-    {"corridor_id": "CR-PNVL-RN", "name": "Panvel – Ratnagiri", "km_start": 0, "km_end": 288},
-    {"corridor_id": "CR-BIRD-BSR", "name": "Bhiwandi Road – Vasai Road", "km_start": 0, "km_end": 28},
-    # Konkan Railway
-    {"corridor_id": "KR-KUDL-SWV", "name": "Kudal – Sawantwadi Road", "km_start": 0, "km_end": 21},
-    {"corridor_id": "KR-KKW-RN", "name": "Kankavali – Ratnagiri", "km_start": 0, "km_end": 124},
-    {"corridor_id": "KR-CHI-ROHA", "name": "Chiplun – Roha", "km_start": 0, "km_end": 133},
-    {"corridor_id": "KR-CHI-PNVL", "name": "Chiplun – Panvel", "km_start": 0, "km_end": 206},
+    {"corridor_id": "CR-PNVL-ROHA", "name": "Panvel – Roha",                  "km_start": 0, "km_end": 78,  "number_of_tracks": 1},
+    {"corridor_id": "CR-PNVL-RN",   "name": "Panvel – Ratnagiri",             "km_start": 0, "km_end": 288, "number_of_tracks": 1},
+    {"corridor_id": "CR-BIRD-BSR",  "name": "Bhiwandi Road – Vasai Road",     "km_start": 0, "km_end": 28,  "number_of_tracks": 2},
+    # Konkan Railway — entirely single-track throughout
+    {"corridor_id": "KR-KUDL-SWV",  "name": "Kudal – Sawantwadi Road",        "km_start": 0, "km_end": 21,  "number_of_tracks": 1},
+    {"corridor_id": "KR-KKW-RN",    "name": "Kankavali – Ratnagiri",          "km_start": 0, "km_end": 124, "number_of_tracks": 1},
+    {"corridor_id": "KR-CHI-ROHA",  "name": "Chiplun – Roha",                 "km_start": 0, "km_end": 133, "number_of_tracks": 1},
+    {"corridor_id": "KR-CHI-PNVL",  "name": "Chiplun – Panvel",               "km_start": 0, "km_end": 206, "number_of_tracks": 1},
     # CR Pune–Miraj
-    {"corridor_id": "CR-KRD-STR", "name": "Karad – Satara", "km_start": 0, "km_end": 59},
-    {"corridor_id": "CR-MRJ-SLI", "name": "Miraj Jn – Sangli", "km_start": 0, "km_end": 8},
-    {"corridor_id": "CR-KOP-MRJ", "name": "Kolhapur – Miraj Jn", "km_start": 0, "km_end": 48},
-    {"corridor_id": "CR-KRD-SLI", "name": "Karad – Sangli", "km_start": 0, "km_end": 69},
+    {"corridor_id": "CR-KRD-STR",   "name": "Karad – Satara",                 "km_start": 0, "km_end": 59,  "number_of_tracks": 1},
+    {"corridor_id": "CR-MRJ-SLI",   "name": "Miraj Jn – Sangli",              "km_start": 0, "km_end": 8,   "number_of_tracks": 2},
+    {"corridor_id": "CR-KOP-MRJ",   "name": "Kolhapur – Miraj Jn",            "km_start": 0, "km_end": 48,  "number_of_tracks": 1},
+    {"corridor_id": "CR-KRD-SLI",   "name": "Karad – Sangli",                 "km_start": 0, "km_end": 69,  "number_of_tracks": 1},
     # WR BSR-PNVL cross-zone
-    {"corridor_id": "WR-BSR-PNVL", "name": "Vasai Road – Panvel", "km_start": 0, "km_end": 66},
+    {"corridor_id": "WR-BSR-PNVL",  "name": "Vasai Road – Panvel",            "km_start": 0, "km_end": 66,  "number_of_tracks": 2},
 ]
+
 
 TMS_DEFECT_TYPES = [
     ("Rail Fracture", Severity.CRITICAL, True, 90, 120, "P.Way Gang", BlockType.TRACK),
@@ -316,6 +318,54 @@ class SeedGenerator:
         crews, crew_avail = self.generate_crews()
         equipment, equip_avail = self.generate_equipment()
         goods = self.generate_goods_forecasts()
+
+        # Specific synthetic critical block request: Mumbai Central – Marine Lines (Daytime)
+        bct_mel_asset = Asset(
+            asset_id="AST-ENG-BCT-MEL-001",
+            asset_type="Rail Section",
+            department=Department.ENGINEERING,
+            corridor_id="WR-BCT-MEL",
+            location_description="KM 3/400, Mumbai Central – Marine Lines (Down Slow Line)",
+            criticality_score=98,
+            status="ACTIVE",
+        )
+        assets.append(bct_mel_asset)
+
+        crit_task = MaintenanceTask(
+            task_id="TMS-CRIT-BCT-MEL-001",
+            source_system=SourceSystem.TMS,
+            source_record_id="TMS-CRIT-RAW-9999",
+            department=Department.ENGINEERING,
+            asset_id=bct_mel_asset.asset_id,
+            corridor_id="WR-BCT-MEL",
+            defect_type="Emergency Rail Fracture & Track Renewal",
+            severity=Severity.CRITICAL,
+            safety_critical=True,
+            detected_at=datetime.combine(self.base_date - timedelta(days=2), datetime.min.time()),
+            due_at=datetime.combine(self.base_date + timedelta(days=1), datetime.min.time()),
+            overdue_days=3,
+            failure_risk=96,
+            operational_impact=95,
+            estimated_work_minutes=120,
+            setup_minutes=15,
+            clearance_minutes=15,
+            required_block_type=BlockType.TRACK,
+            track_occupation_required=True,
+            signal_disconnection_required=False,
+            power_isolation_required=False,
+            required_crew_type="P.Way Gang",
+            required_crew_count=10,
+            required_equipment_ids=[],
+            dependency_ids=[],
+            status="OPEN",
+            zone="WR",
+            division="Mumbai",
+            section="WR-BCT-MEL",
+            line="Down Slow Line",
+            km_chainage="3/400",
+            location_description="WR / Mumbai Div / WR-BCT-MEL / Down Slow Line @ KM 3/400 (Mumbai Central – Marine Lines)",
+        )
+        tasks.insert(0, crit_task)
 
         return {
             "corridors": PILOT_CORRIDORS,

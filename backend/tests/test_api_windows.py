@@ -14,11 +14,11 @@ def test_api_candidate_windows():
     assert gen_res.status_code == 200
 
     # 2. Query candidate windows for pilot corridor
-    win_res = client.get("/api/windows/?corridor_id=COR-KYN-KSRA&min_duration=30")
+    win_res = client.get("/api/windows/?corridor_id=CR-PNVL-ROHA&min_duration=30")
     assert win_res.status_code == 200
     data = win_res.json()
 
-    assert data["corridor_id"] == "COR-KYN-KSRA"
+    assert data["corridor_id"] == "CR-PNVL-ROHA"
     assert "count" in data
     assert "windows" in data
     assert len(data["windows"]) > 0

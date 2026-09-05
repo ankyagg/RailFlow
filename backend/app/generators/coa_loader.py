@@ -29,6 +29,7 @@ CORRIDOR_STATIONS: Dict[str, Tuple[str, str]] = {
     # WR Suburban — Mumbai Western Railway
     "WR-BDTS-BVI":  ("BDTS", "BVI"),
     "WR-BVI-DDR":   ("BVI",  "DDR"),
+    "WR-BCT-MEL":   ("BCT",  "MEL"),
     "WR-BVI-VR":    ("BVI",  "VR"),
     "WR-BVI-PLG":   ("BVI",  "PLG"),
     "WR-BCT-BVI":   ("BCT",  "BVI"),
