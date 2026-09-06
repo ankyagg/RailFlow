@@ -116,10 +116,12 @@ export async function recomputeAvailability(params: {
 export async function runSolver(params?: {
   planning_week_start?: string;
   max_time_seconds?: number;
+  planning_days?: number;
 }) {
   const q = new URLSearchParams();
   if (params?.planning_week_start) q.set('planning_week_start', params.planning_week_start);
   if (params?.max_time_seconds)    q.set('max_time_seconds', String(params.max_time_seconds));
+  if (params?.planning_days)       q.set('planning_days', String(params.planning_days));
   const res = await fetch(`${BASE}/solve/?${q}`, { method: 'POST' });
   if (!res.ok) {
     const err = await res.json().catch(() => ({ detail: 'Optimization run failed' }));
@@ -211,6 +213,75 @@ export async function getCorridorTrackGeoJSON(trainNumber: string) {
 
 // ── ML failure risk ────────────────────────────────────────────────────────
 
+// ── Planned blocks registry (approve / reject / lock) ─────────────────────
+
+export async function listPlannedBlocks(params?: {
+  status?: string;
+  corridor_id?: string;
+  locked?: boolean;
+}) {
+  const q = new URLSearchParams();
+  if (params?.status)      q.set('status', params.status);
+  if (params?.corridor_id) q.set('corridor_id', params.corridor_id);
+  if (params?.locked !== undefined) q.set('locked', String(params.locked));
+  const res = await fetch(`${BASE}/blocks/?${q}`);
+  if (!res.ok) throw new Error('Failed to fetch planned blocks');
+  return res.json();
+}
+
+export async function approveBlock(blockId: string, inspector: string, conditions?: string) {
+  const res = await fetch(`${BASE}/blocks/${blockId}/approve`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ inspector, conditions: conditions || '' }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: 'Approval failed' }));
+    throw new Error(err.detail || 'Approval failed');
+  }
+  return res.json();
+}
+
+export async function rejectBlock(blockId: string, inspector: string, reason: string) {
+  const res = await fetch(`${BASE}/blocks/${blockId}/reject`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ inspector, reason }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: 'Rejection failed' }));
+    throw new Error(err.detail || 'Rejection failed');
+  }
+  return res.json();
+}
+
+// ── Audit trail ────────────────────────────────────────────────────────────
+
+export async function getAuditLogs(params?: {
+  action?: string;
+  actor?: string;
+  limit?: number;
+}) {
+  const q = new URLSearchParams();
+  if (params?.action) q.set('action', params.action);
+  if (params?.actor)  q.set('actor', params.actor);
+  if (params?.limit)  q.set('limit', String(params.limit));
+  const res = await fetch(`${BASE}/audit/?${q}`);
+  if (!res.ok) throw new Error('Failed to fetch audit logs');
+  return res.json();
+}
+
+export async function getBlockAuditHistory(blockId: string) {
+  const res = await fetch(`${BASE}/audit/block/${blockId}`);
+  if (!res.ok) throw new Error('Failed to fetch block audit history');
+  return res.json();
+}
+
+export async function getAuditStats() {
+  const res = await fetch(`${BASE}/audit/stats`);
+  if (!res.ok) throw new Error('Failed to fetch audit stats');
+  return res.json();
+}
 export async function enrichFailureRisk() {
   const res = await fetch(`${BASE}/ml/enrich-all`, {
     method: 'POST',

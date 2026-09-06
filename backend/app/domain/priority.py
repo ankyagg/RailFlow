@@ -81,11 +81,14 @@ def compute_priority(
     if task.failure_risk is not None:
         failure_risk = task.failure_risk
     else:
-        # Rule-based estimate (used when ML model hasn't run yet)
-        sev_base = SEVERITY_SCORES[task.severity]
-        overdue_boost = min(task.overdue_days * 3, 30)
-        safety_boost = 20 if task.safety_critical else 0
-        failure_risk = min(100, sev_base * 0.4 + overdue_boost + safety_boost)
+        # TRC inspection runs that are overdue are high-risk by definition
+        if "Track Recording Car" in task.defect_type or "Ultrasonic Rail" in task.defect_type:
+            failure_risk = min(100, 60 + task.overdue_days * 3)
+        else:
+            sev_base = SEVERITY_SCORES[task.severity]
+            overdue_boost = min(task.overdue_days * 3, 30)
+            safety_boost = 20 if task.safety_critical else 0
+            failure_risk = min(100, sev_base * 0.4 + overdue_boost + safety_boost)
     impact = min(100, max(0, task.operational_impact))
 
     score = (

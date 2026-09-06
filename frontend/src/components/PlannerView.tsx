@@ -1,12 +1,18 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import {
   Cpu, Play, Clock, Calendar, Filter, BarChart3, Info,
   TrendingUp, Sparkles, Zap, Wrench, Radio, AlertTriangle,
   CheckCircle2, XCircle, ChevronDown, ChevronUp, Activity,
-  ArrowRight, Lock, Layers, Target, GitMerge, MapPin, Download
+  ArrowRight, Lock, Layers, Target, GitMerge, MapPin, Download,
+  ThumbsUp, ThumbsDown, ClipboardList, CalendarDays, ShieldCheck
 } from 'lucide-react';
-import { runSolver, compareWithBaseline, getCorridors, assessBlockApproval, downloadApprovalDocument } from '../api/client';
+import {
+  runSolver, compareWithBaseline, getCorridors,
+  assessBlockApproval, downloadApprovalDocument,
+  approveBlock, rejectBlock,
+  getAuditLogs, getAuditStats,
+} from '../api/client';
 import type { PlannedBlock, SolverResponse, ComparisonResponse } from '../types';
 
 // ── Constants ──────────────────────────────────────────────────────────────
@@ -86,12 +92,14 @@ function BlockTypeBadge({ type }: { type: string }) {
     TRACK:    'bg-emerald-500/15 text-emerald-300 border-emerald-500/40',
     SIGNAL:   'bg-purple-500/15 text-purple-300 border-purple-500/40',
     OHE:      'bg-amber-500/15 text-amber-300 border-amber-500/40',
+    TRC:      'bg-rose-500/15 text-rose-300 border-rose-500/40',
   };
   const icons: Record<string, React.ReactNode> = {
     COMBINED: <GitMerge className="w-2.5 h-2.5" />,
     TRACK:    <Wrench className="w-2.5 h-2.5" />,
     SIGNAL:   <Radio className="w-2.5 h-2.5" />,
     OHE:      <Zap className="w-2.5 h-2.5" />,
+    TRC:      <Activity className="w-2.5 h-2.5" />,
   };
   return (
     <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-mono font-bold border ${styles[type] || styles.TRACK}`}>
@@ -148,7 +156,15 @@ function GanttBar({ blocks }: { blocks: PlannedBlock[] }) {
 
 // ── Block card ─────────────────────────────────────────────────────────────
 
-function BlockCard({ block, onExplain }: { block: PlannedBlock; onExplain: (b: PlannedBlock) => void }) {
+function BlockCard({
+  block, onExplain, onApprove, onReject, approvalStatus,
+}: {
+  block: PlannedBlock;
+  onExplain: (b: PlannedBlock) => void;
+  onApprove?: (b: PlannedBlock) => void;
+  onReject?: (b: PlannedBlock) => void;
+  approvalStatus?: string;
+}) {
   const isCombined = block.block_type === 'COMBINED';
   const util = block.explanation?.utilization_pct ?? Math.round(block.utilization * 100);
   const departments = block.department_set ?? block.explanation?.departments ?? [];
@@ -173,6 +189,17 @@ function BlockCard({ block, onExplain }: { block: PlannedBlock; onExplain: (b: P
             {block.locked && (
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-mono font-bold bg-slate-700/80 text-slate-300 border border-slate-600">
                 <Lock className="w-2.5 h-2.5" />LOCKED
+              </span>
+            )}
+            {/* Approval status badge */}
+            {approvalStatus === 'APPROVED' && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-mono font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/40">
+                <ShieldCheck className="w-2.5 h-2.5" />APPROVED
+              </span>
+            )}
+            {approvalStatus === 'REJECTED' && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-mono font-bold bg-red-500/15 text-red-400 border border-red-500/40">
+                <XCircle className="w-2.5 h-2.5" />REJECTED
               </span>
             )}
           </div>
@@ -242,6 +269,24 @@ function BlockCard({ block, onExplain }: { block: PlannedBlock; onExplain: (b: P
               {r.replace('_', ' ')}
             </span>
           ))}
+        </div>
+      )}
+
+      {/* Approve / Reject actions — only for PROPOSED blocks */}
+      {(!approvalStatus || approvalStatus === 'PROPOSED') && onApprove && onReject && (
+        <div className="flex gap-2 mt-3 pt-3 border-t border-slate-800/60">
+          <button
+            onClick={e => { e.stopPropagation(); onApprove(block); }}
+            className="flex-1 flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-lg text-[10px] font-bold bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 hover:border-emerald-400/60 transition-all cursor-pointer"
+          >
+            <ThumbsUp className="w-3 h-3" />Approve
+          </button>
+          <button
+            onClick={e => { e.stopPropagation(); onReject(block); }}
+            className="flex-1 flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-lg text-[10px] font-bold bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/30 hover:border-red-400/60 transition-all cursor-pointer"
+          >
+            <ThumbsDown className="w-3 h-3" />Reject
+          </button>
         </div>
       )}
     </div>
@@ -476,8 +521,21 @@ export default function PlannerView() {
   const [planResult, setPlanResult] = useState<SolverResponse | null>(null);
   const [comparisonResult, setComparisonResult] = useState<ComparisonResponse | null>(null);
   const [explainBlock, setExplainBlock] = useState<PlannedBlock | null>(null);
-  const [activeView, setActiveView] = useState<'schedule' | 'comparison' | 'deferred'>('schedule');
+  const [activeView, setActiveView] = useState<'schedule' | 'comparison' | 'deferred' | 'audit' | 'monthly'>('schedule');
   const [expandedDates, setExpandedDates] = useState<Record<string, boolean>>({});
+  // Approval
+  const [approvalStatuses, setApprovalStatuses] = useState<Record<string, string>>({});
+  const [approvalModal, setApprovalModal] = useState<{ block: PlannedBlock; type: 'approve' | 'reject' } | null>(null);
+  const [approvalInspector, setApprovalInspector] = useState('');
+  const [approvalReason, setApprovalReason] = useState('');
+  const [approvalLoading, setApprovalLoading] = useState(false);
+  // Audit
+  const [auditLogs, setAuditLogs] = useState<any[]>([]);
+  const [auditStats, setAuditStats] = useState<any>(null);
+  const [auditLoading, setAuditLoading] = useState(false);
+  // Monthly
+  const [monthlyResult, setMonthlyResult] = useState<SolverResponse | null>(null);
+  const [monthlyLoading, setMonthlyLoading] = useState(false);
 
   useEffect(() => { handleRunSolver(); }, []);
 
@@ -510,6 +568,65 @@ export default function PlannerView() {
       console.error('Comparison failed:', err);
     } finally {
       setComparing(false);
+    }
+  };
+
+  // ── Approval handlers ──────────────────────────────────────────────────
+  const handleApprove = (block: PlannedBlock) => {
+    setApprovalModal({ block, type: 'approve' });
+    setApprovalInspector('');
+    setApprovalReason('');
+  };
+
+  const handleReject = (block: PlannedBlock) => {
+    setApprovalModal({ block, type: 'reject' });
+    setApprovalInspector('');
+    setApprovalReason('');
+  };
+
+  const submitApproval = async () => {
+    if (!approvalModal || !approvalInspector.trim()) return;
+    setApprovalLoading(true);
+    try {
+      if (approvalModal.type === 'approve') {
+        await approveBlock(approvalModal.block.block_id, approvalInspector, approvalReason);
+        setApprovalStatuses(prev => ({ ...prev, [approvalModal.block.block_id]: 'APPROVED' }));
+      } else {
+        if (!approvalReason.trim()) return;
+        await rejectBlock(approvalModal.block.block_id, approvalInspector, approvalReason);
+        setApprovalStatuses(prev => ({ ...prev, [approvalModal.block.block_id]: 'REJECTED' }));
+      }
+      setApprovalModal(null);
+    } catch (err: any) {
+      console.error('Approval action failed:', err);
+    } finally {
+      setApprovalLoading(false);
+    }
+  };
+
+  // ── Audit log loader ──────────────────────────────────────────────────
+  const loadAudit = useCallback(async () => {
+    setAuditLoading(true);
+    try {
+      const [logs, stats] = await Promise.all([getAuditLogs({ limit: 50 }), getAuditStats()]);
+      setAuditLogs(logs.logs || []);
+      setAuditStats(stats);
+    } catch { /* ignore */ } finally {
+      setAuditLoading(false);
+    }
+  }, []);
+
+  // ── Monthly planning ─────────────────────────────────────────────────
+  const handleRunMonthly = async () => {
+    setMonthlyLoading(true);
+    try {
+      const res = await runSolver({ max_time_seconds: maxSolveTime, planning_days: 30 });
+      setMonthlyResult(res);
+      setActiveView('monthly');
+    } catch (err) {
+      console.error('Monthly solve failed:', err);
+    } finally {
+      setMonthlyLoading(false);
     }
   };
 
@@ -653,15 +770,20 @@ export default function PlannerView() {
       )}
 
       {/* ── View Tabs ── */}
-      <div className="flex items-center gap-2 border-b border-slate-800/80 pb-2">
+      <div className="flex items-center gap-2 border-b border-slate-800/80 pb-2 flex-wrap">
         {[
-          { id: 'schedule', label: `Possessions Schedule (${filteredBlocks.length})`, icon: <Calendar className="w-3.5 h-3.5" /> },
+          { id: 'schedule',   label: `Schedule (${filteredBlocks.length})`,       icon: <Calendar className="w-3.5 h-3.5" /> },
           ...(comparisonResult ? [{ id: 'comparison', label: 'Baseline Comparison', icon: <BarChart3 className="w-3.5 h-3.5" /> }] : []),
-          { id: 'deferred', label: `Deferred Backlog (${filteredDeferredTasks.length})`, icon: <AlertTriangle className="w-3.5 h-3.5" /> },
+          { id: 'deferred',   label: `Deferred (${filteredDeferredTasks.length})`, icon: <AlertTriangle className="w-3.5 h-3.5" /> },
+          { id: 'monthly',    label: 'Monthly Plan',                               icon: <CalendarDays className="w-3.5 h-3.5" /> },
+          { id: 'audit',      label: 'Audit Trail',                                icon: <ClipboardList className="w-3.5 h-3.5" /> },
         ].map(v => (
           <button
             key={v.id}
-            onClick={() => setActiveView(v.id as any)}
+            onClick={() => {
+              setActiveView(v.id as any);
+              if (v.id === 'audit') loadAudit();
+            }}
             className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 ${
               activeView === v.id
                 ? 'bg-cyan-500/15 text-cyan-300 border border-cyan-500/30'
@@ -714,7 +836,14 @@ export default function PlannerView() {
                       {/* Block cards grid */}
                       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
                         {blocks.map(block => (
-                          <BlockCard key={block.block_id} block={block} onExplain={setExplainBlock} />
+                          <BlockCard
+                            key={block.block_id}
+                            block={block}
+                            onExplain={setExplainBlock}
+                            onApprove={handleApprove}
+                            onReject={handleReject}
+                            approvalStatus={approvalStatuses[block.block_id] || block.status}
+                          />
                         ))}
                       </div>
                     </div>
@@ -858,7 +987,272 @@ export default function PlannerView() {
         </div>
       )}
 
-      {/* ── Explain Modal ── */}
+      {/* ── MONTHLY VIEW ── */}
+      {activeView === 'monthly' && (
+        <div className="space-y-5 animate-in fade-in duration-300">
+          <div className="glass-panel p-5 rounded-2xl border border-purple-500/20 flex items-center justify-between">
+            <div>
+              <h3 className="text-sm font-bold text-white mb-1 flex items-center gap-2">
+                <CalendarDays className="w-4 h-4 text-purple-400" />
+                30-Day Monthly Planning Horizon
+              </h3>
+              <p className="text-xs text-slate-400">
+                Extends the CP-SAT solver to plan 30 days ahead — supports long-term maintenance cycles,
+                annual OHE inspections, and tamping schedules.
+              </p>
+            </div>
+            <button
+              onClick={handleRunMonthly}
+              disabled={monthlyLoading}
+              className="px-4 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-purple-500 to-indigo-600 hover:from-purple-400 hover:to-indigo-500 text-white flex items-center gap-2 shadow-lg shadow-purple-500/20 transition-all cursor-pointer disabled:opacity-50 flex-shrink-0 ml-4"
+            >
+              <CalendarDays className={`w-3.5 h-3.5 ${monthlyLoading ? 'animate-spin' : ''}`} />
+              {monthlyLoading ? 'Planning 30 days…' : 'Run Monthly Plan'}
+            </button>
+          </div>
+
+          {monthlyResult && (
+            <>
+              {/* Monthly KPIs */}
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                {[
+                  { label: 'Blocks (30 days)', value: monthlyResult.planned_blocks.length, color: 'text-purple-400' },
+                  { label: 'Tasks Scheduled', value: monthlyResult.tasks_scheduled, color: 'text-emerald-400' },
+                  { label: 'Tasks Deferred', value: monthlyResult.tasks_deferred, color: 'text-amber-400' },
+                  { label: 'Solve Time', value: `${monthlyResult.solve_time_seconds?.toFixed(1)}s`, color: 'text-cyan-400' },
+                ].map(k => (
+                  <div key={k.label} className="glass-panel rounded-xl p-4 border border-slate-700/50">
+                    <div className="text-[9px] font-mono uppercase tracking-widest text-slate-500 mb-1">{k.label}</div>
+                    <div className={`text-2xl font-black font-mono ${k.color}`}>{k.value}</div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Monthly calendar grid */}
+              <div className="glass-panel rounded-2xl border border-slate-700/50 overflow-hidden">
+                <div className="px-5 py-3 border-b border-slate-800/60 flex items-center gap-2">
+                  <CalendarDays className="w-4 h-4 text-purple-400" />
+                  <span className="text-xs font-bold text-white">30-Day Block Calendar</span>
+                  <span className="text-[10px] font-mono text-slate-500 ml-2">
+                    {monthlyResult.planned_blocks.length} blocks across {[...new Set(monthlyResult.planned_blocks.map(b => b.date))].length} days
+                  </span>
+                </div>
+                <div className="p-4">
+                  {/* Group by week */}
+                  {(() => {
+                    const byDate: Record<string, typeof monthlyResult.planned_blocks> = {};
+                    monthlyResult.planned_blocks.forEach(b => {
+                      if (!byDate[b.date]) byDate[b.date] = [];
+                      byDate[b.date].push(b);
+                    });
+                    return Object.entries(byDate).map(([d, blocks]) => (
+                      <div key={d} className="flex items-center gap-3 py-2 border-b border-slate-800/40 last:border-0">
+                        <div className="w-28 flex-shrink-0">
+                          <div className="text-[10px] font-mono text-slate-400">
+                            {new Date(d).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' })}
+                          </div>
+                        </div>
+                        <div className="flex flex-wrap gap-1.5 flex-1">
+                          {blocks.map(b => (
+                            <div key={b.block_id}
+                              className={`px-2 py-0.5 rounded text-[9px] font-mono border ${
+                                b.block_type === 'COMBINED'
+                                  ? 'bg-cyan-950/40 border-cyan-500/40 text-cyan-300'
+                                  : b.block_type === 'SIGNAL'
+                                    ? 'bg-purple-950/40 border-purple-500/40 text-purple-300'
+                                    : b.block_type === 'OHE'
+                                      ? 'bg-amber-950/40 border-amber-500/40 text-amber-300'
+                                      : 'bg-emerald-950/40 border-emerald-500/40 text-emerald-300'
+                              }`}
+                            >
+                              {b.explanation?.time_window ?? '—'} · {b.block_type}
+                            </div>
+                          ))}
+                        </div>
+                        <div className="text-[9px] font-mono text-slate-600 flex-shrink-0">
+                          {blocks.length} block{blocks.length > 1 ? 's' : ''}
+                        </div>
+                      </div>
+                    ));
+                  })()}
+                </div>
+              </div>
+            </>
+          )}
+
+          {!monthlyResult && !monthlyLoading && (
+            <div className="glass-panel p-12 text-center rounded-2xl text-slate-500 border border-slate-800">
+              Click "Run Monthly Plan" to generate a 30-day optimised block schedule.
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ── AUDIT VIEW ── */}
+      {activeView === 'audit' && (
+        <div className="space-y-4 animate-in fade-in duration-300">
+          {/* Stats row */}
+          {auditStats && (
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+              {[
+                { label: 'Total Events',       value: auditStats.total_events,      color: 'text-cyan-400' },
+                { label: 'Blocks Approved',    value: auditStats.approved_blocks,   color: 'text-emerald-400' },
+                { label: 'Blocks Rejected',    value: auditStats.rejected_blocks,   color: 'text-red-400' },
+                { label: 'Assessments Run',    value: auditStats.assessments_run,   color: 'text-purple-400' },
+              ].map(k => (
+                <div key={k.label} className="glass-panel rounded-xl p-4 border border-slate-700/50">
+                  <div className="text-[9px] font-mono uppercase tracking-widest text-slate-500 mb-1">{k.label}</div>
+                  <div className={`text-2xl font-black font-mono ${k.color}`}>{k.value}</div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* Log table */}
+          <div className="glass-panel rounded-2xl border border-slate-700/50 overflow-hidden">
+            <div className="px-5 py-3 border-b border-slate-800/60 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <ClipboardList className="w-4 h-4 text-cyan-400" />
+                <span className="text-xs font-bold text-white">Audit Trail</span>
+              </div>
+              <button onClick={loadAudit} disabled={auditLoading}
+                className="text-[10px] font-mono text-slate-400 hover:text-cyan-400 transition-colors cursor-pointer disabled:opacity-40 flex items-center gap-1">
+                <Activity className={`w-3 h-3 ${auditLoading ? 'animate-spin' : ''}`} />Refresh
+              </button>
+            </div>
+
+            {auditLoading ? (
+              <div className="p-8 text-center text-slate-500 text-xs font-mono">Loading audit records…</div>
+            ) : auditLogs.length === 0 ? (
+              <div className="p-8 text-center text-slate-500 text-xs font-mono">
+                No audit events yet. Approve or reject a block to create the first entry.
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-[11px]">
+                  <thead>
+                    <tr className="border-b border-slate-800">
+                      {['Timestamp', 'Action', 'Block ID', 'Actor', 'Reason'].map(h => (
+                        <th key={h} className="px-4 py-2.5 text-left text-[9px] font-mono uppercase tracking-wider text-slate-500">{h}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {auditLogs.map((log, i) => (
+                      <tr key={i} className="border-b border-slate-800/40 hover:bg-slate-800/20 transition-colors">
+                        <td className="px-4 py-2.5 font-mono text-slate-400 whitespace-nowrap">
+                          {new Date(log.timestamp).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short' })}
+                        </td>
+                        <td className="px-4 py-2.5">
+                          <span className={`px-2 py-0.5 rounded-full text-[9px] font-mono font-bold border ${
+                            log.action === 'APPROVE' ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30' :
+                            log.action === 'REJECT'  ? 'bg-red-500/10 text-red-400 border-red-500/30' :
+                            log.action === 'LOCK'    ? 'bg-slate-700/80 text-slate-300 border-slate-600' :
+                            'bg-cyan-500/10 text-cyan-400 border-cyan-500/30'
+                          }`}>
+                            {log.action}
+                          </span>
+                        </td>
+                        <td className="px-4 py-2.5 font-mono text-white">{log.entity_id}</td>
+                        <td className="px-4 py-2.5 text-slate-300">{log.actor}</td>
+                        <td className="px-4 py-2.5 text-slate-400 max-w-xs truncate">{log.reason || '—'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* ── Approval Modal ── */}
+      {approvalModal && createPortal(
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm"
+             onClick={() => setApprovalModal(null)}>
+          <div className="glass-panel rounded-2xl border border-slate-600/50 p-6 max-w-md w-full shadow-2xl"
+               onClick={e => e.stopPropagation()}>
+            <div className="flex items-center gap-3 mb-5">
+              {approvalModal.type === 'approve'
+                ? <div className="p-2 rounded-xl bg-emerald-500/10 border border-emerald-500/30"><ThumbsUp className="w-5 h-5 text-emerald-400" /></div>
+                : <div className="p-2 rounded-xl bg-red-500/10 border border-red-500/30"><ThumbsDown className="w-5 h-5 text-red-400" /></div>
+              }
+              <div>
+                <h3 className="text-sm font-bold text-white">
+                  {approvalModal.type === 'approve' ? 'Approve Block' : 'Reject Block'}
+                </h3>
+                <div className="text-[10px] font-mono text-slate-500">{approvalModal.block.block_id}</div>
+              </div>
+              <button onClick={() => setApprovalModal(null)} className="ml-auto text-slate-500 hover:text-white cursor-pointer">
+                <XCircle className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Block summary */}
+            <div className="bg-slate-900/60 rounded-xl p-3 border border-slate-800 mb-4 text-xs">
+              <div className="text-slate-400 mb-1">
+                <span className="text-white font-mono">{approvalModal.block.corridor_id}</span>
+                {' · '}{approvalModal.block.explanation?.time_window ?? '—'}
+              </div>
+              <div className="text-slate-500">
+                {approvalModal.block.task_ids.length} tasks · {approvalModal.block.block_type}
+                {approvalModal.block.block_type === 'COMBINED' && ' · Co-possession'}
+              </div>
+            </div>
+
+            {/* Inspector name */}
+            <div className="mb-3">
+              <label className="text-[10px] font-mono text-slate-400 uppercase tracking-wider block mb-1">
+                Inspector Name / ID *
+              </label>
+              <input
+                type="text"
+                value={approvalInspector}
+                onChange={e => setApprovalInspector(e.target.value)}
+                placeholder="e.g. SE/P.Way/KYN or Rajesh Kumar"
+                className="w-full bg-slate-900/80 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white placeholder-slate-600 outline-none focus:border-cyan-500/60 transition-colors"
+              />
+            </div>
+
+            {/* Reason/conditions */}
+            <div className="mb-5">
+              <label className="text-[10px] font-mono text-slate-400 uppercase tracking-wider block mb-1">
+                {approvalModal.type === 'approve' ? 'Conditions (optional)' : 'Reason for rejection *'}
+              </label>
+              <textarea
+                rows={3}
+                value={approvalReason}
+                onChange={e => setApprovalReason(e.target.value)}
+                placeholder={
+                  approvalModal.type === 'approve'
+                    ? 'e.g. Ensure protection established before possession'
+                    : 'e.g. Traffic constraints on that date, reschedule to next week'
+                }
+                className="w-full bg-slate-900/80 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white placeholder-slate-600 outline-none focus:border-cyan-500/60 transition-colors resize-none"
+              />
+            </div>
+
+            <div className="flex gap-3">
+              <button onClick={() => setApprovalModal(null)}
+                className="flex-1 py-2 rounded-xl text-xs font-semibold text-slate-400 border border-slate-700 hover:text-white hover:border-slate-600 transition-all cursor-pointer">
+                Cancel
+              </button>
+              <button
+                onClick={submitApproval}
+                disabled={approvalLoading || !approvalInspector.trim() || (approvalModal.type === 'reject' && !approvalReason.trim())}
+                className={`flex-1 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer disabled:opacity-50 ${
+                  approvalModal.type === 'approve'
+                    ? 'bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-400 border border-emerald-500/40'
+                    : 'bg-red-500/20 hover:bg-red-500/30 text-red-400 border border-red-500/40'
+                }`}
+              >
+                {approvalLoading ? '…' : approvalModal.type === 'approve' ? 'Confirm Approval' : 'Confirm Rejection'}
+              </button>
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
       {explainBlock && (
         <ExplainModal block={explainBlock} onClose={() => setExplainBlock(null)} />
       )}

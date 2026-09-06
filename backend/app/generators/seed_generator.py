@@ -65,6 +65,13 @@ TMS_DEFECT_TYPES = [
     ("Level Crossing Repair", Severity.MEDIUM, False, 55, 90, "P.Way Gang", BlockType.TRACK),
 ]
 
+# TRC inspection runs — separate pool, special handling (corridor-wide, not point tasks)
+TRC_DEFECT_TYPES = [
+    ("Track Recording Car Run (Mandatory)", Severity.HIGH, False, 85, 0, "TRC Operator", BlockType.TRC),
+    ("Track Recording Car Run (Overdue)", Severity.CRITICAL, True, 95, 0, "TRC Operator", BlockType.TRC),
+    ("Ultrasonic Rail Testing Run", Severity.HIGH, True, 80, 0, "TRC Operator", BlockType.TRC),
+]
+
 SMMS_DEFECT_TYPES = [
     ("Point Machine Overhaul", Severity.HIGH, True, 85, 120, "S&T Technician", BlockType.SIGNAL),
     ("Axle Counter Reset/Repair", Severity.CRITICAL, True, 95, 60, "S&T Technician", BlockType.SIGNAL),
@@ -201,11 +208,77 @@ class SeedGenerator:
         return tasks
 
     def generate_tasks(self, assets: List[Asset]) -> List[MaintenanceTask]:
-        """Generate 15-20 tasks per department (45-60 total)."""
-        tms = self._generate_dept_tasks(assets, Department.ENGINEERING, SourceSystem.TMS, TMS_DEFECT_TYPES, 20, "TMS")
+        """Generate 15-20 tasks per department (45-60 total) + TRC inspection runs."""
+        tms  = self._generate_dept_tasks(assets, Department.ENGINEERING, SourceSystem.TMS, TMS_DEFECT_TYPES, 20, "TMS")
         smms = self._generate_dept_tasks(assets, Department.S_AND_T, SourceSystem.SMMS, SMMS_DEFECT_TYPES, 15, "SMMS")
         tdms = self._generate_dept_tasks(assets, Department.TRACTION, SourceSystem.TDMS, TDMS_DEFECT_TYPES, 15, "TDMS")
-        return tms + smms + tdms
+        trc  = self._generate_trc_tasks(assets)
+        return tms + smms + tdms + trc
+
+    def _generate_trc_tasks(self, assets: List[Asset]) -> List[MaintenanceTask]:
+        """
+        Generate TRC (Track Recording Car) inspection run tasks.
+        These are corridor-wide runs — duration is derived from corridor length
+        at TRC operating speed (~80 km/h) plus 30-min setup each end.
+        CAG report found 30-100% shortfalls in TRC inspections — these are
+        critical safety tasks that must be scheduled explicitly.
+        """
+        tasks: List[MaintenanceTask] = []
+        # Generate 1 TRC run per 4 corridors (sample — real IR would schedule all)
+        sample_corridors = self.rng.sample(PILOT_CORRIDORS, min(4, len(PILOT_CORRIDORS)))
+        for idx, cor in enumerate(sample_corridors):
+            defect_name, severity, safety, impact, _, crew_type, block_type = self.rng.choice(TRC_DEFECT_TYPES)
+            # Corridor length in km → duration at 80 km/h + 30 min setup each end
+            km_length   = cor.get("km_end", 100) - cor.get("km_start", 0)
+            run_minutes = max(30, int((km_length / 80) * 60))   # transit time
+            total_mins  = run_minutes + 60                       # +60 setup/clearance
+
+            detected_days_ago = self.rng.randint(5, 45)          # TRC runs are often overdue
+            detected_at = datetime.combine(
+                self.base_date - timedelta(days=detected_days_ago),
+                datetime.min.time(),
+            )
+            due_delta = self.rng.randint(1, 7)
+            due_at    = datetime.combine(
+                self.base_date + timedelta(days=due_delta),
+                datetime.min.time(),
+            )
+            overdue = max(0, (self.base_date - (detected_at.date() + timedelta(days=due_delta))).days)
+
+            # TRC tasks reference a TRD asset as proxy (no specific point asset)
+            eng_assets = [a for a in assets if a.department == Department.ENGINEERING
+                          and a.corridor_id == cor["corridor_id"]]
+            asset = eng_assets[0] if eng_assets else assets[0]
+
+            tasks.append(MaintenanceTask(
+                task_id=f"TRC-{idx+1:05d}",
+                source_system=SourceSystem.TMS,
+                source_record_id=f"TRC-RAW-{idx+1:05d}",
+                department=Department.ENGINEERING,
+                asset_id=asset.asset_id,
+                corridor_id=cor["corridor_id"],
+                defect_type=defect_name,
+                severity=severity,
+                safety_critical=safety,
+                detected_at=detected_at,
+                due_at=due_at,
+                overdue_days=overdue,
+                failure_risk=None,
+                operational_impact=min(100, max(0, impact + self.rng.randint(-5, 5))),
+                estimated_work_minutes=total_mins,
+                setup_minutes=30,
+                clearance_minutes=30,
+                required_block_type=block_type,
+                track_occupation_required=True,       # TRC must run on live track — full possession
+                signal_disconnection_required=False,
+                power_isolation_required=False,
+                required_crew_type=crew_type,
+                required_crew_count=3,
+                required_equipment_ids=[],
+                dependency_ids=[],
+                status="OPEN",
+            ))
+        return tasks
 
     # ------------------------------------------------------------------
     # Crews

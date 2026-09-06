@@ -16,27 +16,30 @@ router = APIRouter()
 
 @router.post("/", summary="Run CP-SAT weekly block planner")
 def run_solver(
-    planning_week_start: Optional[date] = Query(
-        None,
-        description="Start date of the planning week (default: 2026-09-08, Monday)",
-    ),
-    max_time_seconds: int = Query(
-        30, ge=5, le=120,
-        description="Maximum solver time in seconds",
-    ),
+    planning_week_start: Optional[date] = Query(None),
+    max_time_seconds: int = Query(30, ge=5, le=120),
+    planning_days: int = Query(7, ge=7, le=30, description="Planning horizon in days (7=weekly, 30=monthly)"),
 ):
     """
-    Triggers the CP-SAT optimizer to produce an optimized weekly block plan.
+    Triggers the CP-SAT optimizer to produce an optimized block plan.
+    Set planning_days=30 for the monthly horizon view.
     """
     store = get_data_store()
     if not store:
-        raise HTTPException(
-            status_code=404,
-            detail="No data loaded. Call POST /api/data/generate first.",
-        )
+        raise HTTPException(status_code=404, detail="No data loaded. Call POST /api/data/generate first.")
 
-    solver_input = prepare_solver_input(store, planning_week_start)
+    solver_input = prepare_solver_input(store, planning_week_start, planning_days=planning_days)
     result: SolverResult = solve_weekly_plan(solver_input, max_time_seconds)
+    if result.planned_blocks:
+        from app.api.blocks import store_blocks, StoreBlocksRequest
+        try:
+            store_blocks(StoreBlocksRequest(
+                blocks=[b.model_dump() for b in result.planned_blocks],
+                plan_id=result.planned_blocks[0].plan_id if result.planned_blocks else "",
+                actor="CP-SAT Solver",
+            ))
+        except Exception:
+            pass  # Never fail the solver response due to registry issues
 
     return result.to_dict()
 

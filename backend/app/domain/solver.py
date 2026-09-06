@@ -166,6 +166,7 @@ def prepare_solver_input(
     store: dict,
     planning_week_start: Optional[date] = None,
     locked_blocks: Optional[List[PlannedBlock]] = None,
+    planning_days: int = 7,
 ) -> SolverInput:
     """
     Constructs SolverInput from data store.
@@ -189,7 +190,7 @@ def prepare_solver_input(
     train_lookup: Dict[str, Train] = {t.train_id: t for t in trains}
 
     week_start = planning_week_start or date(2026, 9, 8)
-    planning_days = 7
+    # Use the passed planning_days (7 for weekly, 30 for monthly)
 
     # 1. Score all tasks transparently
     scored_tasks = score_all_tasks(tasks, assets)

@@ -54,6 +54,7 @@ class BlockType(str, Enum):
     SIGNAL = "SIGNAL"
     OHE = "OHE"
     COMBINED = "COMBINED"
+    TRC = "TRC"      # Track Recording Car inspection run
 
 
 class BlockRequestStatus(str, Enum):
