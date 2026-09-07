@@ -48,6 +48,7 @@ export async function getTaskSummary() {
 }
 
 export async function createTask(payload: {
+  // Core
   department: string;
   defect_type: string;
   corridor_id: string;
@@ -61,6 +62,7 @@ export async function createTask(payload: {
   power_isolation_required?: boolean;
   required_crew_type?: string;
   required_crew_count?: number;
+  // Location
   zone?: string;
   division?: string;
   section?: string;
@@ -69,6 +71,20 @@ export async function createTask(payload: {
   latitude?: number | null;
   longitude?: number | null;
   location_description?: string;
+  // Station pair
+  from_station?: string;
+  to_station?: string;
+  // Requested block window
+  requested_date?: string;
+  block_start_time?: string;
+  block_end_time?: string;
+  // Risk assessment
+  risk_likelihood?: string;
+  risk_severity_level?: string;
+  risk_mitigation?: string;
+  risk_owner?: string;
+  // Alternative arrangements
+  alternative_arrangements?: string;
 }) {
   const res = await fetch(`${BASE}/tasks/`, {
     method: 'POST',
@@ -187,7 +203,21 @@ export async function getRailRadarStatus() {
 
 // ── Corridors & geodata ────────────────────────────────────────────────────
 
-export async function getCorridors() {
+export interface CorridorMeta {
+  corridor_id: string;
+  from_name: string;
+  to_name: string;
+  from_code: string;
+  to_code: string;
+  zone: string;
+  division: string;
+  number_of_tracks: number;
+  length_km: number | null;
+  is_bidirectional: boolean;
+  total_trains: number;
+}
+
+export async function getCorridors(): Promise<{ count: number; corridors: CorridorMeta[] }> {
   const res = await fetch(`${BASE}/corridors/`);
   if (!res.ok) throw new Error('Failed to fetch corridors');
   return res.json();

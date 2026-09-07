@@ -173,6 +173,7 @@ def create_task(req: CreateTaskRequest):
         required_equipment_ids=[],
         dependency_ids=[],
         status="OPEN",
+        # Location
         zone=req.zone,
         division=req.division,
         section=req.section or req.corridor_id,
@@ -181,6 +182,19 @@ def create_task(req: CreateTaskRequest):
         latitude=req.latitude,
         longitude=req.longitude,
         location_description=loc_desc,
+        from_station=req.from_station,
+        to_station=req.to_station,
+        # Requested block window
+        requested_date=req.requested_date,
+        block_start_time=req.block_start_time,
+        block_end_time=req.block_end_time,
+        # Risk assessment
+        risk_likelihood=req.risk_likelihood,
+        risk_severity_level=req.risk_severity_level,
+        risk_mitigation=req.risk_mitigation,
+        risk_owner=req.risk_owner,
+        # Alternatives
+        alternative_arrangements=req.alternative_arrangements,
     )
 
     # Compute immediate priority

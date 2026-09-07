@@ -79,6 +79,24 @@ class MaintenanceTask(BaseModel):
     longitude: Optional[float] = Field(None, description="Optional GPS Longitude")
     location_description: Optional[str] = Field(None, description="Full formatted location summary")
 
+    # Station pair
+    from_station: Optional[str] = Field(None, description="Start station of affected section")
+    to_station: Optional[str] = Field(None, description="End station of affected section")
+
+    # Requested block window (inspector preference)
+    requested_date: Optional[str] = Field(None, description="Preferred block date ISO e.g. 2026-09-15")
+    block_start_time: Optional[str] = Field(None, description="Preferred block start HH:MM")
+    block_end_time: Optional[str] = Field(None, description="Preferred block end HH:MM")
+
+    # Operational risk assessment
+    risk_likelihood: Optional[str] = Field(None, description="LOW | MEDIUM | HIGH")
+    risk_severity_level: Optional[str] = Field(None, description="MINOR | MODERATE | MAJOR | CATASTROPHIC")
+    risk_mitigation: Optional[str] = Field(None, description="Mitigation measures")
+    risk_owner: Optional[str] = Field(None, description="Responsible owner name/designation")
+
+    # Alternative operating arrangements
+    alternative_arrangements: Optional[str] = Field(None, description="Notes on single-line working, diversion etc.")
+
     # Priority score (computed by priority engine, not set at ingestion)
     priority_score: Optional[float] = Field(None, ge=0, le=100)
 
@@ -132,6 +150,7 @@ class CreateTaskRequest(BaseModel):
     power_isolation_required: bool = False
     required_crew_type: Optional[str] = None
     required_crew_count: int = Field(4, ge=1)
+
     # Railway Location Reporting Fields
     zone: Optional[str] = Field(None, description="Railway Zone e.g. CR, WR, KR")
     division: Optional[str] = Field(None, description="Railway Division e.g. Mumbai, Pune")
@@ -141,4 +160,22 @@ class CreateTaskRequest(BaseModel):
     latitude: Optional[float] = Field(None, description="Optional GPS Latitude")
     longitude: Optional[float] = Field(None, description="Optional GPS Longitude")
     location_description: Optional[str] = Field(None, description="Custom location text summary")
+
+    # Station pair (from/to) — now captured at defect submission
+    from_station: Optional[str] = Field(None, description="Start station of affected section e.g. Kalyan")
+    to_station: Optional[str] = Field(None, description="End station of affected section e.g. Kasara")
+
+    # Requested block window — inspector's preferred date and time window
+    requested_date: Optional[str] = Field(None, description="Preferred block date ISO e.g. 2026-09-15")
+    block_start_time: Optional[str] = Field(None, description="Preferred block start time HH:MM e.g. 01:00")
+    block_end_time: Optional[str] = Field(None, description="Preferred block end time HH:MM e.g. 04:30")
+
+    # Operational risk assessment (inspector-provided)
+    risk_likelihood: Optional[str] = Field(None, description="Risk likelihood: LOW | MEDIUM | HIGH")
+    risk_severity_level: Optional[str] = Field(None, description="Risk consequence severity: MINOR | MODERATE | MAJOR | CATASTROPHIC")
+    risk_mitigation: Optional[str] = Field(None, description="Mitigation measures described by inspector")
+    risk_owner: Optional[str] = Field(None, description="Name/designation responsible for risk management")
+
+    # Alternative operating arrangements — inspector notes
+    alternative_arrangements: Optional[str] = Field(None, description="Single-line working, diversion routes, bus substitution etc.")
 
