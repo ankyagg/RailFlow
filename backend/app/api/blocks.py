@@ -2,23 +2,8 @@
 Planned Blocks API — stores, approves, rejects and locks planned blocks
 produced by the CP-SAT solver.
 
-This is the bridge between the optimizer output (ephemeral) and the
-human approval workflow (persistent). Once a block is approved here:
-  • Its status flips to APPROVED
-  • It is stored in the data_store["planned_blocks"] registry
-  • The solver will treat it as locked in future re-planning cycles
-  • An audit entry is written automatically
-
-Endpoints
----------
-POST   /api/blocks/                         — store solver output blocks
-GET    /api/blocks/                         — list stored blocks (filterable)
-GET    /api/blocks/{block_id}               — single block detail
-POST   /api/blocks/{block_id}/approve       — approve + lock
-POST   /api/blocks/{block_id}/reject        — reject with reason
-POST   /api/blocks/{block_id}/lock          — manually lock an approved block
-POST   /api/blocks/{block_id}/unlock        — unlock for re-planning
-DELETE /api/blocks/{block_id}               — remove a proposed/rejected block
+All state updates (status, locks, approvals, rejections, audits) are persisted
+to the PostgreSQL/SQLite database so approved/locked blocks survive server restarts.
 """
 
 from datetime import datetime, timezone
@@ -29,6 +14,12 @@ from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from app.api.data import get_data_store
+from app.db.database import SessionLocal
+from app.db.sync import (
+    save_planned_block_to_db,
+    save_audit_log_to_db,
+    delete_planned_block_from_db,
+)
 from app.schemas.enums import PlannedBlockStatus
 
 router = APIRouter()
@@ -66,8 +57,8 @@ def _now_iso() -> str:
 
 def _audit(store: dict, action: str, entity_id: str, actor: str,
            before: Optional[dict], after: Optional[dict], reason: str = "") -> None:
-    """Append an audit record to the store."""
-    store.setdefault("block_approval_audits", []).append({
+    """Append an audit record to the store and DB."""
+    audit_entry = {
         "audit_id":   f"AUD-{uuid.uuid4().hex[:10].upper()}",
         "timestamp":  _now_iso(),
         "entity_type": "PlannedBlock",
@@ -77,7 +68,14 @@ def _audit(store: dict, action: str, entity_id: str, actor: str,
         "reason":     reason,
         "before":     before,
         "after":      after,
-    })
+    }
+    store.setdefault("block_approval_audits", []).append(audit_entry)
+
+    db = SessionLocal()
+    try:
+        save_audit_log_to_db(db, audit_entry)
+    finally:
+        db.close()
 
 
 def _get_block(store: dict, block_id: str) -> dict:
@@ -93,32 +91,37 @@ def _get_block(store: dict, block_id: str) -> dict:
 @router.post("/", summary="Store planned blocks from solver output")
 def store_blocks(request: StoreBlocksRequest):
     """
-    Persist solver output blocks into the in-memory registry.
+    Persist solver output blocks into the registry and database.
     Called automatically by the solver endpoint — also usable directly.
     """
     store = get_data_store()
     registry = store.setdefault("planned_blocks", {})
 
     stored = []
-    for b in request.blocks:
-        block_id = b.get("block_id", f"BLK-{uuid.uuid4().hex[:8].upper()}")
-        # Preserve existing approval status if block already registered
-        existing = registry.get(block_id, {})
-        entry = {
-            **b,
-            "block_id": block_id,
-            "status": existing.get("status", "PROPOSED"),
-            "locked": existing.get("locked", False),
-            "approval": existing.get("approval", None),
-            "rejection": existing.get("rejection", None),
-            "stored_at": existing.get("stored_at", _now_iso()),
-        }
-        registry[block_id] = entry
-        stored.append(block_id)
+    db = SessionLocal()
+    try:
+        for b in request.blocks:
+            block_id = b.get("block_id", f"BLK-{uuid.uuid4().hex[:8].upper()}")
+            # Preserve existing approval status if block already registered
+            existing = registry.get(block_id, {})
+            entry = {
+                **b,
+                "block_id": block_id,
+                "status": existing.get("status", "PROPOSED"),
+                "locked": existing.get("locked", False),
+                "approval": existing.get("approval", None),
+                "rejection": existing.get("rejection", None),
+                "stored_at": existing.get("stored_at", _now_iso()),
+            }
+            registry[block_id] = entry
+            save_planned_block_to_db(db, entry)
+            stored.append(block_id)
 
-        if not existing:
-            _audit(store, "STORE", block_id, request.actor, None,
-                   {"status": "PROPOSED"}, "Block stored from solver output")
+            if not existing:
+                _audit(store, "STORE", block_id, request.actor, None,
+                       {"status": "PROPOSED"}, "Block stored from solver output")
+    finally:
+        db.close()
 
     return {"stored": len(stored), "block_ids": stored}
 
@@ -140,7 +143,7 @@ def list_blocks(
     if locked is not None:
         blocks = [b for b in blocks if b.get("locked", False) == locked]
 
-    blocks.sort(key=lambda b: b.get("date", ""), reverse=True)
+    blocks.sort(key=lambda b: str(b.get("date", "")), reverse=True)
     return {
         "count": len(blocks),
         "blocks": blocks,
@@ -163,13 +166,7 @@ def get_block(block_id: str):
 @router.post("/{block_id}/approve", summary="Approve and lock a planned block")
 def approve_block(block_id: str, request: ApproveRequest):
     """
-    Mark a planned block as APPROVED and lock it.
-
-    Impact:
-    - Status changes PROPOSED → APPROVED
-    - locked = True (solver will not reschedule this block)
-    - Audit entry written with approver name and timestamp
-    - If block has source tasks, their status is updated to PLANNED
+    Mark a planned block as APPROVED and lock it in the database.
     """
     store = get_data_store()
     block = _get_block(store, block_id)
@@ -192,15 +189,20 @@ def approve_block(block_id: str, request: ApproveRequest):
     block["rejection"] = None  # Clear any previous rejection
     store["planned_blocks"][block_id] = block
 
+    # Update DB
+    db = SessionLocal()
+    try:
+        save_planned_block_to_db(db, block)
+    finally:
+        db.close()
+
     # Update source task statuses to PLANNED
     task_ids = block.get("task_ids", [])
     if task_ids:
         tasks = store.get("tasks", [])
-        updated = 0
         for i, t in enumerate(tasks):
             if t.task_id in task_ids and t.status.value == "OPEN":
                 store["tasks"][i] = t.model_copy(update={"status": "PLANNED"})
-                updated += 1
 
     after = {
         "status": "APPROVED",
@@ -225,12 +227,6 @@ def approve_block(block_id: str, request: ApproveRequest):
 def reject_block(block_id: str, request: RejectRequest):
     """
     Reject a planned block.
-
-    Impact:
-    - Status changes to REJECTED
-    - locked = False (block freed for re-planning)
-    - Source tasks return to OPEN so solver can reschedule them
-    - Audit entry written with reason
     """
     store = get_data_store()
     block = _get_block(store, block_id)
@@ -252,6 +248,12 @@ def reject_block(block_id: str, request: RejectRequest):
     }
     block["approval"] = None
     store["planned_blocks"][block_id] = block
+
+    db = SessionLocal()
+    try:
+        save_planned_block_to_db(db, block)
+    finally:
+        db.close()
 
     # Return source tasks to OPEN so solver can reschedule in next cycle
     task_ids = block.get("task_ids", [])
@@ -290,6 +292,13 @@ def lock_block(block_id: str, actor: str = Query(..., min_length=2)):
     before = {"locked": block.get("locked")}
     block["locked"] = True
     store["planned_blocks"][block_id] = block
+
+    db = SessionLocal()
+    try:
+        save_planned_block_to_db(db, block)
+    finally:
+        db.close()
+
     _audit(store, "LOCK", block_id, actor, before, {"locked": True}, "Manually locked")
 
     return {"block_id": block_id, "locked": True, "actor": actor}
@@ -299,15 +308,21 @@ def lock_block(block_id: str, actor: str = Query(..., min_length=2)):
 def unlock_block(block_id: str, request: UnlockRequest):
     """
     Unlock a block so the solver can reschedule it.
-    Requires an explicit reason — this is a safety-sensitive action.
     """
     store = get_data_store()
     block = _get_block(store, block_id)
 
     before = {"locked": block.get("locked"), "status": block.get("status")}
     block["locked"] = False
-    block["status"] = "PROPOSED"  # Reset to proposed for re-evaluation
+    block["status"] = "PROPOSED"
     store["planned_blocks"][block_id] = block
+
+    db = SessionLocal()
+    try:
+        save_planned_block_to_db(db, block)
+    finally:
+        db.close()
+
     _audit(store, "UNLOCK", block_id, request.actor, before,
            {"locked": False, "status": "PROPOSED"}, request.reason)
 
@@ -322,8 +337,7 @@ def unlock_block(block_id: str, request: UnlockRequest):
 @router.delete("/{block_id}", summary="Delete a proposed or rejected block")
 def delete_block(block_id: str, actor: str = Query(..., min_length=2)):
     """
-    Remove a block from the registry.
-    Only allowed for PROPOSED or REJECTED blocks — approved/active blocks cannot be deleted.
+    Remove a block from the registry and DB.
     """
     store = get_data_store()
     block = _get_block(store, block_id)
@@ -335,6 +349,13 @@ def delete_block(block_id: str, actor: str = Query(..., min_length=2)):
         )
 
     del store["planned_blocks"][block_id]
+
+    db = SessionLocal()
+    try:
+        delete_planned_block_from_db(db, block_id)
+    finally:
+        db.close()
+
     _audit(store, "DELETE", block_id, actor,
            {"status": block.get("status")}, None, "Block deleted from registry")
 

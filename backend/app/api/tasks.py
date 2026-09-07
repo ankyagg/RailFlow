@@ -206,6 +206,15 @@ def create_task(req: CreateTaskRequest):
     # Prepend to data store
     store["tasks"].insert(0, new_task)
 
+    # Persist directly into database (maintenance_tasks table & departmental view)
+    from app.db.database import SessionLocal
+    from app.db.sync import save_task_to_db
+    db = SessionLocal()
+    try:
+        save_task_to_db(db, new_task)
+    finally:
+        db.close()
+
     return {
         "status": "created",
         "task": new_task.model_dump(),

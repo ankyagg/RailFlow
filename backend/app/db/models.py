@@ -1,0 +1,234 @@
+"""
+SQLAlchemy ORM Models for RailFlow.
+Matches the canonical schemas in DATA_MODEL.md.
+"""
+
+from datetime import datetime, date
+from sqlalchemy import (
+    Column,
+    String,
+    Integer,
+    Float,
+    Boolean,
+    DateTime,
+    Date,
+    Text,
+    JSON,
+    ForeignKey,
+    Index,
+)
+from app.db.database import Base
+
+
+class CorridorModel(Base):
+    __tablename__ = "corridors"
+
+    corridor_id = Column(String(64), primary_key=True, index=True)
+    name = Column(String(128), nullable=False)
+    km_start = Column(Integer, default=0)
+    km_end = Column(Integer, default=100)
+    number_of_tracks = Column(Integer, default=1)
+
+
+class AssetModel(Base):
+    __tablename__ = "assets"
+
+    asset_id = Column(String(64), primary_key=True, index=True)
+    asset_type = Column(String(64), nullable=False)
+    department = Column(String(32), nullable=False)
+    corridor_id = Column(String(64), ForeignKey("corridors.corridor_id"), nullable=False, index=True)
+    location_description = Column(Text, nullable=True)
+    criticality_score = Column(Integer, default=50)
+    status = Column(String(32), default="ACTIVE")
+    installation_date = Column(Date, nullable=True)
+
+
+class MaintenanceTaskModel(Base):
+    __tablename__ = "maintenance_tasks"
+
+    task_id = Column(String(64), primary_key=True, index=True)
+    source_system = Column(String(32), nullable=False)
+    source_record_id = Column(String(64), nullable=False)
+    department = Column(String(32), nullable=False, index=True)
+    asset_id = Column(String(64), ForeignKey("assets.asset_id"), nullable=False, index=True)
+    corridor_id = Column(String(64), ForeignKey("corridors.corridor_id"), nullable=False, index=True)
+    defect_type = Column(String(128), nullable=False)
+    severity = Column(String(32), nullable=False)
+    safety_critical = Column(Boolean, default=False)
+    detected_at = Column(DateTime, nullable=False)
+    due_at = Column(DateTime, nullable=True)
+    overdue_days = Column(Integer, default=0)
+    failure_risk = Column(Float, nullable=True)
+    operational_impact = Column(Integer, default=50)
+    estimated_work_minutes = Column(Integer, nullable=False)
+    setup_minutes = Column(Integer, default=15)
+    clearance_minutes = Column(Integer, default=15)
+    required_block_type = Column(String(32), nullable=False)
+    track_occupation_required = Column(Boolean, default=True)
+    signal_disconnection_required = Column(Boolean, default=False)
+    power_isolation_required = Column(Boolean, default=False)
+    required_crew_type = Column(String(64), nullable=True)
+    required_crew_count = Column(Integer, default=2)
+    required_equipment_ids = Column(JSON, default=list)
+    dependency_ids = Column(JSON, default=list)
+    status = Column(String(32), default="OPEN", index=True)
+    zone = Column(String(16), nullable=True)
+    division = Column(String(32), nullable=True)
+    section = Column(String(64), nullable=True)
+    line = Column(String(64), nullable=True)
+    km_chainage = Column(String(32), nullable=True)
+    location_description = Column(Text, nullable=True)
+
+
+class TrainModel(Base):
+    __tablename__ = "trains"
+
+    train_id = Column(String(64), primary_key=True, index=True)
+    train_no = Column(String(32), nullable=False)
+    train_name = Column(String(128), nullable=False)
+    train_type = Column(String(32), nullable=False)
+    priority_class = Column(String(32), nullable=False)
+    priority_weight = Column(Float, default=1.0)
+
+
+class TrainMovementModel(Base):
+    __tablename__ = "train_movements"
+
+    movement_id = Column(String(64), primary_key=True, index=True)
+    train_id = Column(String(64), ForeignKey("trains.train_id"), nullable=False, index=True)
+    corridor_id = Column(String(64), ForeignKey("corridors.corridor_id"), nullable=False, index=True)
+    service_date = Column(Date, nullable=False, index=True)
+    direction = Column(String(16), nullable=False)
+    entry_time = Column(DateTime, nullable=False)
+    exit_time = Column(DateTime, nullable=False)
+    source = Column(String(32), default="COA")
+
+    __table_args__ = (
+        Index("idx_movement_corridor_time", "corridor_id", "entry_time", "exit_time"),
+    )
+
+
+class GoodsForecastModel(Base):
+    __tablename__ = "goods_forecasts"
+
+    forecast_id = Column(String(64), primary_key=True, index=True)
+    corridor_id = Column(String(64), ForeignKey("corridors.corridor_id"), nullable=False, index=True)
+    service_date = Column(Date, nullable=False, index=True)
+    window_start = Column(DateTime, nullable=False)
+    window_end = Column(DateTime, nullable=False)
+    expected_goods_trains = Column(Integer, default=1)
+    confidence = Column(Float, default=0.8)
+    commodity_class = Column(String(64), nullable=True)
+    source = Column(String(32), default="COA")
+
+
+class CrewModel(Base):
+    __tablename__ = "crews"
+
+    crew_id = Column(String(64), primary_key=True, index=True)
+    department = Column(String(32), nullable=False)
+    crew_type = Column(String(64), nullable=False)
+    skill_tags = Column(JSON, default=list)
+    crew_size = Column(Integer, default=4)
+    home_location = Column(String(128), nullable=True)
+
+
+class CrewAvailabilityModel(Base):
+    __tablename__ = "crew_availability"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    crew_id = Column(String(64), ForeignKey("crews.crew_id"), nullable=False, index=True)
+    available_from = Column(DateTime, nullable=False)
+    available_to = Column(DateTime, nullable=False)
+    status = Column(String(32), default="AVAILABLE")
+
+
+class EquipmentModel(Base):
+    __tablename__ = "equipment"
+
+    equipment_id = Column(String(64), primary_key=True, index=True)
+    equipment_type = Column(String(64), nullable=False)
+    home_location = Column(String(128), nullable=True)
+    compatible_task_types = Column(JSON, default=list)
+    status = Column(String(32), default="ACTIVE")
+
+
+class EquipmentAvailabilityModel(Base):
+    __tablename__ = "equipment_availability"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    equipment_id = Column(String(64), ForeignKey("equipment.equipment_id"), nullable=False, index=True)
+    available_from = Column(DateTime, nullable=False)
+    available_to = Column(DateTime, nullable=False)
+    status = Column(String(32), default="AVAILABLE")
+
+
+class PlannedBlockModel(Base):
+    __tablename__ = "planned_blocks"
+
+    block_id = Column(String(64), primary_key=True, index=True)
+    plan_id = Column(String(64), nullable=True, index=True)
+    corridor_id = Column(String(64), ForeignKey("corridors.corridor_id"), nullable=False, index=True)
+    date = Column(Date, nullable=False, index=True)
+    start_time = Column(DateTime, nullable=False)
+    end_time = Column(DateTime, nullable=False)
+    block_type = Column(String(32), nullable=False)
+    task_ids = Column(JSON, default=list)
+    department_set = Column(JSON, default=list)
+    crew_ids = Column(JSON, default=list)
+    equipment_ids = Column(JSON, default=list)
+    isolation_requirements = Column(JSON, default=list)
+    status = Column(String(32), default="PROPOSED", index=True)
+    objective_score = Column(Float, default=0.0)
+    operational_cost = Column(Float, default=0.0)
+    utilization = Column(Float, default=0.0)
+    locked = Column(Boolean, default=False, index=True)
+    explanation = Column(JSON, default=dict)
+    approval = Column(JSON, nullable=True)
+    rejection = Column(JSON, nullable=True)
+    stored_at = Column(DateTime, default=datetime.utcnow)
+
+
+class PlanningRunModel(Base):
+    __tablename__ = "planning_runs"
+
+    run_id = Column(String(64), primary_key=True, index=True)
+    plan_id = Column(String(64), nullable=False, index=True)
+    planning_horizon = Column(String(32), default="WEEKLY")
+    data_version = Column(String(64), nullable=True)
+    configuration_version = Column(String(64), nullable=True)
+    solver_version = Column(String(64), nullable=True)
+    started_at = Column(DateTime, default=datetime.utcnow)
+    completed_at = Column(DateTime, nullable=True)
+    status = Column(String(32), default="RUNNING")
+    objective_value = Column(Float, nullable=True)
+    tasks_considered = Column(Integer, default=0)
+    tasks_scheduled = Column(Integer, default=0)
+    tasks_deferred = Column(Integer, default=0)
+
+
+class AuditLogModel(Base):
+    __tablename__ = "audit_logs"
+
+    audit_id = Column(String(64), primary_key=True, index=True)
+    timestamp = Column(DateTime, default=datetime.utcnow, index=True)
+    entity_type = Column(String(64), nullable=False)
+    entity_id = Column(String(64), nullable=False, index=True)
+    action = Column(String(32), nullable=False)
+    actor = Column(String(64), nullable=False)
+    reason = Column(Text, nullable=True)
+    before_state = Column(JSON, nullable=True)
+    after_state = Column(JSON, nullable=True)
+
+
+class BlockApprovalAssessmentModel(Base):
+    __tablename__ = "block_approval_assessments"
+
+    assessment_id = Column(String(64), primary_key=True, index=True)
+    block_id = Column(String(64), nullable=False, index=True)
+    validation_status = Column(String(32), default="VALID")
+    status = Column(String(32), default="PENDING")
+    revision_no = Column(Integer, default=1)
+    payload = Column(JSON, nullable=False)
+    decision = Column(JSON, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)

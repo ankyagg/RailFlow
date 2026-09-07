@@ -142,7 +142,8 @@ RailFlow/
 │   └── package.json
 ├── data/
 │   ├── raw/
-│   │   ├── train_schedule_india.csv    ← Real IR timetable data
+│   │   ├── timetable_patterns_combined.csv ← Primary local COA timetable data
+│   │   ├── train_schedule_india.csv    ← Legacy station-level fallback data
 │   │   ├── corridors_maharashtra.csv   ← Maharashtra corridor data
 │   │   └── timetable_patterns.csv      ← Timetable patterns
 │   └── synthetic/
@@ -240,7 +241,7 @@ Full Google OR-Tools CP-SAT constraint programming model. See Section 6 for deta
 Tries `COALoader` first, falls back to synthetic. Synthetic catalog has 13 authentic IR trains (Vande Bharat, Rajdhani, Shatabdi, Punjab Mail, Deccan Queen, Kasara Local, etc.) with real train numbers and priority weights. Generates `TrainMovement` records for each corridor + day.
 
 **`backend/app/generators/coa_loader.py`**
-Loads `data/raw/train_schedule_india.csv` (real IR timetable data), filters rows matching pilot corridor station pairs, infers train priority from name. Caches the DataFrame to avoid re-reads. Falls back gracefully if CSV is missing.
+Loads `data/raw/timetable_patterns_combined.csv` as the primary local COA timetable source. It resolves the requested corridor, derives train occupancy intervals, and expands them across the planning horizon. `data/raw/train_schedule_india.csv` is used only as a legacy station-level fallback.
 
 ### Frontend
 
@@ -308,7 +309,7 @@ Field defect registration form. Department toggle, preset defect chips, corridor
 | Baseline comparison KPIs | Computed from greedy + CP-SAT results | Algorithm |
 
 ### Real Data Available
-The file `data/raw/train_schedule_india.csv` is present in the workspace. `COALoader` reads it and filters rows matching pilot corridor station pairs. This means **real IR train timings are being used** to compute candidate windows — not purely synthetic.
+The file `data/raw/timetable_patterns_combined.csv` is the primary local timetable source. `COALoader` uses it to derive corridor-level train occupancies for candidate-window calculations. `data/raw/train_schedule_india.csv` remains available only as a legacy fallback. This means **real IR train timings are being used** to compute candidate windows — not purely synthetic.
 
 ---
 

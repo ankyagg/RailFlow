@@ -50,3 +50,6 @@ htmlcov/
 # ── Logs ──────────────────────────────────────────────────────────────────
 *.log
 logs/
+
+# Local development databases
+*.db

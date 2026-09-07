@@ -3,8 +3,9 @@ Timetable and Train Movement Generator for RailFlow.
 
 Priority order for data sourcing:
   1. RailRadar API  (live, real IR timetable)   ← primary source
-  2. CSV snapshot   (data/raw/train_schedule_india.csv)
-  3. Synthetic      (hard-coded authentic IR train catalog)
+  2. Primary local CSV (data/raw/timetable_patterns_combined.csv)
+  3. Legacy CSV fallback (data/raw/train_schedule_india.csv)
+  4. Synthetic      (hard-coded authentic IR train catalog)
 
 The synthetic fallback is kept intentionally so the system always
 produces a valid dataset regardless of API or file availability.
@@ -101,8 +102,9 @@ def generate_timetable_and_movements(
 
     Tries (in order):
       1. RailRadar API via COALoader  → real live timetable
-      2. CSV snapshot via COALoader   → static real data
-      3. Synthetic catalog            → always works, no external dep
+      2. Primary local timetable-pattern CSV via COALoader
+      3. Legacy station-level CSV fallback via COALoader
+      4. Synthetic catalog            → always works, no external dep
     """
     if use_coa:
         from app.generators.coa_loader import COALoader

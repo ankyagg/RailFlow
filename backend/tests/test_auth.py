@@ -36,7 +36,7 @@ class TestLogin:
         data = res.json()
         assert data["user"]["role"] == "ADMIN"
         assert "planner" in data["user"]["allowed_systems"]
-        assert len(data["user"]["allowed_systems"]) == 6  # all systems
+        assert len(data["user"]["allowed_systems"]) == 7  # all systems including approvals
 
     def test_login_valid_snt(self):
         res = client.post("/api/auth/login", json={
