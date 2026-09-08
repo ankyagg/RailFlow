@@ -317,7 +317,11 @@ def load_dataset_from_db(db: Session) -> dict:
                 location_description=t.location_description,
             ))
         except Exception as err:
-            pass
+            import logging
+            logging.getLogger(__name__).warning(
+                f"[sync] Could not reconstruct task {getattr(t, 'task_id', '?')} "
+                f"from DB — skipping. Reason: {err}"
+            )
 
     # Trains
     train_records = db.query(TrainModel).all()
@@ -681,3 +685,89 @@ def load_assessments_from_db(db: Session) -> dict:
         except Exception:
             pass  # Malformed record — skip silently, log would be better
     return result
+
+
+def sync_corridors_from_csv(db: Session) -> int:
+    """
+    Bulk-upsert all corridors from corridors_maharashtra_with_locals.csv
+    into the corridors table.  Called during generate_data() so the DB
+    always has the full 371-corridor dataset, not just the 17 pilot ones.
+    Returns the number of corridors upserted.
+    """
+    import os, csv as csv_mod
+    init_db()
+
+    csv_path = os.path.abspath(
+        os.path.join(os.path.dirname(__file__), "..", "..", "..", "data", "raw",
+                     "corridors_maharashtra_with_locals.csv")
+    )
+    if not os.path.exists(csv_path):
+        print(f"[Corridors] CSV not found at {csv_path} — skipping full sync.")
+        return 0
+
+    # Deduplicate by corridor_id (CSV has one row per day_of_week)
+    seen: set = set()
+    rows = []
+    with open(csv_path, newline="", encoding="utf-8") as f:
+        for row in csv_mod.DictReader(f):
+            cid = row.get("corridor_id", "").strip()
+            if not cid or cid in seen:
+                continue
+            seen.add(cid)
+
+            def _f(v):
+                try: return float(v) if v and v.strip() else None
+                except: return None
+            def _i(v):
+                try: return int(float(v)) if v and v.strip() else 0
+                except: return 0
+            def _b(v):
+                return str(v).upper().strip() == "TRUE"
+
+            from_name = row.get("from_station_name", "").strip()
+            to_name   = row.get("to_station_name",   "").strip()
+            name      = f"{from_name} – {to_name}" if from_name and to_name else cid
+            tracks    = _i(row.get("number_of_tracks", "1")) or 1
+
+            rows.append({
+                "corridor_id":      cid,
+                "name":             name,
+                "km_start":         0,
+                "km_end":           int(_f(row.get("length_km")) or 0),
+                "number_of_tracks": tracks,
+                "from_code":        row.get("from_station_code", "").strip() or None,
+                "from_name":        from_name or None,
+                "to_code":          row.get("to_station_code",   "").strip() or None,
+                "to_name":          to_name   or None,
+                "zone":             row.get("zone_code", "").strip() or None,
+                "division":         row.get("division",  "").strip() or None,
+                "length_km":        _f(row.get("length_km")),
+                "from_lat":         _f(row.get("from_latitude")),
+                "from_lng":         _f(row.get("from_longitude")),
+                "to_lat":           _f(row.get("to_latitude")),
+                "to_lng":           _f(row.get("to_longitude")),
+                "total_trains":     _i(row.get("total_train_count")),
+                "is_bidirectional": _b(row.get("is_bidirectional", "True")),
+            })
+
+    if not rows:
+        return 0
+
+    # Upsert — update existing, insert new
+    existing_ids = {r[0] for r in db.query(CorridorModel.corridor_id).all()}
+    new_rows = []
+    for r in rows:
+        if r["corridor_id"] in existing_ids:
+            rec = db.query(CorridorModel).filter_by(corridor_id=r["corridor_id"]).first()
+            if rec:
+                for k, v in r.items():
+                    if k != "corridor_id":
+                        setattr(rec, k, v)
+        else:
+            new_rows.append(CorridorModel(**r))
+
+    if new_rows:
+        db.add_all(new_rows)
+    db.commit()
+    print(f"[Corridors] Synced {len(rows)} corridors from CSV to DB.")
+    return len(rows)

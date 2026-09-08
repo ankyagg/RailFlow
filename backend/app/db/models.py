@@ -23,11 +23,25 @@ from app.db.database import Base
 class CorridorModel(Base):
     __tablename__ = "corridors"
 
-    corridor_id = Column(String(64), primary_key=True, index=True)
-    name = Column(String(128), nullable=False)
-    km_start = Column(Integer, default=0)
-    km_end = Column(Integer, default=100)
-    number_of_tracks = Column(Integer, default=1)
+    corridor_id        = Column(String(64),  primary_key=True, index=True)
+    name               = Column(String(128), nullable=False)
+    km_start           = Column(Integer,     default=0)
+    km_end             = Column(Integer,     default=100)
+    number_of_tracks   = Column(Integer,     default=1)
+    # Full fields from corridors_maharashtra_with_locals.csv
+    from_code          = Column(String(16),  nullable=True)
+    from_name          = Column(String(128), nullable=True)
+    to_code            = Column(String(16),  nullable=True)
+    to_name            = Column(String(128), nullable=True)
+    zone               = Column(String(16),  nullable=True)
+    division           = Column(String(128), nullable=True)
+    length_km          = Column(Float,       nullable=True)
+    from_lat           = Column(Float,       nullable=True)
+    from_lng           = Column(Float,       nullable=True)
+    to_lat             = Column(Float,       nullable=True)
+    to_lng             = Column(Float,       nullable=True)
+    total_trains       = Column(Integer,     default=0)
+    is_bidirectional   = Column(Boolean,     default=True)
 
 
 class AssetModel(Base):

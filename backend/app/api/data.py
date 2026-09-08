@@ -62,6 +62,10 @@ def generate_data(current_user: User = Depends(get_current_user)):
     try:
         save_generated_data_to_db(db, new_data, preserve_locked=True)
 
+        # Sync all 371 corridors from CSV into DB (not just the 17 pilot ones)
+        from app.db.sync import sync_corridors_from_csv
+        sync_corridors_from_csv(db)
+
         # Load asset maintenance history from CSV into DB (idempotent upsert)
         from app.db.history_loader import load_maintenance_history
         load_maintenance_history(db)
