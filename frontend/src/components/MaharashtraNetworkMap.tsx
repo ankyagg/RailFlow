@@ -156,7 +156,7 @@ export default function MaharashtraNetworkMap({ height = '520px', onNodeSelect }
 
   const load = async () => {
     setLoading(true);
-    try { const d = await getCorridors().catch(() => ({ corridors: [] })); setCorridors(d.corridors || []); }
+    try { const d = await getCorridors().catch(() => ({ corridors: [] })); setCorridors((d.corridors as unknown as CorridorSegment[]) || []); }
     finally { setLoading(false); }
   };
   useEffect(() => { load(); }, []);

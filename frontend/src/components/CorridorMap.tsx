@@ -92,7 +92,7 @@ export default function CorridorMap({ height = '480px', onCorridorSelect }: Corr
       getCorridorStations().catch(() => ({ stations: [] })),
       getRailRadarStatus().catch(() => ({ api_reachable: false })),
     ]).then(([corData, stData, rrStatus]) => {
-      setCorridors(corData.corridors || []);
+      setCorridors((corData.corridors as unknown as CorridorSegment[]) || []);
       setStations(stData.stations || []);
       setApiOnline(rrStatus.api_reachable === true);
       setLoading(false);

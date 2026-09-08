@@ -156,13 +156,13 @@ function GanttBar({ blocks }: { blocks: PlannedBlock[] }) {
 
 // ── Block card ─────────────────────────────────────────────────────────────
 
-function BlockCard({
+const BlockCard = React.memo(function BlockCard({
   block, onExplain, onApprove, onReject, approvalStatus,
 }: {
   block: PlannedBlock;
   onExplain: (b: PlannedBlock) => void;
-  onApprove?: (b: PlannedBlock) => void;
-  onReject?: (b: PlannedBlock) => void;
+  onApprove?: (b: PlannedBlock, level: 'DEPT' | 'DRM') => void;
+  onReject?: (b: PlannedBlock, level: 'DEPT' | 'DRM') => void;
   approvalStatus?: string;
 }) {
   const isCombined = block.block_type === 'COMBINED';
@@ -192,9 +192,14 @@ function BlockCard({
               </span>
             )}
             {/* Approval status badge */}
-            {approvalStatus === 'APPROVED' && (
+            {approvalStatus === 'DEPT_APPROVED' && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-mono font-bold bg-cyan-500/15 text-cyan-400 border border-cyan-500/40">
+                <ShieldCheck className="w-2.5 h-2.5" />DEPT APPROVED
+              </span>
+            )}
+            {approvalStatus === 'DRM_APPROVED' && (
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-mono font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/40">
-                <ShieldCheck className="w-2.5 h-2.5" />APPROVED
+                <ShieldCheck className="w-2.5 h-2.5" />DRM APPROVED
               </span>
             )}
             {approvalStatus === 'REJECTED' && (
@@ -272,17 +277,33 @@ function BlockCard({
         </div>
       )}
 
-      {/* Approve / Reject actions — only for PROPOSED blocks */}
+      {/* Approve / Reject actions */}
       {(!approvalStatus || approvalStatus === 'PROPOSED') && onApprove && onReject && (
         <div className="flex gap-2 mt-3 pt-3 border-t border-slate-800/60">
           <button
-            onClick={e => { e.stopPropagation(); onApprove(block); }}
-            className="flex-1 flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-lg text-[10px] font-bold bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 hover:border-emerald-400/60 transition-all cursor-pointer"
+            onClick={e => { e.stopPropagation(); onApprove(block, 'DEPT'); }}
+            className="flex-1 flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-lg text-[10px] font-bold bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-400 border border-cyan-500/30 hover:border-cyan-400/60 transition-all cursor-pointer"
           >
-            <ThumbsUp className="w-3 h-3" />Approve
+            <ThumbsUp className="w-3 h-3" />Approve (Dept)
           </button>
           <button
-            onClick={e => { e.stopPropagation(); onReject(block); }}
+            onClick={e => { e.stopPropagation(); onReject(block, 'DEPT'); }}
+            className="flex-1 flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-lg text-[10px] font-bold bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/30 hover:border-red-400/60 transition-all cursor-pointer"
+          >
+            <ThumbsDown className="w-3 h-3" />Reject
+          </button>
+        </div>
+      )}
+      {approvalStatus === 'DEPT_APPROVED' && onApprove && onReject && (
+        <div className="flex gap-2 mt-3 pt-3 border-t border-slate-800/60">
+          <button
+            onClick={e => { e.stopPropagation(); onApprove(block, 'DRM'); }}
+            className="flex-1 flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-lg text-[10px] font-bold bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 hover:border-emerald-400/60 transition-all cursor-pointer"
+          >
+            <ShieldCheck className="w-3 h-3" />Approve (DRM)
+          </button>
+          <button
+            onClick={e => { e.stopPropagation(); onReject(block, 'DRM'); }}
             className="flex-1 flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-lg text-[10px] font-bold bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/30 hover:border-red-400/60 transition-all cursor-pointer"
           >
             <ThumbsDown className="w-3 h-3" />Reject
@@ -291,7 +312,7 @@ function BlockCard({
       )}
     </div>
   );
-}
+});
 
 // ── Explain Modal ──────────────────────────────────────────────────────────
 
@@ -525,7 +546,7 @@ export default function PlannerView() {
   const [expandedDates, setExpandedDates] = useState<Record<string, boolean>>({});
   // Approval
   const [approvalStatuses, setApprovalStatuses] = useState<Record<string, string>>({});
-  const [approvalModal, setApprovalModal] = useState<{ block: PlannedBlock; type: 'approve' | 'reject' } | null>(null);
+  const [approvalModal, setApprovalModal] = useState<{ block: PlannedBlock; type: 'approve' | 'reject'; level: 'DEPT' | 'DRM' } | null>(null);
   const [approvalInspector, setApprovalInspector] = useState('');
   const [approvalReason, setApprovalReason] = useState('');
   const [approvalLoading, setApprovalLoading] = useState(false);
@@ -572,14 +593,14 @@ export default function PlannerView() {
   };
 
   // ── Approval handlers ──────────────────────────────────────────────────
-  const handleApprove = (block: PlannedBlock) => {
-    setApprovalModal({ block, type: 'approve' });
+  const handleApprove = (block: PlannedBlock, level: 'DEPT' | 'DRM') => {
+    setApprovalModal({ block, type: 'approve', level });
     setApprovalInspector('');
     setApprovalReason('');
   };
 
-  const handleReject = (block: PlannedBlock) => {
-    setApprovalModal({ block, type: 'reject' });
+  const handleReject = (block: PlannedBlock, level: 'DEPT' | 'DRM') => {
+    setApprovalModal({ block, type: 'reject', level });
     setApprovalInspector('');
     setApprovalReason('');
   };
@@ -590,7 +611,37 @@ export default function PlannerView() {
     try {
       if (approvalModal.type === 'approve') {
         await approveBlock(approvalModal.block.block_id, approvalInspector, approvalReason);
-        setApprovalStatuses(prev => ({ ...prev, [approvalModal.block.block_id]: 'APPROVED' }));
+        const newStatus = approvalModal.level === 'DEPT' ? 'DEPT_APPROVED' : 'DRM_APPROVED';
+        setApprovalStatuses(prev => ({ ...prev, [approvalModal.block.block_id]: newStatus }));
+        
+        // BDMS Download loop: Generate assessment on the fly and trigger download
+        try {
+          const block = approvalModal.block;
+          const timeOnly = (value: string) => value.includes('T') ? value.split('T')[1].slice(0, 5) : value.slice(0, 5);
+          const ex = block.explanation ?? {};
+          const departments = block.department_set ?? ex.departments ?? [];
+          const assessment = await assessBlockApproval({
+            block_id: block.block_id,
+            block_date: ex.date ?? block.date,
+            start_time: timeOnly(block.start_time),
+            end_time: timeOnly(block.end_time),
+            corridor_id: block.corridor_id,
+            track_ids: ex.lines ? ex.lines.split(',').map((line: string) => line.trim()).filter(Boolean) : ['Data unavailable - manual verification required'],
+            work_type: block.block_type,
+            block_type: block.block_type,
+            departments,
+            work_purpose: 'Resolved from stored source task records',
+            detailed_work_description: 'Resolved from stored source task records',
+            protection_requirements: block.isolation_requirements.join(', ') || 'Data unavailable - manual verification required',
+            personnel_equipment_departments: 'Resolved from stored source task records',
+            prepared_by: 'AI Block Optimizer',
+            source_task_ids: block.task_ids,
+          });
+          await downloadApprovalDocument(assessment.assessment_id, `${block.block_id}_approval.docx`);
+        } catch (docErr) {
+          console.error('Failed to auto-generate BDMS document after approval:', docErr);
+        }
+
       } else {
         if (!approvalReason.trim()) return;
         await rejectBlock(approvalModal.block.block_id, approvalInspector, approvalReason);
@@ -731,14 +782,34 @@ export default function PlannerView() {
             {comparing ? 'Benchmarking…' : 'Baseline Benchmark'}
           </button>
 
+          {/* Monthly Planner */}
+          <button
+            onClick={() => setActiveView('monthly')}
+            disabled={loading || comparing}
+            className={`px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-50 ${activeView === 'monthly' ? 'bg-purple-500/20 text-purple-300 border border-purple-500/50' : 'bg-slate-900 hover:bg-slate-800 text-purple-400 border border-purple-500/30'}`}
+          >
+            <CalendarDays className="w-3.5 h-3.5" />
+            30-Day Plan
+          </button>
+
+          {/* Export PDF */}
+          <button
+            onClick={() => window.print()}
+            disabled={loading || !planResult}
+            className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-700 hover:border-slate-500 transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+          >
+            <Download className="w-3.5 h-3.5" />
+            Export PDF
+          </button>
+
           {/* Run Solver */}
           <button
-            onClick={handleRunSolver}
-            disabled={loading || comparing}
+            onClick={activeView === 'monthly' ? handleRunMonthly : handleRunSolver}
+            disabled={loading || monthlyLoading || comparing}
             className="px-4 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-cyan-500 via-blue-600 to-indigo-600 hover:from-cyan-400 hover:to-blue-500 text-white flex items-center gap-2 shadow-lg shadow-cyan-500/20 transition-all cursor-pointer disabled:opacity-50"
           >
-            <Play className={`w-3.5 h-3.5 fill-current ${loading ? 'animate-spin' : ''}`} />
-            {loading ? 'Solving…' : 'Re-Optimize'}
+            <Play className={`w-3.5 h-3.5 fill-current ${loading || monthlyLoading ? 'animate-spin' : ''}`} />
+            {loading || monthlyLoading ? 'Solving…' : 'Re-Optimize'}
           </button>
         </div>
       </div>
@@ -1147,6 +1218,8 @@ export default function PlannerView() {
                           <span className={`px-2 py-0.5 rounded-full text-[9px] font-mono font-bold border ${
                             log.action === 'APPROVE' ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30' :
                             log.action === 'REJECT'  ? 'bg-red-500/10 text-red-400 border-red-500/30' :
+                            log.action === 'DEPT_APPROVE' ? 'bg-cyan-500/10 text-cyan-400 border-cyan-500/30' :
+                            log.action === 'DRM_APPROVE' ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30' :
                             log.action === 'LOCK'    ? 'bg-slate-700/80 text-slate-300 border-slate-600' :
                             'bg-cyan-500/10 text-cyan-400 border-cyan-500/30'
                           }`}>
@@ -1179,7 +1252,9 @@ export default function PlannerView() {
               }
               <div>
                 <h3 className="text-sm font-bold text-white">
-                  {approvalModal.type === 'approve' ? 'Approve Block' : 'Reject Block'}
+                  {approvalModal.type === 'approve' 
+                    ? `Approve Block (${approvalModal.level === 'DEPT' ? 'Department Head' : 'DRM'})` 
+                    : `Reject Block (${approvalModal.level === 'DEPT' ? 'Department Head' : 'DRM'})`}
                 </h3>
                 <div className="text-[10px] font-mono text-slate-500">{approvalModal.block.block_id}</div>
               </div>

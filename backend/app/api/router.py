@@ -14,6 +14,7 @@ from app.api.corridors import router as corridors_router
 from app.api.approvals import router as approvals_router
 from app.api.blocks import router as blocks_router
 from app.api.audit import router as audit_router
+from app.api.events import router as events_router
 from app.auth.router import router as auth_router
 
 api_router = APIRouter()
@@ -29,3 +30,4 @@ api_router.include_router(corridors_router, prefix="/corridors", tags=["Corridor
 api_router.include_router(approvals_router, prefix="/block-approvals", tags=["Block Approval Workflow"])
 api_router.include_router(blocks_router, prefix="/blocks", tags=["Planned Blocks Registry"])
 api_router.include_router(audit_router, prefix="/audit", tags=["Audit Trail"])
+api_router.include_router(events_router, prefix="/events", tags=["Live Events"])

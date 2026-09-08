@@ -780,8 +780,23 @@ def solve_weekly_plan(
         if any(t.track_occupation_required for t in assigned_tasks):
             iso_reqs.append("TRACK_OCCUPATION")
 
-        # Assigned equipment
+        # Assigned equipment and crews
         assigned_eq = list(set(eq for t in assigned_tasks for eq in t.required_equipment_ids))
+        
+        assigned_crews = []
+        crew_counts = {}
+        for t in assigned_tasks:
+            if getattr(t, 'required_crew_type', None):
+                crew_counts[t.required_crew_type] = crew_counts.get(t.required_crew_type, 0) + getattr(t, 'required_crew_count', 0)
+        
+        for ctype, count in crew_counts.items():
+            matching_crews = [c for c in solver_input.crews if c.crew_type == ctype]
+            cap_assigned = 0
+            for c in matching_crews:
+                assigned_crews.append(c.crew_id)
+                cap_assigned += c.crew_size
+                if cap_assigned >= count:
+                    break
 
         # Detailed Structured Explanation for the Operator (FR-16)
         n_tracks = solver_input.corridor_tracks.get(window.corridor_id, 1)
@@ -832,6 +847,7 @@ def solve_weekly_plan(
             block_type=bt,
             task_ids=t_ids,
             department_set=dept_set,
+            crew_ids=assigned_crews,
             equipment_ids=assigned_eq,
             isolation_requirements=iso_reqs,
             status=PlannedBlockStatus.PROPOSED,

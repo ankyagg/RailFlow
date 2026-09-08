@@ -1,6 +1,6 @@
 // API client for RailFlow backend (proxied via Vite → localhost:8000)
 
-const BASE = '/api';
+export const BASE = '/api';
 
 // ── Data generation ────────────────────────────────────────────────────────
 

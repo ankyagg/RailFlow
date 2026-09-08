@@ -98,6 +98,7 @@ def task_summary():
         summary[dept.value] = {
             "total": len(dept_tasks),
             "safety_critical": len([t for t in dept_tasks if t.safety_critical]),
+            "critical_overdue": len([t for t in dept_tasks if getattr(t, 'overdue_days', 0) > 7 and getattr(t, 'severity', None) == Severity.HIGH]),
             "by_severity": severity_counts,
         }
     return summary

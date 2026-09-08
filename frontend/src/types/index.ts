@@ -190,6 +190,7 @@ export interface PriorityResult {
 export interface DepartmentSummary {
   total: number;
   safety_critical: number;
+  critical_overdue: number;
   by_severity: Record<Severity, number>;
 }
 

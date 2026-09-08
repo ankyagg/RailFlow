@@ -6,6 +6,7 @@ import TaskTable from './components/TaskTable';
 import CandidateWindowsView from './components/CandidateWindowsView';
 import PlannerView from './components/PlannerView';
 import LoginPage from './components/LoginPage';
+import LiveDelayWidget from './components/LiveDelayWidget';
 import { useAuth } from './contexts/AuthContext';
 import {
   Train, Wrench, Radio, Zap, Cpu, RefreshCw, Activity,
@@ -150,11 +151,11 @@ function App() {
   const loadData = async () => {
     setLoading(true);
     try {
-      await generateData();
+      // Just fetch summary, the backend will auto-generate if DB is empty via get_data_store()
       const s = await getTaskSummary();
       setSummary(s);
     } catch (e) {
-      console.error('Failed to generate data:', e);
+      console.error('Failed to load data:', e);
     }
     setLoading(false);
   };
@@ -192,6 +193,7 @@ function App() {
   const totalCritical = summary ? Object.values(summary).reduce((s, d) => s + (d.by_severity?.CRITICAL || 0), 0) : 0;
   const totalSafety = summary ? Object.values(summary).reduce((s, d) => s + d.safety_critical, 0) : 0;
   const totalHigh = summary ? Object.values(summary).reduce((s, d) => s + (d.by_severity?.HIGH || 0), 0) : 0;
+  const totalCriticalOverdue = summary ? Object.values(summary).reduce((s, d) => s + (d.critical_overdue || 0), 0) : 0;
 
   if (authLoading) {
     return (
@@ -340,6 +342,24 @@ function App() {
         {activeTab === 'dashboard' && (
           <div className="space-y-6 animate-in fade-in duration-300">
 
+            {/* Critical Task Alert Banner */}
+            {totalCriticalOverdue > 0 && (
+              <div className="bg-rose-500/20 border border-rose-500/50 rounded-xl p-4 flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <div className="p-2 bg-rose-500/20 rounded-full animate-pulse">
+                    <AlertOctagon className="w-6 h-6 text-rose-400" />
+                  </div>
+                  <div>
+                    <h3 className="text-white font-bold text-sm">Critical Overdue Tasks Alert</h3>
+                    <p className="text-rose-200 text-xs mt-0.5">There are {totalCriticalOverdue} HIGH severity tasks overdue by more than 7 days. Immediate action required.</p>
+                  </div>
+                </div>
+                <button onClick={() => setActiveTab('planner')} className="px-3 py-1.5 bg-rose-500 hover:bg-rose-600 text-white text-xs font-bold rounded-lg shadow-lg">
+                  Launch Optimizer
+                </button>
+              </div>
+            )}
+
             {/* Section header */}
             <div className="flex items-center justify-between">
               <div>
@@ -468,6 +488,9 @@ function App() {
                     icon={<Zap className="w-4 h-4" />}
                     onClick={() => setActiveTab('tdms')}
                   />
+                  
+                  {/* Live Delay Widget */}
+                  <LiveDelayWidget />
                 </div>
               )}
             </div>
