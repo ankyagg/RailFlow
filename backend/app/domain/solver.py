@@ -42,6 +42,7 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 from ortools.sat.python import cp_model
 
 from app.domain.availability import compute_candidate_windows
+from app.domain.compatibility import check_crew_availability, check_equipment_availability
 from app.domain.conflict import summarize_window_regulation
 from app.domain.priority import score_all_tasks
 from app.schemas.asset import Asset
@@ -412,6 +413,7 @@ def solve_weekly_plan(
     # 2. Feasibility Pre-Check: Filter (task, window) candidate pairs
     feasible_pairs: List[Tuple[int, int]] = []
     task_has_feasible_window: Set[int] = set()
+    task_resource_failures: Dict[int, List[str]] = {}
 
     for ti, task in enumerate(tasks):
         for wi, window in enumerate(all_windows):
@@ -423,13 +425,38 @@ def solve_weekly_plan(
             if total_task_min > window.duration_minutes:
                 continue
 
+            # A task can enter the model only when its named resources are
+            # operationally usable for the *entire* possession interval.
+            # Empty crew inventory is retained as a lightweight unit-test mode;
+            # a supplied inventory with no matching/available crew is a hard stop.
+            if solver_input.crews:
+                crew_ok, crew_reason, _ = check_crew_availability(
+                    task, window.start_time, window.end_time,
+                    solver_input.crews, solver_input.crew_availability,
+                )
+                if not crew_ok:
+                    task_resource_failures.setdefault(ti, []).append(crew_reason)
+                    continue
+
+            if task.required_equipment_ids:
+                equipment_ok, equipment_reason, _ = check_equipment_availability(
+                    task, window.start_time, window.end_time,
+                    solver_input.equipment, solver_input.equip_availability,
+                )
+                if not equipment_ok:
+                    task_resource_failures.setdefault(ti, []).append(equipment_reason)
+                    continue
+
             feasible_pairs.append((ti, wi))
             task_has_feasible_window.add(ti)
 
     # Record reasons for tasks that have no feasible window initially
     for ti, task in enumerate(tasks):
         if ti not in task_has_feasible_window:
+            resource_reason = task_resource_failures.get(ti)
             result.deferral_reasons[task.task_id] = (
+                resource_reason[0]
+                if resource_reason else
                 f"Task duration ({task.estimated_work_minutes + task.setup_minutes + task.clearance_minutes}m) "
                 f"exceeds all available open slots on corridor {task.corridor_id}"
             )
@@ -635,26 +662,33 @@ def solve_weekly_plan(
     # crew type across every corridor cannot exceed available headcount. Checked
     # at each window boundary, which is sufficient because demand only changes
     # at those points.
-    crew_capacity: Dict[str, int] = {}
-    for c in solver_input.crews:
-        crew_capacity[c.crew_type] = crew_capacity.get(c.crew_type, 0) + c.crew_size
-
     time_points = sorted(set(w.start_time for w in all_windows))
     pairs_by_crew_type: Dict[str, List[Tuple[int, int]]] = {}
     for (ti, wi) in feasible_pairs:
         pairs_by_crew_type.setdefault(tasks[ti].required_crew_type, []).append((ti, wi))
 
     for ctype, cpairs in pairs_by_crew_type.items():
-        cap = crew_capacity.get(ctype, 0)
-        if cap <= 0:
-            continue  # No crew of this type modelled — leave unconstrained
         for tp in time_points:
+            # Capacity is time-specific: a crew unavailable at this instant
+            # contributes zero personnel, even if it exists in the inventory.
+            cap = sum(
+                crew.crew_size
+                for crew in solver_input.crews
+                if crew.crew_type == ctype and any(
+                    availability.crew_id == crew.crew_id
+                    and getattr(availability.status, "value", availability.status) == "AVAILABLE"
+                    and availability.available_from <= tp < availability.available_to
+                    for availability in solver_input.crew_availability
+                )
+            )
+            if not solver_input.crews:
+                continue  # Pure solver/unit-test input with no resource inventory.
             live = [
                 (ti, wi) for (ti, wi) in cpairs
                 if all_windows[wi].start_time <= tp < all_windows[wi].end_time
             ]
-            # Only post the constraint where demand could actually exceed supply
-            if live and sum(tasks[ti].required_crew_count for (ti, _) in live) > cap:
+            # Enforce each availability interval's actual personnel capacity.
+            if live:
                 model.add(
                     sum(tasks[ti].required_crew_count * assign[(ti, wi)] for (ti, wi) in live)
                     <= cap
@@ -784,19 +818,14 @@ def solve_weekly_plan(
         assigned_eq = list(set(eq for t in assigned_tasks for eq in t.required_equipment_ids))
         
         assigned_crews = []
-        crew_counts = {}
-        for t in assigned_tasks:
-            if getattr(t, 'required_crew_type', None):
-                crew_counts[t.required_crew_type] = crew_counts.get(t.required_crew_type, 0) + getattr(t, 'required_crew_count', 0)
-        
-        for ctype, count in crew_counts.items():
-            matching_crews = [c for c in solver_input.crews if c.crew_type == ctype]
-            cap_assigned = 0
-            for c in matching_crews:
-                assigned_crews.append(c.crew_id)
-                cap_assigned += c.crew_size
-                if cap_assigned >= count:
-                    break
+        for task in assigned_tasks:
+            crew_ok, _, crew_id = check_crew_availability(
+                task, window.start_time, window.end_time,
+                solver_input.crews, solver_input.crew_availability,
+            )
+            if crew_ok and crew_id:
+                assigned_crews.append(crew_id)
+        assigned_crews = sorted(set(assigned_crews))
 
         # Detailed Structured Explanation for the Operator (FR-16)
         n_tracks = solver_input.corridor_tracks.get(window.corridor_id, 1)

@@ -235,6 +235,22 @@ class AuditLogModel(Base):
     after_state = Column(JSON, nullable=True)
 
 
+class QuarantinedRecordModel(Base):
+    """Invalid source data retained outside planning input for operator review."""
+    __tablename__ = "quarantined_records"
+
+    quarantine_id = Column(String(96), primary_key=True, index=True)
+    entity_type = Column(String(64), nullable=False, index=True)
+    source_system = Column(String(32), nullable=True, index=True)
+    source_record_id = Column(String(64), nullable=True, index=True)
+    canonical_record_id = Column(String(64), nullable=True, index=True)
+    validation_error = Column(Text, nullable=False)
+    raw_payload = Column(JSON, nullable=False)
+    first_detected_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    last_detected_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    status = Column(String(32), default="QUARANTINED", nullable=False, index=True)
+
+
 class BlockApprovalAssessmentModel(Base):
     __tablename__ = "block_approval_assessments"
 

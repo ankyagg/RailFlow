@@ -26,8 +26,14 @@ from app.schemas.enums import (
     SourceSystem,
 )
 from app.schemas.task import MaintenanceTask
+from app.schemas.resource import Crew, CrewAvailability, Equipment, EquipmentAvailability
 
 client = TestClient(app)
+
+
+def _admin_headers():
+    login = client.post("/api/auth/login", json={"username": "admin", "password": "admin123"})
+    return {"Authorization": f"Bearer {login.json()['access_token']}"}
 
 
 def _make_test_task(
@@ -75,7 +81,7 @@ class TestSolverAPI:
 
     @pytest.fixture(autouse=True)
     def _generate_data(self):
-        res = client.post("/api/data/generate")
+        res = client.post("/api/data/generate", headers=_admin_headers())
         assert res.status_code == 200
 
     def test_solver_status(self):
@@ -85,7 +91,7 @@ class TestSolverAPI:
         assert "CP-SAT" in res.json()["solver"]
 
     def test_solver_runs_and_returns_valid_plan(self):
-        res = client.post("/api/solve?max_time_seconds=20")
+        res = client.post("/api/solve?max_time_seconds=20", headers=_admin_headers())
         assert res.status_code == 200
         data = res.json()
         assert data["status"] in ("OPTIMAL", "FEASIBLE")
@@ -95,7 +101,7 @@ class TestSolverAPI:
         assert len(data["validation_errors"]) == 0
 
     def test_planned_blocks_have_detailed_explanation(self):
-        res = client.post("/api/solve?max_time_seconds=20")
+        res = client.post("/api/solve?max_time_seconds=20", headers=_admin_headers())
         data = res.json()
         if data["planned_blocks"]:
             block = data["planned_blocks"][0]
@@ -108,7 +114,7 @@ class TestSolverAPI:
             assert "selection_rationale" in exp
 
     def test_solver_explanation_metrics(self):
-        res = client.post("/api/solve?max_time_seconds=20")
+        res = client.post("/api/solve?max_time_seconds=20", headers=_admin_headers())
         data = res.json()
         assert "explanation" in data
         exp = data["explanation"]
@@ -120,6 +126,102 @@ class TestSolverAPI:
 
 class TestSolverDomainRules:
     """Unit tests for specific mathematical constraint logic in CP-SAT."""
+
+    def test_locked_block_removes_overlapping_candidate_window(self):
+        """Approved commitments are immutable during a re-plan."""
+        task = _make_test_task("T-NEW", work_min=30)
+        window = CandidateWindow(
+            window_id="WIN-LOCKED",
+            corridor_id="COR-KYN-KSRA",
+            date=date(2026, 9, 8),
+            start_time=datetime(2026, 9, 8, 10, 0),
+            end_time=datetime(2026, 9, 8, 12, 0),
+            duration_minutes=120,
+            candidate_status=CandidateStatus.VALID,
+        )
+        locked_block = PlannedBlock(
+            block_id="BLK-APPROVED",
+            plan_id="PLAN-APPROVED",
+            corridor_id="COR-KYN-KSRA",
+            date=date(2026, 9, 8),
+            start_time=datetime(2026, 9, 8, 10, 30),
+            end_time=datetime(2026, 9, 8, 11, 30),
+            block_type=BlockType.TRACK,
+            task_ids=["T-COMMITTED"],
+            status=PlannedBlockStatus.APPROVED,
+            locked=True,
+        )
+        solver_in = SolverInput(
+            tasks=[task], assets=[], corridors=[{"corridor_id": "COR-KYN-KSRA"}],
+            windows_by_corridor_date={"COR-KYN-KSRA": {date(2026, 9, 8): [window]}},
+            crews=[], crew_availability=[], equipment=[], equip_availability=[],
+            train_movements=[], goods_forecasts=[], planning_week_start=date(2026, 9, 8),
+            planning_days=1, locked_blocks=[locked_block],
+        )
+
+        result = solve_weekly_plan(solver_in, max_time_seconds=10)
+
+        assert result.status == "NO_WINDOWS"
+        assert result.planned_blocks == []
+        assert result.unscheduled_tasks == ["T-NEW"]
+
+    def test_unavailable_crew_is_a_hard_scheduling_constraint(self):
+        task = _make_test_task("T-CREW", work_min=30)
+        window = CandidateWindow(
+            window_id="WIN-CREW", corridor_id="COR-KYN-KSRA", date=date(2026, 9, 8),
+            start_time=datetime(2026, 9, 8, 10, 0), end_time=datetime(2026, 9, 8, 11, 0),
+            duration_minutes=60,
+        )
+        crew = Crew(crew_id="CRW-001", department=Department.ENGINEERING,
+                    crew_type="P.Way Gang", skill_tags=[], crew_size=8, home_location="Depot")
+        unavailable = CrewAvailability(
+            crew_id="CRW-001", available_from=datetime(2026, 9, 8, 6, 0),
+            available_to=datetime(2026, 9, 8, 8, 0), status="AVAILABLE",
+        )
+        solver_in = SolverInput(
+            tasks=[task], assets=[], corridors=[{"corridor_id": "COR-KYN-KSRA"}],
+            windows_by_corridor_date={"COR-KYN-KSRA": {date(2026, 9, 8): [window]}},
+            crews=[crew], crew_availability=[unavailable], equipment=[], equip_availability=[],
+            train_movements=[], goods_forecasts=[], planning_week_start=date(2026, 9, 8), planning_days=1,
+        )
+
+        result = solve_weekly_plan(solver_in, max_time_seconds=10)
+
+        assert result.status == "INFEASIBLE"
+        assert "No available P.Way Gang crew" in result.deferral_reasons["T-CREW"]
+
+    def test_unavailable_or_incompatible_equipment_is_not_scheduled(self):
+        task = _make_test_task("T-EQUIPMENT", work_min=30, required_equip=["EQ-001"])
+        task = task.model_copy(update={"defect_type": "Rail Grinding"})
+        window = CandidateWindow(
+            window_id="WIN-EQUIPMENT", corridor_id="COR-KYN-KSRA", date=date(2026, 9, 8),
+            start_time=datetime(2026, 9, 8, 10, 0), end_time=datetime(2026, 9, 8, 11, 0),
+            duration_minutes=60,
+        )
+        crew = Crew(crew_id="CRW-001", department=Department.ENGINEERING,
+                    crew_type="P.Way Gang", skill_tags=[], crew_size=8, home_location="Depot")
+        crew_availability = CrewAvailability(
+            crew_id="CRW-001", available_from=datetime(2026, 9, 8, 6, 0),
+            available_to=datetime(2026, 9, 8, 18, 0), status="AVAILABLE",
+        )
+        equipment = Equipment(equipment_id="EQ-001", equipment_type="Rail Grinder", home_location="Depot",
+                              compatible_task_types=["Track Geometry"], status="ACTIVE")
+        equipment_availability = EquipmentAvailability(
+            equipment_id="EQ-001", available_from=datetime(2026, 9, 8, 0, 0),
+            available_to=datetime(2026, 9, 8, 23, 0), status="AVAILABLE",
+        )
+        solver_in = SolverInput(
+            tasks=[task], assets=[], corridors=[{"corridor_id": "COR-KYN-KSRA"}],
+            windows_by_corridor_date={"COR-KYN-KSRA": {date(2026, 9, 8): [window]}},
+            crews=[crew], crew_availability=[crew_availability],
+            equipment=[equipment], equip_availability=[equipment_availability],
+            train_movements=[], goods_forecasts=[], planning_week_start=date(2026, 9, 8), planning_days=1,
+        )
+
+        result = solve_weekly_plan(solver_in, max_time_seconds=10)
+
+        assert result.status == "INFEASIBLE"
+        assert "incompatible" in result.deferral_reasons["T-EQUIPMENT"]
 
     def test_post_solve_validator_detects_capacity_overflow(self):
         task = _make_test_task("T1", work_min=180)  # total 210 min
@@ -196,8 +298,14 @@ class TestSolverDomainRules:
             windows_by_corridor_date={"COR-KYN-KSRA": {date(2026, 9, 8): [window]}},
             crews=[],
             crew_availability=[],
-            equipment=[],
-            equip_availability=[],
+            equipment=[Equipment(
+                equipment_id="EQ-TMM-001", equipment_type="Tamping Machine", home_location="Depot",
+                compatible_task_types=["Track Geometry Correction"], status="ACTIVE",
+            )],
+            equip_availability=[EquipmentAvailability(
+                equipment_id="EQ-TMM-001", available_from=datetime(2026, 9, 8, 0, 0),
+                available_to=datetime(2026, 9, 8, 23, 59), status="AVAILABLE",
+            )],
             train_movements=[],
             goods_forecasts=[],
             planning_week_start=date(2026, 9, 8),
@@ -248,8 +356,14 @@ class TestSolverDomainRules:
             },
             crews=[],
             crew_availability=[],
-            equipment=[],
-            equip_availability=[],
+            equipment=[Equipment(
+                equipment_id="EQ-TMM-001", equipment_type="Tamping Machine", home_location="Depot",
+                compatible_task_types=["Track Geometry Correction"], status="ACTIVE",
+            )],
+            equip_availability=[EquipmentAvailability(
+                equipment_id="EQ-TMM-001", available_from=datetime(2026, 9, 8, 0, 0),
+                available_to=datetime(2026, 9, 8, 23, 59), status="AVAILABLE",
+            )],
             train_movements=[],
             goods_forecasts=[],
             planning_week_start=date(2026, 9, 8),

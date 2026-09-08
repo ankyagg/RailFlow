@@ -72,7 +72,6 @@ def run_solver(
     result: SolverResult = solve_weekly_plan(solver_input, max_time_seconds)
 
     # Persist new blocks to the registry — surface errors instead of hiding them
-    persistence_warnings = []
     if result.planned_blocks:
         from app.api.blocks import store_blocks, StoreBlocksRequest
         try:
@@ -80,15 +79,15 @@ def run_solver(
                 blocks=[b.model_dump() for b in result.planned_blocks],
                 plan_id=result.planned_blocks[0].plan_id if result.planned_blocks else "",
                 actor=f"CP-SAT Solver (by {current_user.display_name})",
-            ))
+            ), current_user=current_user)
         except Exception as e:
-            msg = f"Solver succeeded but block persistence failed: {e}"
-            logger.error(f"[Solver] {msg}")
-            persistence_warnings.append(msg)
+            logger.exception("[Solver] Block persistence failed; suppressing executable plan response")
+            raise HTTPException(
+                status_code=500,
+                detail="Planning completed but plan persistence failed. No executable plan was returned; retry after resolving storage.",
+            ) from e
 
     result_dict = result.to_dict()
-    if persistence_warnings:
-        result_dict["persistence_warnings"] = persistence_warnings
     result_dict["locked_blocks_protected"] = len(locked_blocks)
     return result_dict
 

@@ -52,6 +52,23 @@ def init_db():
     import app.db.models  # Ensure models are registered
     Base.metadata.create_all(bind=engine)
 
+    # SQLite schema auto-migration for newly added model columns
+    if DATABASE_URL.startswith("sqlite"):
+        with engine.begin() as conn:
+            for table_name, table in Base.metadata.tables.items():
+                try:
+                    existing_cols = {
+                        row[1] for row in conn.execute(text(f"PRAGMA table_info({table_name})")).fetchall()
+                    }
+                    if not existing_cols:
+                        continue
+                    for col in table.columns:
+                        if col.name not in existing_cols:
+                            col_type = col.type.compile(engine.dialect)
+                            conn.execute(text(f"ALTER TABLE {table_name} ADD COLUMN {col.name} {col_type}"))
+                except Exception:
+                    pass
+
     # Enable WAL mode for SQLite — allows concurrent reads while writing
     # This eliminates "database is locked" errors under normal load
     if DATABASE_URL.startswith("sqlite"):

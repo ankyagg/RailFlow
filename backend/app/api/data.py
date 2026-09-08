@@ -89,6 +89,7 @@ def generate_data(current_user: User = Depends(get_current_user)):
             "movements": len(_data_store["movements"]),
             "planned_blocks": len(_data_store.get("planned_blocks", {})),
             "audits": len(_data_store.get("block_approval_audits", [])),
+            "validation_issues": len(_data_store.get("validation_issues", [])),
         },
         "dataset_metadata": _data_store["dataset_metadata"],
         "corridors": _data_store["corridors"],
@@ -119,9 +120,17 @@ def get_store():
             "movements": len(store.get("movements", [])),
             "planned_blocks": len(store.get("planned_blocks", {})),
             "audits": len(store.get("block_approval_audits", [])),
+            "validation_issues": len(store.get("validation_issues", [])),
         },
         "dataset_metadata": store.get("dataset_metadata", {}),
     }
+
+
+@router.get("/validation", summary="List quarantined invalid source records")
+def get_validation_issues(current_user: User = Depends(get_current_user)):
+    """Expose retained validation failures; invalid source data is never silently omitted."""
+    issues = get_data_store().get("validation_issues", [])
+    return {"count": len(issues), "issues": issues}
 
 
 def get_data_store() -> dict:

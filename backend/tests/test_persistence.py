@@ -106,7 +106,13 @@ def test_reseed_preserves_approved_blocks():
         save_planned_block_to_db(db, test_block)
 
         # 2. Trigger generate_data API function
-        result = generate_data()
+        # Generate endpoint is intentionally admin-protected; call its logic
+        # with the required synthetic admin identity in this persistence test.
+        from app.auth.models import User, UserRole
+        result = generate_data(User(
+            username="admin", role=UserRole.ADMIN, display_name="Administrator",
+            designation="DRM", allowed_systems=[], color="rose",
+        ))
         assert result["status"] == "generated_and_persisted"
 
         # 3. Check that the locked block is STILL in the data store
@@ -129,6 +135,7 @@ def test_create_task_persists_to_database():
     from sqlalchemy import text
 
     client = TestClient(app)
+    login = client.post("/api/auth/login", json={"username": "eng_officer", "password": "railflow123"})
     res = client.post("/api/tasks/", json={
         "department": "ENGINEERING",
         "corridor_id": "WR-BDTS-BVI",
@@ -141,7 +148,7 @@ def test_create_task_persists_to_database():
         "clearance_minutes": 15,
         "required_crew_count": 6,
         "location_description": "WR / Mumbai Div / Down Fast @ KM 12/4",
-    })
+    }, headers={"Authorization": f"Bearer {login.json()['access_token']}"})
     assert res.status_code == 200
     created_task = res.json()["task"]
     task_id = created_task["task_id"]

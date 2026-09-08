@@ -24,6 +24,7 @@ from app.db.models import (
     EquipmentAvailabilityModel,
     PlannedBlockModel,
     AuditLogModel,
+    QuarantinedRecordModel,
     BlockApprovalAssessmentModel,
 )
 from app.schemas.asset import Asset
@@ -217,6 +218,48 @@ def save_generated_data_to_db(db: Session, generated_data: dict, preserve_locked
             db.add_all(new_eq)
             db.commit()
 
+    # 7a. Crew availability (required solver input, retained across restarts)
+    crew_availability = generated_data.get("crew_availability", [])
+    if crew_availability:
+        existing = {
+            (record.crew_id, record.available_from, record.available_to)
+            for record in db.query(CrewAvailabilityModel).all()
+        }
+        new_records = [
+            CrewAvailabilityModel(
+                crew_id=record.crew_id,
+                available_from=record.available_from,
+                available_to=record.available_to,
+                status=record.status.value if hasattr(record.status, "value") else str(record.status),
+            )
+            for record in crew_availability
+            if (record.crew_id, record.available_from, record.available_to) not in existing
+        ]
+        if new_records:
+            db.add_all(new_records)
+            db.commit()
+
+    # 7b. Equipment availability (required solver input, retained across restarts)
+    equipment_availability = generated_data.get("equipment_availability", [])
+    if equipment_availability:
+        existing = {
+            (record.equipment_id, record.available_from, record.available_to)
+            for record in db.query(EquipmentAvailabilityModel).all()
+        }
+        new_records = [
+            EquipmentAvailabilityModel(
+                equipment_id=record.equipment_id,
+                available_from=record.available_from,
+                available_to=record.available_to,
+                status=record.status.value if hasattr(record.status, "value") else str(record.status),
+            )
+            for record in equipment_availability
+            if (record.equipment_id, record.available_from, record.available_to) not in existing
+        ]
+        if new_records:
+            db.add_all(new_records)
+            db.commit()
+
     # 8. Goods Forecasts
     goods = generated_data.get("goods_forecasts", [])
     if goods:
@@ -280,6 +323,7 @@ def load_dataset_from_db(db: Session) -> dict:
     # Maintenance Tasks
     task_records = db.query(MaintenanceTaskModel).all()
     tasks = []
+    quarantined_task_ids = set()
     for t in task_records:
         try:
             tasks.append(MaintenanceTask(
@@ -318,10 +362,40 @@ def load_dataset_from_db(db: Session) -> dict:
             ))
         except Exception as err:
             import logging
+            task_id = getattr(t, "task_id", "UNKNOWN")
+            quarantine_id = f"QTN-MAINTENANCE-TASK-{task_id}"
+            raw_payload = {
+                column.name: (
+                    getattr(t, column.name).isoformat()
+                    if isinstance(getattr(t, column.name), (date, datetime))
+                    else getattr(t, column.name)
+                )
+                for column in MaintenanceTaskModel.__table__.columns
+            }
+            existing = db.query(QuarantinedRecordModel).filter_by(quarantine_id=quarantine_id).first()
+            if existing:
+                existing.validation_error = str(err)
+                existing.raw_payload = raw_payload
+                existing.last_detected_at = datetime.utcnow()
+                existing.status = "QUARANTINED"
+            else:
+                db.add(QuarantinedRecordModel(
+                    quarantine_id=quarantine_id,
+                    entity_type="MaintenanceTask",
+                    source_system=getattr(t, "source_system", None),
+                    source_record_id=getattr(t, "source_record_id", None),
+                    canonical_record_id=task_id,
+                    validation_error=str(err),
+                    raw_payload=raw_payload,
+                ))
+            quarantined_task_ids.add(task_id)
             logging.getLogger(__name__).warning(
                 f"[sync] Could not reconstruct task {getattr(t, 'task_id', '?')} "
                 f"from DB — skipping. Reason: {err}"
             )
+
+    if quarantined_task_ids:
+        db.commit()
 
     # Trains
     train_records = db.query(TrainModel).all()
@@ -366,6 +440,15 @@ def load_dataset_from_db(db: Session) -> dict:
         )
         for c in crew_records
     ]
+    crew_availability = [
+        CrewAvailability(
+            crew_id=record.crew_id,
+            available_from=record.available_from,
+            available_to=record.available_to,
+            status=record.status,
+        )
+        for record in db.query(CrewAvailabilityModel).all()
+    ]
 
     # Equipment
     eq_records = db.query(EquipmentModel).all()
@@ -378,6 +461,15 @@ def load_dataset_from_db(db: Session) -> dict:
             status=eq.status,
         )
         for eq in eq_records
+    ]
+    equipment_availability = [
+        EquipmentAvailability(
+            equipment_id=record.equipment_id,
+            available_from=record.available_from,
+            available_to=record.available_to,
+            status=record.status,
+        )
+        for record in db.query(EquipmentAvailabilityModel).all()
     ]
 
     # Goods Forecasts
@@ -442,6 +534,24 @@ def load_dataset_from_db(db: Session) -> dict:
         for a in audit_records
     ]
 
+    validation_issues = [
+        {
+            "quarantine_id": record.quarantine_id,
+            "entity_type": record.entity_type,
+            "source_system": record.source_system,
+            "source_record_id": record.source_record_id,
+            "canonical_record_id": record.canonical_record_id,
+            "validation_error": record.validation_error,
+            "status": record.status,
+            "first_detected_at": record.first_detected_at.isoformat(),
+            "last_detected_at": record.last_detected_at.isoformat(),
+        }
+        for record in db.query(QuarantinedRecordModel)
+        .filter_by(status="QUARANTINED")
+        .order_by(QuarantinedRecordModel.last_detected_at.desc())
+        .all()
+    ]
+
     # Block approval assessments — reload from DB so they survive restarts
     block_approval_assessments: dict = {}
     try:
@@ -465,10 +575,13 @@ def load_dataset_from_db(db: Session) -> dict:
         "trains": trains,
         "movements": movements,
         "crews": crews,
+        "crew_availability": crew_availability,
         "equipment": equipment,
+        "equipment_availability": equipment_availability,
         "goods_forecasts": goods_forecasts,
         "planned_blocks": planned_blocks,
         "block_approval_audits": audits,
+        "validation_issues": validation_issues,
         "block_approval_assessments": block_approval_assessments,
         "dataset_metadata": {"persisted": True, "source": "PostgreSQL/SQLite Database"},
     }
