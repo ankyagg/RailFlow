@@ -2,16 +2,34 @@
 
 export const BASE = '/api';
 
+// ── Authenticated fetch wrapper ────────────────────────────────────────────
+// Reads the JWT from localStorage and injects Authorization: Bearer <token>
+// on every request. Falls back gracefully if no token is present.
+
+const TOKEN_KEY = 'railflow_token';
+
+function authFetch(input: string, init: RequestInit = {}): Promise<Response> {
+  const token = localStorage.getItem(TOKEN_KEY);
+  const headers: Record<string, string> = {
+    ...(init.headers as Record<string, string> ?? {}),
+  };
+  if (token) headers['Authorization'] = `Bearer ${token}`;
+  if (init.body && !(init.headers as Record<string, string>)?.['Content-Type']) {
+    headers['Content-Type'] = 'application/json';
+  }
+  return fetch(input, { ...init, headers });
+}
+
 // ── Data generation ────────────────────────────────────────────────────────
 
 export async function generateData() {
-  const res = await fetch(`${BASE}/data/generate`, { method: 'POST' });
+  const res = await authFetch(`${BASE}/data/generate`, { method: 'POST' });
   if (!res.ok) throw new Error('Failed to generate data');
   return res.json();
 }
 
 export async function getDataStore() {
-  const res = await fetch(`${BASE}/data/store`);
+  const res = await authFetch(`${BASE}/data/store`);
   return res.json();
 }
 
@@ -30,19 +48,19 @@ export async function getTasks(params?: {
   if (params?.safety_critical !== undefined) q.set('safety_critical', String(params.safety_critical));
   if (params?.corridor_id)      q.set('corridor_id', params.corridor_id);
   if (params?.scored)           q.set('scored', 'true');
-  const res = await fetch(`${BASE}/tasks/?${q}`);
+  const res = await authFetch(`${BASE}/tasks/?${q}`);
   if (!res.ok) throw new Error('Failed to fetch tasks');
   return res.json();
 }
 
 export async function getTask(taskId: string) {
-  const res = await fetch(`${BASE}/tasks/${taskId}`);
+  const res = await authFetch(`${BASE}/tasks/${taskId}`);
   if (!res.ok) throw new Error(`Failed to fetch task ${taskId}`);
   return res.json();
 }
 
 export async function getTaskSummary() {
-  const res = await fetch(`${BASE}/tasks/summary/by-department`);
+  const res = await authFetch(`${BASE}/tasks/summary/by-department`);
   if (!res.ok) throw new Error('Failed to fetch summary');
   return res.json();
 }
@@ -86,9 +104,9 @@ export async function createTask(payload: {
   // Alternative arrangements
   alternative_arrangements?: string;
 }) {
-  const res = await fetch(`${BASE}/tasks/`, {
+  const res = await authFetch(`${BASE}/tasks/`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
     body: JSON.stringify(payload),
   });
   if (!res.ok) throw new Error('Failed to create task');
@@ -106,7 +124,7 @@ export async function getCandidateWindows(params: {
   q.set('corridor_id', params.corridor_id);
   if (params.target_date) q.set('target_date', params.target_date);
   if (params.min_duration) q.set('min_duration', String(params.min_duration));
-  const res = await fetch(`${BASE}/windows/?${q}`);
+  const res = await authFetch(`${BASE}/windows/?${q}`);
   if (!res.ok) throw new Error('Failed to fetch candidate windows');
   return res.json();
 }
@@ -122,7 +140,7 @@ export async function recomputeAvailability(params: {
   q.set('corridor_id', params.corridor_id);
   if (params.target_date) q.set('target_date', params.target_date);
   if (params.min_duration) q.set('min_duration', String(params.min_duration));
-  const res = await fetch(`${BASE}/windows/recompute?${q}`, { method: 'POST' });
+  const res = await authFetch(`${BASE}/windows/recompute?${q}`, { method: 'POST' });
   if (!res.ok) throw new Error('Failed to recompute availability');
   return res.json();
 }
@@ -138,7 +156,7 @@ export async function runSolver(params?: {
   if (params?.planning_week_start) q.set('planning_week_start', params.planning_week_start);
   if (params?.max_time_seconds)    q.set('max_time_seconds', String(params.max_time_seconds));
   if (params?.planning_days)       q.set('planning_days', String(params.planning_days));
-  const res = await fetch(`${BASE}/solve/?${q}`, { method: 'POST' });
+  const res = await authFetch(`${BASE}/solve/?${q}`, { method: 'POST' });
   if (!res.ok) {
     const err = await res.json().catch(() => ({ detail: 'Optimization run failed' }));
     throw new Error(err.detail || 'Optimization run failed');
@@ -153,7 +171,7 @@ export async function compareWithBaseline(params?: {
   const q = new URLSearchParams();
   if (params?.planning_week_start) q.set('planning_week_start', params.planning_week_start);
   if (params?.max_time_seconds)    q.set('max_time_seconds', String(params.max_time_seconds));
-  const res = await fetch(`${BASE}/solve/compare?${q}`, { method: 'POST' });
+  const res = await authFetch(`${BASE}/solve/compare?${q}`, { method: 'POST' });
   if (!res.ok) {
     const err = await res.json().catch(() => ({ detail: 'Comparison run failed' }));
     throw new Error(err.detail || 'Comparison run failed');
@@ -170,7 +188,7 @@ export async function getTrainMovements(params: {
   const q = new URLSearchParams();
   if (params.corridor_id)  q.set('corridor_id', params.corridor_id);
   if (params.service_date) q.set('service_date', params.service_date);
-  const res = await fetch(`${BASE}/trains/?${q}`);
+  const res = await authFetch(`${BASE}/trains/?${q}`);
   if (!res.ok) throw new Error('Failed to fetch train movements');
   return res.json();
 }
@@ -178,25 +196,25 @@ export async function getTrainMovements(params: {
 // ── Trains (RailRadar live) ────────────────────────────────────────────────
 
 export async function getTrainLiveStatus(trainNumber: string) {
-  const res = await fetch(`${BASE}/trains/live/${trainNumber}`);
+  const res = await authFetch(`${BASE}/trains/live/${trainNumber}`);
   if (!res.ok) throw new Error('Failed to fetch live status');
   return res.json();
 }
 
 export async function getTrainSchedule(trainNumber: string) {
-  const res = await fetch(`${BASE}/trains/schedule/${trainNumber}`);
+  const res = await authFetch(`${BASE}/trains/schedule/${trainNumber}`);
   if (!res.ok) throw new Error('Failed to fetch train schedule');
   return res.json();
 }
 
 export async function getTrainsBetween(fromCode: string, toCode: string) {
-  const res = await fetch(`${BASE}/trains/between/${fromCode}/${toCode}`);
+  const res = await authFetch(`${BASE}/trains/between/${fromCode}/${toCode}`);
   if (!res.ok) throw new Error('Failed to fetch trains between stations');
   return res.json();
 }
 
 export async function getRailRadarStatus() {
-  const res = await fetch(`${BASE}/trains/railradar/status`);
+  const res = await authFetch(`${BASE}/trains/railradar/status`);
   if (!res.ok) throw new Error('Failed to fetch RailRadar status');
   return res.json();
 }
@@ -218,25 +236,25 @@ export interface CorridorMeta {
 }
 
 export async function getCorridors(): Promise<{ count: number; corridors: CorridorMeta[] }> {
-  const res = await fetch(`${BASE}/corridors/`);
+  const res = await authFetch(`${BASE}/corridors/`);
   if (!res.ok) throw new Error('Failed to fetch corridors');
   return res.json();
 }
 
 export async function getCorridorsGeoJSON() {
-  const res = await fetch(`${BASE}/corridors/geojson`);
+  const res = await authFetch(`${BASE}/corridors/geojson`);
   if (!res.ok) throw new Error('Failed to fetch corridors GeoJSON');
   return res.json();
 }
 
 export async function getCorridorStations() {
-  const res = await fetch(`${BASE}/corridors/stations`);
+  const res = await authFetch(`${BASE}/corridors/stations`);
   if (!res.ok) throw new Error('Failed to fetch stations');
   return res.json();
 }
 
 export async function getCorridorTrackGeoJSON(trainNumber: string) {
-  const res = await fetch(`${BASE}/corridors/tracks/${trainNumber}`);
+  const res = await authFetch(`${BASE}/corridors/tracks/${trainNumber}`);
   if (!res.ok) throw new Error('Failed to fetch track GeoJSON');
   return res.json();
 }
@@ -254,15 +272,14 @@ export async function listPlannedBlocks(params?: {
   if (params?.status)      q.set('status', params.status);
   if (params?.corridor_id) q.set('corridor_id', params.corridor_id);
   if (params?.locked !== undefined) q.set('locked', String(params.locked));
-  const res = await fetch(`${BASE}/blocks/?${q}`);
+  const res = await authFetch(`${BASE}/blocks/?${q}`);
   if (!res.ok) throw new Error('Failed to fetch planned blocks');
   return res.json();
 }
 
 export async function approveBlock(blockId: string, inspector: string, conditions?: string) {
-  const res = await fetch(`${BASE}/blocks/${blockId}/approve`, {
+  const res = await authFetch(`${BASE}/blocks/${blockId}/approve`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ inspector, conditions: conditions || '' }),
   });
   if (!res.ok) {
@@ -273,9 +290,8 @@ export async function approveBlock(blockId: string, inspector: string, condition
 }
 
 export async function rejectBlock(blockId: string, inspector: string, reason: string) {
-  const res = await fetch(`${BASE}/blocks/${blockId}/reject`, {
+  const res = await authFetch(`${BASE}/blocks/${blockId}/reject`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ inspector, reason }),
   });
   if (!res.ok) {
@@ -296,26 +312,26 @@ export async function getAuditLogs(params?: {
   if (params?.action) q.set('action', params.action);
   if (params?.actor)  q.set('actor', params.actor);
   if (params?.limit)  q.set('limit', String(params.limit));
-  const res = await fetch(`${BASE}/audit/?${q}`);
+  const res = await authFetch(`${BASE}/audit/?${q}`);
   if (!res.ok) throw new Error('Failed to fetch audit logs');
   return res.json();
 }
 
 export async function getBlockAuditHistory(blockId: string) {
-  const res = await fetch(`${BASE}/audit/block/${blockId}`);
+  const res = await authFetch(`${BASE}/audit/block/${blockId}`);
   if (!res.ok) throw new Error('Failed to fetch block audit history');
   return res.json();
 }
 
 export async function getAuditStats() {
-  const res = await fetch(`${BASE}/audit/stats`);
+  const res = await authFetch(`${BASE}/audit/stats`);
   if (!res.ok) throw new Error('Failed to fetch audit stats');
   return res.json();
 }
+
 export async function enrichFailureRisk() {
-  const res = await fetch(`${BASE}/ml/enrich-all`, {
+  const res = await authFetch(`${BASE}/ml/enrich-all`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ force_retrain: false }),
   });
   if (!res.ok) throw new Error('Failed to enrich failure risk');
@@ -325,8 +341,8 @@ export async function enrichFailureRisk() {
 // ── Formal block approval workflow ────────────────────────────────────────
 
 export async function assessBlockApproval(payload: Record<string, unknown>) {
-  const res = await fetch(`${BASE}/block-approvals/assess`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
+  const res = await authFetch(`${BASE}/block-approvals/assess`, {
+    method: 'POST', body: JSON.stringify(payload),
   });
   if (!res.ok) {
     const error = await res.json().catch(() => ({ detail: 'Impact assessment failed' }));
@@ -336,7 +352,7 @@ export async function assessBlockApproval(payload: Record<string, unknown>) {
 }
 
 export async function downloadApprovalDocument(assessmentId: string, filename: string) {
-  const res = await fetch(`${BASE}/block-approvals/${assessmentId}/document`, { method: 'POST' });
+  const res = await authFetch(`${BASE}/block-approvals/${assessmentId}/document`, { method: 'POST' });
   if (!res.ok) {
     const error = await res.json().catch(() => ({ detail: 'Document generation failed' }));
     throw new Error(error.detail || 'Document generation failed');
@@ -348,8 +364,8 @@ export async function downloadApprovalDocument(assessmentId: string, filename: s
 }
 
 export async function recordApprovalDecision(assessmentId: string, payload: Record<string, string>) {
-  const res = await fetch(`${BASE}/block-approvals/${assessmentId}/decision`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
+  const res = await authFetch(`${BASE}/block-approvals/${assessmentId}/decision`, {
+    method: 'POST', body: JSON.stringify(payload),
   });
   if (!res.ok) throw new Error('Could not store inspector decision');
   return res.json();

@@ -3,10 +3,12 @@ import React, {
 } from 'react';
 import { createTask, getCorridors } from '../api/client';
 import type { CorridorMeta } from '../api/client';
+import { useAuth } from '../contexts/AuthContext';
 import {
   X, ChevronRight, ChevronLeft, AlertTriangle, Wrench, Radio, Zap,
   ShieldAlert, HardHat, MapPin, Clock, Users, TriangleAlert, GitBranch,
   CheckCircle2, Circle, CalendarDays, Train, Gauge, Search, ChevronsUpDown,
+  Lock,
 } from 'lucide-react';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -73,6 +75,15 @@ const C: Record<ColorKey, { bg:string; text:string; border:string; btn:string; b
 };
 
 const STEP_LABELS = ['Department','Defect','Location','Block Window','Resources','Risk','Alternatives'];
+
+// Role → department mapping (matches backend UserRole enum)
+const ROLE_TO_DEPT: Record<string, string> = {
+  ENGINEERING:  'ENGINEERING',
+  S_AND_T:      'S_AND_T',
+  TRACTION:     'TRACTION',
+  COA_TRAFFIC:  'ENGINEERING', // fallback
+  ADMIN:        '',            // admin picks manually
+};
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Pure helpers
@@ -305,14 +316,27 @@ function CorridorCombobox({ corridors, value, onChange, err }: ComboProps) {
 // ─────────────────────────────────────────────────────────────────────────────
 
 export default function CreateTaskModal({ isOpen, onClose, onTaskCreated, defaultDepartment }: CreateTaskModalProps) {
+  const { user } = useAuth();
+
+  // Derive department from logged-in user's role — ADMIN is the only one who picks manually
+  const isAdmin = user?.role === 'ADMIN';
+  const lockedDept = isAdmin ? '' : (ROLE_TO_DEPT[user?.role ?? ''] || defaultDepartment);
+
+  // Non-admin users skip step 1 — department is already known from their role
+  // Steps for admin:    1=Department  2=Defect  3=Location  4=BlockWindow  5=Resources  6=Risk  7=Alternatives
+  // Steps for non-admin:             1=Defect  2=Location  3=BlockWindow  4=Resources  5=Risk  6=Alternatives
+  const TOTAL_STEPS = isAdmin ? 7 : 6;
+  // Map visual step number → logical step index (1-based, matching the step renderers)
+  const logicalStep = (s: number) => isAdmin ? s : s + 1;
+
   const [step, setStep]       = useState(1);
   const [touched, setTouched] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [error, setError]     = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  // Step 1
-  const [department, setDepartment] = useState(defaultDepartment);
+  // Step 1 (admin only)
+  const [department, setDepartment] = useState(lockedDept || defaultDepartment);
 
   // Step 2
   const [defectType, setDefectType]   = useState('');
@@ -341,12 +365,13 @@ export default function CreateTaskModal({ isOpen, onClose, onTaskCreated, defaul
   const [startTime, setStartTime]     = useState('01:00');
   const [endTime, setEndTime]         = useState('04:30');
 
-  // Step 5
+  // Step 5 — isolation defaults from locked dept
+  const effectiveDept = lockedDept || department;
   const [duration, setDuration]       = useState(90);
   const [crewCount, setCrewCount]     = useState(6);
   const [trackOcc, setTrackOcc]       = useState(true);
-  const [sigDisc, setSigDisc]         = useState(defaultDepartment === 'S_AND_T');
-  const [pwrIso, setPwrIso]           = useState(defaultDepartment === 'TRACTION');
+  const [sigDisc, setSigDisc]         = useState(effectiveDept === 'S_AND_T');
+  const [pwrIso, setPwrIso]           = useState(effectiveDept === 'TRACTION');
 
   // Step 6
   const [riskLike, setRiskLike]       = useState('');
@@ -388,10 +413,17 @@ export default function CreateTaskModal({ isOpen, onClose, onTaskCreated, defaul
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Reset on open
+  // Reset on open — non-admin starts at step 1 (which is Defect, logical step 2)
   useEffect(() => {
-    if (isOpen) { setStep(1); setError(null); setTouched(false); setFieldErrors({}); }
-  }, [isOpen]);
+    if (isOpen) {
+      setStep(1);
+      setError(null);
+      setTouched(false);
+      setFieldErrors({});
+      // Re-sync dept for non-admin in case user changed
+      if (!isAdmin && lockedDept) setDepartment(lockedDept);
+    }
+  }, [isOpen, isAdmin, lockedDept]);
 
   // ── Derived ───────────────────────────────────────────────────────────
   const plannedMins = (() => {
@@ -403,12 +435,16 @@ export default function CreateTaskModal({ isOpen, onClose, onTaskCreated, defaul
   })();
 
   const locPreview = `${zone} / ${division} Div / ${fromStation || '?'} – ${toStation || '?'} / ${line}${kmChainage ? ` @ KM ${kmChainage}` : ''}`;
-  const ck = DEPT_COLOR[department] ?? ('cyan' as ColorKey);
+  // Always use the locked dept for non-admin, or the selected one for admin
+  const activeDept = isAdmin ? department : effectiveDept;
+  const ck = DEPT_COLOR[activeDept] ?? ('cyan' as ColorKey);
   const cc = C[ck];
 
   // ── Validation ────────────────────────────────────────────────────────
+  // Validators keyed by LOGICAL step (1=dept, 2=defect, ... 7=alternatives)
+  // For non-admin, visual step N maps to logical step N+1
   const validators: Record<number, () => FieldErrors> = {
-    1: () => ({}),
+    1: () => ({}), // dept — always valid (auto-set for non-admin)
     2: () => {
       const e: FieldErrors = {};
       if (!customDefect.trim() && !defectType) e.defect = 'Select or describe the defect.';
@@ -453,13 +489,13 @@ export default function CreateTaskModal({ isOpen, onClose, onTaskCreated, defaul
 
   const tryNext = useCallback(() => {
     setTouched(true);
-    const errs = validators[step]?.() ?? {};
+    const errs = validators[logicalStep(step)]?.() ?? {};
     setFieldErrors(errs);
     if (Object.keys(errs).length > 0) { setError('Fill in all required fields before continuing.'); return; }
     setError(null); setTouched(false); setFieldErrors({});
-    setStep(s => Math.min(s + 1, 7));
+    setStep(s => Math.min(s + 1, TOTAL_STEPS));
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [step, customDefect, defectType, corridorId, fromStation, toStation, kmChainage,
+  }, [step, isAdmin, customDefect, defectType, corridorId, fromStation, toStation, kmChainage,
       reqDate, startTime, endTime, plannedMins, duration, crewCount,
       riskLike, riskSev, riskMit, riskOwner, altArrange]);
 
@@ -472,7 +508,7 @@ export default function CreateTaskModal({ isOpen, onClose, onTaskCreated, defaul
     setSubmitting(true); setError(null);
     try {
       await createTask({
-        department,
+        department: activeDept,
         defect_type: customDefect.trim() || defectType,
         corridor_id: corridorId,
         severity, safety_critical: safetyCritical,
@@ -481,7 +517,7 @@ export default function CreateTaskModal({ isOpen, onClose, onTaskCreated, defaul
         track_occupation_required: trackOcc,
         signal_disconnection_required: sigDisc,
         power_isolation_required: pwrIso,
-        required_crew_type: DEFAULT_CREWS[department],
+        required_crew_type: DEFAULT_CREWS[activeDept],
         required_crew_count: crewCount,
         zone, division, section, line,
         km_chainage: kmChainage,
@@ -509,8 +545,8 @@ export default function CreateTaskModal({ isOpen, onClose, onTaskCreated, defaul
 
   if (!isOpen) return null;
 
-  const progressPct = ((step - 1) / 6) * 100;
-  const isLast      = step === 7;
+  const progressPct = ((step - 1) / (TOTAL_STEPS - 1)) * 100;
+  const isLast      = step === TOTAL_STEPS;
 
   // ── Step renderers ────────────────────────────────────────────────────
 
@@ -559,7 +595,7 @@ export default function CreateTaskModal({ isOpen, onClose, onTaskCreated, defaul
         <div>
           <FL req>Defect type</FL>
           <div className="flex flex-wrap gap-2 mb-3">
-            {(PRESET_DEFECTS[department] ?? []).map(p => {
+            {(PRESET_DEFECTS[activeDept] ?? []).map(p => {
               const active = defectType === p && !customDefect;
               return (
                 <button key={p} type="button"
@@ -616,13 +652,13 @@ export default function CreateTaskModal({ isOpen, onClose, onTaskCreated, defaul
 
         <div className="p-3.5 rounded-xl bg-slate-900 border border-slate-700/60 flex items-start gap-3">
           <div className={`p-1.5 rounded-md border shrink-0 mt-0.5 ${cc.bg} ${cc.border}`}>
-            {department === 'ENGINEERING' && <Wrench className={`w-4 h-4 ${cc.text}`}/>}
-            {department === 'S_AND_T'     && <Radio  className={`w-4 h-4 ${cc.text}`}/>}
-            {department === 'TRACTION'    && <Zap    className={`w-4 h-4 ${cc.text}`}/>}
+            {activeDept === 'ENGINEERING' && <Wrench className={`w-4 h-4 ${cc.text}`}/>}
+            {activeDept === 'S_AND_T'     && <Radio  className={`w-4 h-4 ${cc.text}`}/>}
+            {activeDept === 'TRACTION'    && <Zap    className={`w-4 h-4 ${cc.text}`}/>}
           </div>
           <div>
-            <p className="text-[11px] font-semibold text-slate-300">{DEPT_META[department]?.label}</p>
-            <p className="text-[11px] text-slate-500 mt-0.5">{DEPT_META[department]?.blockHint}</p>
+            <p className="text-[11px] font-semibold text-slate-300">{DEPT_META[activeDept]?.label}</p>
+            <p className="text-[11px] text-slate-500 mt-0.5">{DEPT_META[activeDept]?.blockHint}</p>
           </div>
         </div>
       </div>
@@ -812,8 +848,8 @@ export default function CreateTaskModal({ isOpen, onClose, onTaskCreated, defaul
         <div className="flex items-center gap-3 px-4 py-3 rounded-xl bg-slate-900 border border-slate-700/60">
           <Users className="w-4 h-4 text-slate-400 shrink-0"/>
           <div>
-            <p className="text-[10px] font-mono text-slate-500 uppercase tracking-wider">Default crew — {department.replace('_AND_', ' & ')}</p>
-            <p className="text-xs font-semibold text-slate-200 mt-0.5">{DEFAULT_CREWS[department]}</p>
+            <p className="text-[10px] font-mono text-slate-500 uppercase tracking-wider">Default crew — {activeDept.replace('_AND_', ' & ')}</p>
+            <p className="text-xs font-semibold text-slate-200 mt-0.5">{DEFAULT_CREWS[activeDept]}</p>
           </div>
         </div>
         <div>
@@ -938,13 +974,13 @@ export default function CreateTaskModal({ isOpen, onClose, onTaskCreated, defaul
           <p className="text-[10px] font-mono font-semibold text-slate-400 uppercase tracking-widest">Submission summary</p>
           <div className="grid grid-cols-2 gap-x-6 gap-y-2 text-[11px]">
             {[
-              ['Department',    DEPT_META[department]?.label ?? department],
+              ['Department',    DEPT_META[activeDept]?.label ?? activeDept],
               ['Defect',        customDefect.trim() || defectType || '—'],
               ['Severity',      severity + (safetyCritical ? ' · SAFETY CRITICAL' : '')],
               ['Location',      locPreview],
               ['Block window',  reqDate ? `${reqDate}  ${startTime}–${endTime}` : `${startTime}–${endTime}`],
               ['Work duration', `${duration} min`],
-              ['Crew',          `${crewCount} × ${DEFAULT_CREWS[department]}`],
+              ['Crew',          `${crewCount} × ${DEFAULT_CREWS[activeDept]}`],
               ['Risk',          riskLike && riskSev ? `${riskLike} / ${riskSev}` : '—'],
             ].map(([k, v]) => (
               <div key={k} className="flex gap-2 min-w-0">
@@ -958,8 +994,14 @@ export default function CreateTaskModal({ isOpen, onClose, onTaskCreated, defaul
     );
   }
 
-  const stepComponents = [Step1, Step2, Step3, Step4, Step5, Step6, Step7];
-  const StepComponent  = stepComponents[step - 1];
+  const allStepComponents = [Step1, Step2, Step3, Step4, Step5, Step6, Step7];
+  const visibleStepComponents = isAdmin ? allStepComponents : allStepComponents.slice(1);
+  const StepComponent = visibleStepComponents[step - 1];
+
+  // Step pill labels — admin sees all 7, non-admin sees 6 (no Department)
+  const visibleStepLabels = isAdmin
+    ? STEP_LABELS
+    : STEP_LABELS.slice(1);
 
   // ── Render ────────────────────────────────────────────────────────────
   return (
@@ -979,14 +1021,23 @@ export default function CreateTaskModal({ isOpen, onClose, onTaskCreated, defaul
                 <p className="text-[11px] text-slate-400 mt-0.5">Register maintenance demand into TMS / SMMS / TDMS</p>
               </div>
             </div>
-            <button onClick={onClose} className="p-1.5 rounded-lg text-slate-500 hover:text-white hover:bg-slate-800 transition-colors">
-              <X className="w-5 h-5"/>
-            </button>
+            <div className="flex items-center gap-2">
+              {/* Locked dept badge for non-admin */}
+              {!isAdmin && (
+                <div className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[10px] font-mono font-semibold ${cc.bg} ${cc.border} ${cc.text}`}>
+                  <Lock className="w-3 h-3"/>
+                  {DEPT_META[activeDept]?.label ?? activeDept}
+                </div>
+              )}
+              <button onClick={onClose} className="p-1.5 rounded-lg text-slate-500 hover:text-white hover:bg-slate-800 transition-colors">
+                <X className="w-5 h-5"/>
+              </button>
+            </div>
           </div>
 
           {/* Step pills */}
           <div className="flex items-center gap-1 overflow-x-auto scrollbar-none pb-0.5">
-            {STEP_LABELS.map((label, i) => {
+            {visibleStepLabels.map((label, i) => {
               const sid     = i + 1;
               const done    = step > sid;
               const current = step === sid;
@@ -1005,7 +1056,7 @@ export default function CreateTaskModal({ isOpen, onClose, onTaskCreated, defaul
                                : <Circle className="w-3 h-3 text-slate-700 shrink-0"/>}
                     {label}
                   </button>
-                  {i < 6 && <ChevronRight className={`w-3 h-3 shrink-0 ${done ? 'text-slate-500' : 'text-slate-800'}`}/>}
+                  {i < visibleStepLabels.length - 1 && <ChevronRight className={`w-3 h-3 shrink-0 ${done ? 'text-slate-500' : 'text-slate-800'}`}/>}
                 </React.Fragment>
               );
             })}
@@ -1048,7 +1099,7 @@ export default function CreateTaskModal({ isOpen, onClose, onTaskCreated, defaul
               </button>
             </div>
             <div className="flex items-center gap-3">
-              <span className="text-[11px] font-mono text-slate-600">{step} / 7</span>
+              <span className="text-[11px] font-mono text-slate-600">{step} / {TOTAL_STEPS}</span>
               {!isLast ? (
                 <button type="button" onClick={tryNext}
                   className={`flex items-center gap-2 px-5 py-2 rounded-xl text-xs font-bold shadow-lg transition-all ${cc.btn}`}>

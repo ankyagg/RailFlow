@@ -10,10 +10,12 @@ from datetime import datetime, timezone
 from typing import List, Optional
 import uuid
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from app.api.data import get_data_store
+from app.auth.jwt_handler import get_current_user
+from app.auth.models import User, UserRole
 from app.db.database import SessionLocal
 from app.db.sync import (
     save_planned_block_to_db,
@@ -89,11 +91,9 @@ def _get_block(store: dict, block_id: str) -> dict:
 # ── Endpoints ──────────────────────────────────────────────────────────────
 
 @router.post("/", summary="Store planned blocks from solver output")
-def store_blocks(request: StoreBlocksRequest):
-    """
-    Persist solver output blocks into the registry and database.
-    Called automatically by the solver endpoint — also usable directly.
-    """
+def store_blocks(request: StoreBlocksRequest,
+                 current_user: User = Depends(get_current_user)):
+    """Persist solver output blocks into the registry. Requires authentication."""
     store = get_data_store()
     registry = store.setdefault("planned_blocks", {})
 
@@ -128,9 +128,10 @@ def store_blocks(request: StoreBlocksRequest):
 
 @router.get("/", summary="List all planned blocks")
 def list_blocks(
-    status: Optional[str] = Query(None, description="Filter by status: PROPOSED, APPROVED, REJECTED"),
+    status: Optional[str] = Query(None),
     corridor_id: Optional[str] = Query(None),
     locked: Optional[bool] = Query(None),
+    current_user: User = Depends(get_current_user),
 ):
     """Return all stored planned blocks with optional filters."""
     store = get_data_store()
@@ -158,16 +159,23 @@ def list_blocks(
 
 
 @router.get("/{block_id}", summary="Get a single planned block")
-def get_block(block_id: str):
+def get_block(block_id: str, current_user: User = Depends(get_current_user)):
     store = get_data_store()
     return _get_block(store, block_id)
 
 
 @router.post("/{block_id}/approve", summary="Approve and lock a planned block")
-def approve_block(block_id: str, request: ApproveRequest):
+def approve_block(block_id: str, request: ApproveRequest,
+                  current_user: User = Depends(get_current_user)):
     """
-    Mark a planned block as APPROVED and lock it in the database.
+    Mark a block as APPROVED. Only ADMIN and COA_TRAFFIC roles can approve.
     """
+    if current_user.role not in (UserRole.ADMIN, UserRole.COA_TRAFFIC):
+        raise HTTPException(
+            status_code=403,
+            detail=f"Role '{current_user.role}' is not authorised to approve blocks. "
+                   "Required: COA_TRAFFIC or ADMIN."
+        )
     store = get_data_store()
     block = _get_block(store, block_id)
 
@@ -224,10 +232,17 @@ def approve_block(block_id: str, request: ApproveRequest):
 
 
 @router.post("/{block_id}/reject", summary="Reject a planned block")
-def reject_block(block_id: str, request: RejectRequest):
+def reject_block(block_id: str, request: RejectRequest,
+                 current_user: User = Depends(get_current_user)):
     """
-    Reject a planned block.
+    Reject a planned block. Only ADMIN and COA_TRAFFIC roles can reject.
     """
+    if current_user.role not in (UserRole.ADMIN, UserRole.COA_TRAFFIC):
+        raise HTTPException(
+            status_code=403,
+            detail=f"Role '{current_user.role}' is not authorised to reject blocks. "
+                   "Required: COA_TRAFFIC or ADMIN."
+        )
     store = get_data_store()
     block = _get_block(store, block_id)
 
@@ -278,8 +293,11 @@ def reject_block(block_id: str, request: RejectRequest):
 
 
 @router.post("/{block_id}/lock", summary="Manually lock an approved block")
-def lock_block(block_id: str, actor: str = Query(..., min_length=2)):
-    """Lock an approved block to prevent re-planning."""
+def lock_block(block_id: str, actor: str = Query(..., min_length=2),
+               current_user: User = Depends(get_current_user)):
+    """Lock an approved block. Only ADMIN."""
+    if current_user.role != UserRole.ADMIN:
+        raise HTTPException(status_code=403, detail="Only ADMIN can manually lock blocks.")
     store = get_data_store()
     block = _get_block(store, block_id)
 
@@ -305,10 +323,11 @@ def lock_block(block_id: str, actor: str = Query(..., min_length=2)):
 
 
 @router.post("/{block_id}/unlock", summary="Unlock a block for re-planning")
-def unlock_block(block_id: str, request: UnlockRequest):
-    """
-    Unlock a block so the solver can reschedule it.
-    """
+def unlock_block(block_id: str, request: UnlockRequest,
+                 current_user: User = Depends(get_current_user)):
+    """Unlock a block. Only ADMIN."""
+    if current_user.role != UserRole.ADMIN:
+        raise HTTPException(status_code=403, detail="Only ADMIN can unlock blocks.")
     store = get_data_store()
     block = _get_block(store, block_id)
 
@@ -335,10 +354,11 @@ def unlock_block(block_id: str, request: UnlockRequest):
 
 
 @router.delete("/{block_id}", summary="Delete a proposed or rejected block")
-def delete_block(block_id: str, actor: str = Query(..., min_length=2)):
-    """
-    Remove a block from the registry and DB.
-    """
+def delete_block(block_id: str, actor: str = Query(..., min_length=2),
+                 current_user: User = Depends(get_current_user)):
+    """Remove a block. Only ADMIN."""
+    if current_user.role != UserRole.ADMIN:
+        raise HTTPException(status_code=403, detail="Only ADMIN can delete blocks.")
     store = get_data_store()
     block = _get_block(store, block_id)
 

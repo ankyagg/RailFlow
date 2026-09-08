@@ -3,11 +3,13 @@ Data generation endpoint — triggers synthetic data creation, persists to Postg
 and returns the full dataset.
 """
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends, HTTPException
 from datetime import date
 from threading import Lock
 
 from app.generators.seed_generator import SeedGenerator
+from app.auth.jwt_handler import get_current_user
+from app.auth.models import User, UserRole
 from app.db.database import SessionLocal
 from app.db.sync import save_generated_data_to_db, load_dataset_from_db
 
@@ -20,14 +22,15 @@ _loaded_coa_corridors: set[str] = set()
 
 
 @router.post("/generate", summary="Generate synthetic pilot dataset and persist to DB")
-def generate_data():
+def generate_data(current_user: User = Depends(get_current_user)):
     """
-    Generate the full synthetic dataset for pilot corridors.
-
-    Creates TMS, SMMS, TDMS tasks, assets, crews, equipment,
-    and goods forecasts. Results are persisted to the database
-    (PostgreSQL/SQLite) while preserving existing approved/locked blocks.
+    Regenerates the full dataset. ADMIN only — this wipes and replaces all tasks.
     """
+    if current_user.role != UserRole.ADMIN:
+        raise HTTPException(
+            status_code=403,
+            detail="Only ADMIN (DRM) can regenerate the dataset."
+        )
     global _data_store
     gen = SeedGenerator(seed=42)
     new_data = gen.generate_all()
