@@ -107,7 +107,6 @@ export async function createTask(payload: {
   const res = await authFetch(`${BASE}/tasks/`, {
     method: 'POST',
     body: JSON.stringify(payload),
-    body: JSON.stringify(payload),
   });
   if (!res.ok) throw new Error('Failed to create task');
   return res.json();
@@ -340,6 +339,11 @@ export async function enrichFailureRisk() {
 
 // ── Formal block approval workflow ────────────────────────────────────────
 
+// A browser can dispatch multiple click events before React disables a button.
+// Keep this client-level guard so one approved block can produce one download
+// at a time regardless of which screen initiated it.
+const activeApprovalDocumentDownloads = new Set<string>();
+
 export async function assessBlockApproval(payload: Record<string, unknown>) {
   const res = await authFetch(`${BASE}/block-approvals/assess`, {
     method: 'POST', body: JSON.stringify(payload),
@@ -361,6 +365,24 @@ export async function downloadApprovalDocument(assessmentId: string, filename: s
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a'); link.href = url; link.download = filename; link.click();
   URL.revokeObjectURL(url);
+}
+
+export async function downloadBlockApprovalDocument(blockId: string) {
+  if (activeApprovalDocumentDownloads.has(blockId)) return;
+  activeApprovalDocumentDownloads.add(blockId);
+  try {
+    const res = await authFetch(`${BASE}/blocks/${blockId}/approval-document`, { method: 'POST' });
+    if (!res.ok) {
+      const error = await res.json().catch(() => ({ detail: 'Document generation failed' }));
+      throw new Error(error.detail || 'Document generation failed');
+    }
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a'); link.href = url; link.download = `${blockId}_approval.docx`; link.click();
+    URL.revokeObjectURL(url);
+  } finally {
+    activeApprovalDocumentDownloads.delete(blockId);
+  }
 }
 
 export async function recordApprovalDecision(assessmentId: string, payload: Record<string, string>) {

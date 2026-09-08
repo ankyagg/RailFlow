@@ -67,6 +67,10 @@ def _load_corridors(force_reload: bool = False) -> List[dict]:
                     "total_trains": _safe_int(row.get("total_train_count")),
                     "is_bidirectional": row.get("is_bidirectional", "TRUE").upper() == "TRUE",
                     "number_of_tracks": _safe_int(row.get("number_of_tracks", "1")) or 1,
+                    "track_type": row.get("track_type", "").strip() or None,
+                    "electrification": row.get("electrification", "").strip() or None,
+                    "max_speed_kmph": _safe_int(row.get("max_speed_kmph", "")) or None,
+                    "infrastructure_data_source": row.get("infrastructure_data_source", "").strip() or None,
                 })
                 seen_ids.add(cid)
             except Exception:

@@ -11,6 +11,7 @@ from typing import List, Optional
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from app.api.data import get_data_store
@@ -20,9 +21,13 @@ from app.db.database import SessionLocal
 from app.db.sync import (
     save_planned_block_to_db,
     save_audit_log_to_db,
+    save_task_to_db,
     delete_planned_block_from_db,
+    save_assessment_to_db,
 )
 from app.schemas.enums import PlannedBlockStatus
+from app.schemas.approval import BlockApprovalRequest
+from app.services.block_approval import assess_block_request, generate_approval_document
 
 router = APIRouter()
 
@@ -81,11 +86,83 @@ def _audit(store: dict, action: str, entity_id: str, actor: str,
 
 
 def _get_block(store: dict, block_id: str) -> dict:
+    """Get block from in-memory store, falling back to DB if not found in memory."""
     blocks = store.get("planned_blocks", {})
     block = blocks.get(block_id)
     if not block:
+        # Try loading from DB — happens after a server restart before
+        # the in-memory store has been fully hydrated
+        db = SessionLocal()
+        try:
+            from app.db.models import PlannedBlockModel
+            from datetime import date, datetime
+            rec = db.query(PlannedBlockModel).filter_by(block_id=block_id).first()
+            if rec:
+                block = {
+                    "block_id": rec.block_id,
+                    "plan_id": rec.plan_id,
+                    "corridor_id": rec.corridor_id,
+                    "date": rec.date.isoformat() if isinstance(rec.date, (date, datetime)) else str(rec.date),
+                    "start_time": rec.start_time.isoformat() if isinstance(rec.start_time, datetime) else str(rec.start_time),
+                    "end_time": rec.end_time.isoformat() if isinstance(rec.end_time, datetime) else str(rec.end_time),
+                    "block_type": rec.block_type,
+                    "task_ids": rec.task_ids or [],
+                    "department_set": rec.department_set or [],
+                    "crew_ids": rec.crew_ids or [],
+                    "equipment_ids": rec.equipment_ids or [],
+                    "isolation_requirements": rec.isolation_requirements or [],
+                    "status": rec.status,
+                    "objective_score": rec.objective_score,
+                    "operational_cost": rec.operational_cost,
+                    "utilization": rec.utilization,
+                    "locked": rec.locked,
+                    "explanation": rec.explanation or {},
+                    "approval": rec.approval,
+                    "rejection": rec.rejection,
+                    "stored_at": rec.stored_at.isoformat() if isinstance(rec.stored_at, datetime) else str(rec.stored_at),
+                }
+                # Cache it in memory so subsequent calls are fast
+                store.setdefault("planned_blocks", {})[block_id] = block
+        finally:
+            db.close()
+
+    if not block:
         raise HTTPException(status_code=404, detail=f"Block {block_id} not found")
     return block
+
+
+def _approval_request_from_block(block: dict) -> BlockApprovalRequest:
+    """Build a formal assessment request from a persisted planned block."""
+    def time_only(value) -> str:
+        if isinstance(value, datetime):
+            return value.strftime("%H:%M:%S")
+        text = str(value)
+        return text.split("T", 1)[-1] if "T" in text else text.split(" ", 1)[-1]
+
+    explanation = block.get("explanation") or {}
+    line_value = explanation.get("lines")
+    track_ids = (
+        [line.strip() for line in line_value.split(",") if line.strip()]
+        if isinstance(line_value, str) else []
+    )
+    departments = block.get("department_set") or explanation.get("departments") or []
+    return BlockApprovalRequest(
+        block_id=block["block_id"],
+        block_date=explanation.get("date") or block["date"],
+        start_time=time_only(block["start_time"]),
+        end_time=time_only(block["end_time"]),
+        corridor_id=block["corridor_id"],
+        track_ids=track_ids or ["Data unavailable - manual verification required"],
+        work_type=block["block_type"],
+        block_type=block["block_type"],
+        departments=departments or ["Data unavailable - manual verification required"],
+        work_purpose="Resolved from stored source task records",
+        detailed_work_description="Resolved from stored source task records",
+        protection_requirements=", ".join(block.get("isolation_requirements") or []) or "Data unavailable - manual verification required",
+        personnel_equipment_departments="Resolved from stored source task records",
+        prepared_by="AI Block Optimizer",
+        source_task_ids=block.get("task_ids") or [],
+    )
 
 
 # ── Endpoints ──────────────────────────────────────────────────────────────
@@ -164,6 +241,44 @@ def get_block(block_id: str, current_user: User = Depends(get_current_user)):
     return _get_block(store, block_id)
 
 
+@router.post("/{block_id}/approval-document", summary="Generate the formal document for an approved block")
+def approval_document(block_id: str, current_user: User = Depends(get_current_user)):
+    """Create a traceable DOCX from the stored approval, not browser-provided data."""
+    store = get_data_store()
+    block = _get_block(store, block_id)
+    approval = block.get("approval") or {}
+    if block.get("status") != "APPROVED" or not block.get("locked") or not approval:
+        raise HTTPException(status_code=409, detail="Only approved and locked blocks have an approval document.")
+
+    try:
+        assessment = assess_block_request(_approval_request_from_block(block))
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    conditions = approval.get("conditions", "").strip()
+    assessment.status = "APPROVED_WITH_CONDITIONS" if conditions else "APPROVED"
+    assessment.decision = {
+        "decision": assessment.status,
+        "inspector": approval.get("inspector", "Approving authority"),
+        "reason_or_conditions": conditions or "Approved through the planner workflow.",
+        "timestamp": approval.get("approved_at", _now_iso()),
+    }
+    store.setdefault("block_approval_assessments", {})[assessment.assessment_id] = assessment
+
+    db = SessionLocal()
+    try:
+        save_assessment_to_db(db, assessment)
+    finally:
+        db.close()
+
+    content = generate_approval_document(assessment)
+    return StreamingResponse(
+        iter([content]),
+        media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        headers={"Content-Disposition": f'attachment; filename="{block_id}_approval.docx"'},
+    )
+
+
 @router.post("/{block_id}/approve", summary="Approve and lock a planned block")
 def approve_block(block_id: str, request: ApproveRequest,
                   current_user: User = Depends(get_current_user)):
@@ -204,13 +319,19 @@ def approve_block(block_id: str, request: ApproveRequest,
     finally:
         db.close()
 
-    # Update source task statuses to PLANNED
+    # Update source task statuses to PLANNED and persist to DB
     task_ids = block.get("task_ids", [])
     if task_ids:
         tasks = store.get("tasks", [])
-        for i, t in enumerate(tasks):
-            if t.task_id in task_ids and t.status.value == "OPEN":
-                store["tasks"][i] = t.model_copy(update={"status": "PLANNED"})
+        db_task = SessionLocal()
+        try:
+            for i, t in enumerate(tasks):
+                if t.task_id in task_ids and t.status.value == "OPEN":
+                    updated = t.model_copy(update={"status": "PLANNED"})
+                    store["tasks"][i] = updated
+                    save_task_to_db(db_task, updated)
+        finally:
+            db_task.close()
 
     after = {
         "status": "APPROVED",
@@ -274,9 +395,15 @@ def reject_block(block_id: str, request: RejectRequest,
     task_ids = block.get("task_ids", [])
     if task_ids:
         tasks = store.get("tasks", [])
-        for i, t in enumerate(tasks):
-            if t.task_id in task_ids and t.status.value == "PLANNED":
-                store["tasks"][i] = t.model_copy(update={"status": "OPEN"})
+        db_task = SessionLocal()
+        try:
+            for i, t in enumerate(tasks):
+                if t.task_id in task_ids and t.status.value == "PLANNED":
+                    updated = t.model_copy(update={"status": "OPEN"})
+                    store["tasks"][i] = updated
+                    save_task_to_db(db_task, updated)
+        finally:
+            db_task.close()
 
     after = {"status": "REJECTED", "reason": request.reason}
     _audit(store, "REJECT", block_id, request.inspector, before, after, request.reason)

@@ -438,6 +438,22 @@ def load_dataset_from_db(db: Session) -> dict:
         for a in audit_records
     ]
 
+    # Block approval assessments — reload from DB so they survive restarts
+    block_approval_assessments: dict = {}
+    try:
+        from app.schemas.approval import BlockAssessment
+        for r in db.query(BlockApprovalAssessmentModel).all():
+            try:
+                a = BlockAssessment(**(r.payload or {}))
+                if r.decision:
+                    a.decision = r.decision
+                a.status = r.status
+                block_approval_assessments[r.assessment_id] = a
+            except Exception:
+                pass  # Malformed record — skip
+    except Exception:
+        pass
+
     return {
         "corridors": corridors,
         "assets": assets,
@@ -449,6 +465,7 @@ def load_dataset_from_db(db: Session) -> dict:
         "goods_forecasts": goods_forecasts,
         "planned_blocks": planned_blocks,
         "block_approval_audits": audits,
+        "block_approval_assessments": block_approval_assessments,
         "dataset_metadata": {"persisted": True, "source": "PostgreSQL/SQLite Database"},
     }
 
@@ -608,3 +625,59 @@ def delete_planned_block_from_db(db: Session, block_id: str) -> None:
     if block:
         db.delete(block)
         db.commit()
+
+
+def save_assessment_to_db(db: Session, assessment) -> None:
+    """
+    Persist a BlockAssessment Pydantic object to the
+    block_approval_assessments table. Uses model_dump(mode='json')
+    to ensure datetime/date/time fields are JSON-serialisable.
+    """
+    init_db()
+    aid = assessment.assessment_id
+    existing = db.query(BlockApprovalAssessmentModel).filter_by(assessment_id=aid).first()
+
+    # Use mode='json' so datetime, date, time objects become ISO strings
+    payload_dict = assessment.model_dump(mode='json')
+
+    block_id = payload_dict.get("request", {}).get("block_id", aid)
+
+    if existing:
+        existing.validation_status = assessment.validation_status
+        existing.status = assessment.status
+        existing.revision_no = assessment.revision_no
+        existing.payload = payload_dict
+        existing.decision = assessment.decision
+    else:
+        db.add(BlockApprovalAssessmentModel(
+            assessment_id=aid,
+            block_id=block_id,
+            validation_status=assessment.validation_status,
+            status=assessment.status,
+            revision_no=assessment.revision_no,
+            payload=payload_dict,
+            decision=assessment.decision,
+        ))
+    db.commit()
+
+
+def load_assessments_from_db(db: Session) -> dict:
+    """
+    Reload all BlockApprovalAssessment records from DB into a dict keyed
+    by assessment_id.  Returns empty dict if none.  Used by get_data_store()
+    to restore in-memory assessment cache on startup.
+    """
+    from app.schemas.approval import BlockAssessment
+    records = db.query(BlockApprovalAssessmentModel).all()
+    result = {}
+    for r in records:
+        try:
+            payload = r.payload or {}
+            assessment = BlockAssessment(**payload)
+            if r.decision:
+                assessment.decision = r.decision
+            assessment.status = r.status
+            result[r.assessment_id] = assessment
+        except Exception:
+            pass  # Malformed record — skip silently, log would be better
+    return result

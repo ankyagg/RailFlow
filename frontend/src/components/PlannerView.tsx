@@ -9,8 +9,8 @@ import {
 } from 'lucide-react';
 import {
   runSolver, compareWithBaseline, getCorridors,
-  assessBlockApproval, downloadApprovalDocument,
-  approveBlock, rejectBlock,
+  assessBlockApproval, downloadApprovalDocument, downloadBlockApprovalDocument,
+  approveBlock, rejectBlock, recordApprovalDecision,
   getAuditLogs, getAuditStats,
 } from '../api/client';
 import type { PlannedBlock, SolverResponse, ComparisonResponse } from '../types';
@@ -554,6 +554,8 @@ export default function PlannerView() {
   const [auditLogs, setAuditLogs] = useState<any[]>([]);
   const [auditStats, setAuditStats] = useState<any>(null);
   const [auditLoading, setAuditLoading] = useState(false);
+  const [auditAction, setAuditAction] = useState('');
+  const [downloadingAuditDocument, setDownloadingAuditDocument] = useState<string | null>(null);
   // Monthly
   const [monthlyResult, setMonthlyResult] = useState<SolverResponse | null>(null);
   const [monthlyLoading, setMonthlyLoading] = useState(false);
@@ -637,6 +639,15 @@ export default function PlannerView() {
             prepared_by: 'AI Block Optimizer',
             source_task_ids: block.task_ids,
           });
+          // The planned-block approval has just been recorded above. Mirror that
+          // human decision onto the formal assessment before exporting it; a
+          // standalone assessment intentionally starts as DRAFT.
+          const conditions = approvalReason.trim();
+          await recordApprovalDecision(assessment.assessment_id, {
+            decision: conditions ? 'APPROVED_WITH_CONDITIONS' : 'APPROVED',
+            inspector: approvalInspector.trim(),
+            reason_or_conditions: conditions || 'Approved through the planner workflow.',
+          });
           await downloadApprovalDocument(assessment.assessment_id, `${block.block_id}_approval.docx`);
         } catch (docErr) {
           console.error('Failed to auto-generate BDMS document after approval:', docErr);
@@ -659,13 +670,29 @@ export default function PlannerView() {
   const loadAudit = useCallback(async () => {
     setAuditLoading(true);
     try {
-      const [logs, stats] = await Promise.all([getAuditLogs({ limit: 50 }), getAuditStats()]);
+      const [logs, stats] = await Promise.all([getAuditLogs({ limit: 500, action: auditAction || undefined }), getAuditStats()]);
       setAuditLogs(logs.logs || []);
       setAuditStats(stats);
     } catch { /* ignore */ } finally {
       setAuditLoading(false);
     }
-  }, []);
+  }, [auditAction]);
+
+  useEffect(() => {
+    if (activeView === 'audit') loadAudit();
+  }, [activeView, loadAudit]);
+
+  const downloadAuditDocument = async (blockId: string) => {
+    if (downloadingAuditDocument) return;
+    setDownloadingAuditDocument(blockId);
+    try {
+      await downloadBlockApprovalDocument(blockId);
+    } catch (error) {
+      console.error('Approval document download failed:', error);
+    } finally {
+      setDownloadingAuditDocument(null);
+    }
+  };
 
   // ── Monthly planning ─────────────────────────────────────────────────
   const handleRunMonthly = async () => {
@@ -853,7 +880,6 @@ export default function PlannerView() {
             key={v.id}
             onClick={() => {
               setActiveView(v.id as any);
-              if (v.id === 'audit') loadAudit();
             }}
             className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 ${
               activeView === v.id
@@ -1186,10 +1212,18 @@ export default function PlannerView() {
                 <ClipboardList className="w-4 h-4 text-cyan-400" />
                 <span className="text-xs font-bold text-white">Audit Trail</span>
               </div>
-              <button onClick={loadAudit} disabled={auditLoading}
-                className="text-[10px] font-mono text-slate-400 hover:text-cyan-400 transition-colors cursor-pointer disabled:opacity-40 flex items-center gap-1">
-                <Activity className={`w-3 h-3 ${auditLoading ? 'animate-spin' : ''}`} />Refresh
-              </button>
+              <div className="flex items-center gap-3">
+                <select value={auditAction} onChange={e => setAuditAction(e.target.value)} className="bg-slate-900 border border-slate-700 rounded px-2 py-1 text-[10px] text-slate-300 outline-none">
+                  <option value="">All events</option>
+                  <option value="APPROVE">Approvals</option>
+                  <option value="REJECT">Rejections</option>
+                  <option value="ASSESS">Assessments</option>
+                </select>
+                <button onClick={loadAudit} disabled={auditLoading}
+                  className="text-[10px] font-mono text-slate-400 hover:text-cyan-400 transition-colors cursor-pointer disabled:opacity-40 flex items-center gap-1">
+                  <Activity className={`w-3 h-3 ${auditLoading ? 'animate-spin' : ''}`} />Refresh
+                </button>
+              </div>
             </div>
 
             {auditLoading ? (
@@ -1203,7 +1237,7 @@ export default function PlannerView() {
                 <table className="w-full text-[11px]">
                   <thead>
                     <tr className="border-b border-slate-800">
-                      {['Timestamp', 'Action', 'Block ID', 'Actor', 'Reason'].map(h => (
+                      {['Timestamp', 'Action', 'Block ID', 'Actor', 'Reason', 'Document'].map(h => (
                         <th key={h} className="px-4 py-2.5 text-left text-[9px] font-mono uppercase tracking-wider text-slate-500">{h}</th>
                       ))}
                     </tr>
@@ -1229,6 +1263,10 @@ export default function PlannerView() {
                         <td className="px-4 py-2.5 font-mono text-white">{log.entity_id}</td>
                         <td className="px-4 py-2.5 text-slate-300">{log.actor}</td>
                         <td className="px-4 py-2.5 text-slate-400 max-w-xs truncate">{log.reason || '—'}</td>
+                        <td className="px-4 py-2.5">
+                          {log.action === 'APPROVE' ? <button onClick={() => downloadAuditDocument(log.entity_id)} disabled={downloadingAuditDocument !== null}
+                            className="text-[10px] font-mono text-cyan-300 hover:text-cyan-100 underline cursor-pointer disabled:opacity-50 disabled:cursor-wait">{downloadingAuditDocument === log.entity_id ? 'Preparing…' : 'Download DOCX'}</button> : <span className="text-slate-600">—</span>}
+                        </td>
                       </tr>
                     ))}
                   </tbody>

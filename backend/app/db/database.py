@@ -21,11 +21,15 @@ if DATABASE_URL.startswith("postgres://"):
 connect_args = {}
 if DATABASE_URL.startswith("sqlite"):
     connect_args["check_same_thread"] = False
+    connect_args["timeout"] = 30  # wait up to 30s for lock to release
 
 engine = create_engine(
     DATABASE_URL,
     connect_args=connect_args,
     pool_pre_ping=True,
+    # SQLite: use a small pool so we never have >2 concurrent writers
+    pool_size=1 if DATABASE_URL.startswith("sqlite") else 5,
+    max_overflow=2 if DATABASE_URL.startswith("sqlite") else 10,
 )
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
@@ -43,12 +47,20 @@ def get_db():
 
 
 def init_db():
-    """Create all tables and departmental views in the database if they do not exist."""
-    from sqlalchemy import text
+    """Create all tables, enable WAL mode (SQLite), and create departmental views."""
+    from sqlalchemy import text, event
     import app.db.models  # Ensure models are registered
     Base.metadata.create_all(bind=engine)
 
-    # Convenient departmental SQL views for TMS (Engineering), SMMS (S&T), and TDMS (Traction)
+    # Enable WAL mode for SQLite — allows concurrent reads while writing
+    # This eliminates "database is locked" errors under normal load
+    if DATABASE_URL.startswith("sqlite"):
+        with engine.begin() as conn:
+            conn.execute(text("PRAGMA journal_mode=WAL"))
+            conn.execute(text("PRAGMA synchronous=NORMAL"))
+            conn.execute(text("PRAGMA busy_timeout=30000"))
+
+    # Departmental SQL views
     with engine.begin() as conn:
         try:
             conn.execute(text("CREATE VIEW IF NOT EXISTS tms_tasks AS SELECT * FROM maintenance_tasks WHERE source_system = 'TMS'"))

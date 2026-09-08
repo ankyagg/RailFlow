@@ -24,7 +24,28 @@ _ENGINE_VERSION = "conflict.py/TAL-v1"
 
 
 def _corridor(corridor_id: str) -> dict | None:
-    return next((c for c in _load_corridors() if c["corridor_id"] == corridor_id), None)
+    """Resolve a corridor from an authoritative dataset registered by RailFlow.
+
+    The geographic CSV powers the map, but the optimizer also has a deterministic
+    pilot-corridor registry.  A planned block may therefore legitimately refer to
+    a registered corridor that is not represented in the map CSV.  Do not reject
+    that block solely because map coverage is incomplete; still return ``None``
+    for an ID that is in neither registered dataset.
+    """
+    mapped_corridor = next(
+        (c for c in _load_corridors() if c["corridor_id"] == corridor_id), None
+    )
+    if mapped_corridor:
+        return mapped_corridor
+
+    return next(
+        (
+            corridor
+            for corridor in get_data_store().get("corridors", [])
+            if corridor.get("corridor_id") == corridor_id
+        ),
+        None,
+    )
 
 
 def assess_block_request(request: BlockApprovalRequest) -> BlockAssessment:
@@ -157,23 +178,61 @@ def generate_approval_document(assessment: BlockAssessment) -> bytes:
         raise FileNotFoundError("Approval document template is unavailable")
     doc = Document(_TEMPLATE_PATH)
     req, cor = assessment.request, assessment.corridor
+    # Location is retained on the source maintenance tasks, rather than the
+    # generic corridor registry.  Use those authoritative task fields in the
+    # approval record; never replace missing fields with guessed railway data.
+    source_tasks = [
+        task for task in get_data_store().get("tasks", [])
+        if task.task_id in req.source_task_ids
+    ]
+
+    def task_values(attribute: str) -> list[str]:
+        return list(dict.fromkeys(
+            str(value).strip()
+            for task in source_tasks
+            if (value := getattr(task, attribute, None))
+        ))
+
+    location_lines = task_values("line")
+    location_kms = task_values("km_chainage")
+    location_zones = task_values("zone")
+    location_divisions = task_values("division")
+    location_sections = task_values("section")
+    unavailable = "Data unavailable - manual verification required"
+    corridor_name = cor.get("name") or " - ".join(
+        value for value in (cor.get("from_name"), cor.get("to_name")) if value
+    ) or req.corridor_id
+    from_station = (
+        f"{cor.get('from_name')} ({cor.get('from_code')})"
+        if cor.get("from_name") and cor.get("from_code") else (location_sections[0] if location_sections else unavailable)
+    )
+    to_station = (
+        f"{cor.get('to_name')} ({cor.get('to_code')})"
+        if cor.get("to_name") and cor.get("to_code") else (location_sections[-1] if location_sections else unavailable)
+    )
     minutes = int((datetime.combine(req.block_date, req.end_time) - datetime.combine(req.block_date, req.start_time)).total_seconds() / 60)
+    approved = assessment.decision is not None
+    decision_timestamp = assessment.decision.get("timestamp") if approved else None
+    decision_datetime = (
+        datetime.fromisoformat(decision_timestamp).strftime("%d %b %Y %H:%M")
+        if decision_timestamp else "Pending"
+    )
     values = {
         "{{ BLOCK_ID }}": req.block_id, "{{ REVISION_NO }}": str(assessment.revision_no),
         "{{ PREPARED_DATETIME }}": assessment.assessment_timestamp.strftime("%d %b %Y %H:%M"),
         "{{ DRAFT / SUBMITTED / APPROVED / REJECTED }}": assessment.status, "{{ PREPARED_BY }}": req.prepared_by,
-        "{{ DIVISION }}": str(cor.get("division") or "Data unavailable - manual verification required"),
-        "{{ APPROVAL_AUTHORITY }}": "Human Inspector", "{{ APPROVAL_DATE }}": assessment.decision.get("timestamp", "Pending") if assessment.decision else "Pending",
-        "{{ CORRIDOR_ID }}": req.corridor_id, "{{ CORRIDOR_NAME }}": f"{cor.get('from_name')} - {cor.get('to_name')}",
-        "{{ LINE_NAME }}": "Data unavailable - manual verification required", "{{ KM_CHAINAGE }}": "Data unavailable - manual verification required",
-        "{{ FROM_STATION }}": f"{cor.get('from_name')} ({cor.get('from_code')})", "{{ TO_STATION }}": f"{cor.get('to_name')} ({cor.get('to_code')})",
-        "{{ ZONE }}": str(cor.get("zone") or "Data unavailable - manual verification required"), "{{ BLOCK_DATE }}": req.block_date.isoformat(),
+        "{{ DIVISION }}": ", ".join(location_divisions) or str(cor.get("division") or unavailable),
+        "{{ APPROVAL_AUTHORITY }}": assessment.decision.get("inspector", "Human Inspector") if approved else "Human Inspector", "{{ APPROVAL_DATE }}": decision_datetime,
+        "{{ CORRIDOR_ID }}": req.corridor_id, "{{ CORRIDOR_NAME }}": corridor_name,
+        "{{ LINE_NAME }}": ", ".join(location_lines) or unavailable, "{{ KM_CHAINAGE }}": ", ".join(location_kms) or unavailable,
+        "{{ FROM_STATION }}": from_station, "{{ TO_STATION }}": to_station,
+        "{{ ZONE }}": ", ".join(location_zones) or str(cor.get("zone") or unavailable), "{{ BLOCK_DATE }}": req.block_date.isoformat(),
         "{{ START_TIME }}": req.start_time.strftime("%H:%M"), "{{ END_TIME }}": req.end_time.strftime("%H:%M"), "{{ WINDOW_MINUTES }}": str(minutes),
         "{{ WORK_MINUTES }}": str(minutes), "{{ DEPARTMENTS }}": ", ".join(req.departments), "{{ WORK_TYPE }}": req.work_type,
         "{{ BLOCK_TYPE }}": req.block_type, "{{ TRACKS_OCCUPIED }}": ", ".join(req.track_ids), "{{ NUMBER_OF_TRACKS }}": str(cor.get("number_of_tracks")),
-        "{{ TRACK_IDS }}": ", ".join(req.track_ids), "{{ LINE_TYPE }}": "Data unavailable - manual verification required",
-        "{{ ELECTRIFICATION }}": "Data unavailable - manual verification required", "{{ DIRECTIONALITY }}": "Bidirectional" if cor.get("is_bidirectional") else "Data unavailable - manual verification required",
-        "{{ SPEED }}": "Data unavailable - manual verification required", "{{ CAPACITY_REFERENCE }}": str(cor.get("total_trains") or "Data unavailable - manual verification required"),
+        "{{ TRACK_IDS }}": ", ".join(req.track_ids), "{{ LINE_TYPE }}": str(cor.get("track_type") or unavailable),
+        "{{ ELECTRIFICATION }}": str(cor.get("electrification") or unavailable), "{{ DIRECTIONALITY }}": "Bidirectional" if cor.get("is_bidirectional") else unavailable,
+        "{{ SPEED }}": str(cor.get("max_speed_kmph") or unavailable), "{{ CAPACITY_REFERENCE }}": str(cor.get("total_trains") or unavailable),
         "{{ ADJACENT_TRACKS }}": "Available subject to controller confirmation" if cor.get("number_of_tracks", 1) > len(req.track_ids) else "None confirmed",
         "{{ ISOLATION_METHOD }}": req.protection_requirements, "{{ WORK_PURPOSE }}": req.work_purpose,
         "{{ DETAILED_WORK_DESCRIPTION }}": req.detailed_work_description, "{{ PROTECTION_REQUIREMENTS }}": req.protection_requirements,
@@ -187,8 +246,8 @@ def generate_approval_document(assessment: BlockAssessment) -> bytes:
         "{{ CONDITION_2 }}": "Human inspector to confirm protection and isolation before possession.",
         "{{ CONDITION_3 }}": "Data unavailable - manual verification required.", "{{ CONDITION_4 }}": "Data unavailable - manual verification required.",
         "{{ DECISION_REASON }}": assessment.decision.get("reason_or_conditions", "Pending human inspector decision") if assessment.decision else "Pending human inspector decision",
-        "{{ NAME }}": assessment.decision.get("inspector", "Pending human sign-off") if assessment.decision else "Pending human sign-off",
-        "{{ DESIGNATION }}": "Human approval required", "{{ SIGNATURE }}": "Pending", "{{ DATETIME }}": "Pending",
+        "{{ NAME }}": assessment.decision.get("inspector", "Pending human sign-off") if approved else "Pending human sign-off",
+        "{{ DESIGNATION }}": "Approving authority" if approved else "Human approval required", "{{ SIGNATURE }}": "Electronically recorded" if approved else "Pending", "{{ DATETIME }}": decision_datetime,
         "{{ MASTER_CSV }}": "data/raw/corridors_maharashtra_with_locals.csv", "{{ TRACKS_CSV / VERIFIED_SOURCE }}": "Master corridor track field",
         "{{ TIMETABLE_SOURCE }}": str(assessment.provenance["timetable_source"]), "{{ RUN_DAY_SOURCE }}": "COA timetable movement service date",
         "{{ ENGINEERING_INPUT }}": "Requester input", "{{ CALCULATION_ENGINE_VERSION }}": assessment.train_cost_engine_version,
@@ -227,14 +286,21 @@ def generate_approval_document(assessment: BlockAssessment) -> bytes:
     audit_table = doc.tables[11]
     audit_values = [assessment.assessment_timestamp.strftime("%d %b %Y %H:%M"), req.prepared_by, "ASSESS", "Affected trains and train cost calculated", "System assessment snapshot"]
     for cell, value in zip(audit_table.rows[1].cells, audit_values): _set_cell(cell, value)
-    for cell, value in zip(audit_table.rows[2].cells, ["Pending", "Human Inspector", "DECISION", "Pending", "Human decision required"]): _set_cell(cell, value)
+    decision_audit = (
+        [decision_datetime, assessment.decision["inspector"], assessment.decision["decision"], assessment.decision["reason_or_conditions"], "Human decision recorded"]
+        if approved else ["Pending", "Human Inspector", "DECISION", "Pending", "Human decision required"]
+    )
+    for cell, value in zip(audit_table.rows[2].cells, decision_audit): _set_cell(cell, value)
     # Header/footer gives inspectors page context when printed.
     section = doc.sections[0]
     header = section.header.paragraphs[0]
     header.text = f"BLOCK APPROVAL | {req.block_id} | REV {assessment.revision_no}"
     header.alignment = WD_ALIGN_PARAGRAPH.RIGHT
     footer = section.footer.paragraphs[0]
-    footer.text = f"{req.block_id} | Generated {assessment.assessment_timestamp.strftime('%d %b %Y %H:%M')} | Human approval required"
+    footer.text = (
+        f"{req.block_id} | {assessment.status.replace('_', ' ')} by {assessment.decision['inspector']} | {decision_datetime}"
+        if approved else f"{req.block_id} | Generated {assessment.assessment_timestamp.strftime('%d %b %Y %H:%M')} | Human approval required"
+    )
     footer.alignment = WD_ALIGN_PARAGRAPH.CENTER
     output = io.BytesIO(); doc.save(output)
     return output.getvalue()
