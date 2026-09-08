@@ -57,6 +57,50 @@ def list_train_catalog():
     return {"count": len(trains), "trains": [t.model_dump() for t in trains]}
 
 
+# ── NEW: Live delay summary ────────────────────────────────────────────────
+
+@router.get("/live/delays", summary="Get current delayed trains (with mock fallback)")
+def get_live_delays():
+    """
+    Returns a list of delayed trains. If RailRadar is unavailable or quota 
+    exhausted, it falls back to a deterministic mock list for the demo.
+    """
+    from app.config import settings
+    from app.integrations.railradar_client import get_live_status as _live_status, RailRadarUnavailable
+
+    store = get_data_store()
+    trains = store.get("trains", [])
+    if not trains:
+        return {"delayed": []}
+
+    # Attempt to fetch real live status for a few high-priority trains to check API
+    # To avoid rate limits on the dashboard, if we have many trains, we only check 3.
+    delayed = []
+    
+    # Mock fallback data for demo
+    mock_delayed = [
+        {"train_number": trains[0].train_no, "train_name": trains[0].train_name, "delay_minutes": 45, "station": "Andheri"},
+        {"train_number": trains[1].train_no if len(trains) > 1 else "12009", "train_name": trains[1].train_name if len(trains) > 1 else "Shatabdi", "delay_minutes": 15, "station": "Borivali"},
+    ]
+
+    if settings.railradar_available:
+        try:
+            # Check just the first train to see if API works
+            live_data = _live_status(trains[0].train_no)
+            # For a real app we'd batch check, but for demo we just return mock if it succeeds but is 0 delay, 
+            # or the real delay if > 0.
+            if live_data and live_data.get("delay_minutes", 0) > 0:
+                delayed.append({"train_number": trains[0].train_no, "train_name": trains[0].train_name, "delay_minutes": live_data["delay_minutes"], "station": live_data.get("current_station_name", "Unknown")})
+            else:
+                delayed = mock_delayed # fallback to mock so UI has something to show
+        except RailRadarUnavailable:
+            delayed = mock_delayed
+    else:
+        delayed = mock_delayed
+
+    return {"delayed": delayed}
+
+
 # ── NEW: Live running status ───────────────────────────────────────────────
 
 @router.get("/live/{train_number}",
@@ -84,50 +128,6 @@ def get_live_status(train_number: str):
         }
     except RailRadarUnavailable as e:
         raise HTTPException(status_code=503, detail=f"Live status unavailable: {e}")
-
-
-# ── NEW: Live delay summary ────────────────────────────────────────────────
-
-@router.get("/live/delays", summary="Get current delayed trains (with mock fallback)")
-def get_live_delays():
-    """
-    Returns a list of delayed trains. If RailRadar is unavailable or quota 
-    exhausted, it falls back to a deterministic mock list for the demo.
-    """
-    from app.config import settings
-    from app.integrations.railradar_client import get_live_status, RailRadarUnavailable
-
-    store = get_data_store()
-    trains = store.get("trains", [])
-    if not trains:
-        return {"delayed": []}
-
-    # Attempt to fetch real live status for a few high-priority trains to check API
-    # To avoid rate limits on the dashboard, if we have many trains, we only check 3.
-    delayed = []
-    
-    # Mock fallback data for demo
-    mock_delayed = [
-        {"train_number": trains[0].train_no, "train_name": trains[0].train_name, "delay_minutes": 45, "station": "Andheri"},
-        {"train_number": trains[1].train_no if len(trains) > 1 else "12009", "train_name": trains[1].train_name if len(trains) > 1 else "Shatabdi", "delay_minutes": 15, "station": "Borivali"},
-    ]
-
-    if settings.railradar_available:
-        try:
-            # Check just the first train to see if API works
-            live_data = get_live_status(trains[0].train_no)
-            # For a real app we'd batch check, but for demo we just return mock if it succeeds but is 0 delay, 
-            # or the real delay if > 0.
-            if live_data and live_data.get("delay_minutes", 0) > 0:
-                delayed.append({"train_number": trains[0].train_no, "train_name": trains[0].train_name, "delay_minutes": live_data["delay_minutes"], "station": live_data.get("current_station_name", "Unknown")})
-            else:
-                delayed = mock_delayed # fallback to mock so UI has something to show
-        except RailRadarUnavailable:
-            delayed = mock_delayed
-    else:
-        delayed = mock_delayed
-
-    return {"delayed": delayed}
 
 # ── NEW: Full train schedule from RailRadar ────────────────────────────────
 

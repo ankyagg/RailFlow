@@ -461,13 +461,6 @@ export default function CandidateWindowsView() {
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 relative z-10">
           <div>
             <div className="flex items-center gap-2 mb-1">
-              <span className="px-2.5 py-0.5 rounded text-[11px] font-mono font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
-                PHASE 4 ENGINE
-              </span>
-              <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-cyan-500/10 text-cyan-300 border border-cyan-500/30 flex items-center gap-1">
-                <Zap className="w-3 h-3 text-cyan-400" />
-                60 FPS GPU ACCELERATED
-              </span>
               <h2 className="text-xl font-bold text-white tracking-tight flex items-center gap-2">
                 Corridor Availability & Candidate Windows Engine
               </h2>

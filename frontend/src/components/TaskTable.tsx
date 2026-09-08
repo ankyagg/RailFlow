@@ -285,7 +285,7 @@ export default function TaskTable({ department, departmentLabel, departmentColor
                             {task.failure_risk != null && (
                               <div className="mt-1.5">
                                 <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-mono font-bold bg-purple-500/10 text-purple-400 border border-purple-500/30" title="XGBoost Failure Prediction Score">
-                                  AI Risk: {(task.failure_risk * 100).toFixed(1)}%
+                                  AI Risk: {task.failure_risk}%
                                 </span>
                               </div>
                             )}

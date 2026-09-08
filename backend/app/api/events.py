@@ -8,9 +8,8 @@ from datetime import datetime
 import logging
 
 from app.api.data import get_data_store
-from app.services.availability import get_corridor_candidate_windows
-from app.services.solve import solve_corridor_schedule
-from app.api.solve import RunSolveRequest
+
+from app.domain.solver import prepare_solver_input, solve_weekly_plan
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -27,19 +26,13 @@ def trigger_partial_resolve(corridor_id: str, target_date: str):
     logger.info(f"Triggering partial re-solve for {corridor_id} on {target_date} due to live event.")
     # Recompute availability internally
     store = get_data_store()
-    # Find all movements for this corridor/date and apply delay
     
-    # Just run solve again. It will use updated movements if they were modified in the store.
-    req = RunSolveRequest(
-        corridor_id=corridor_id,
-        target_date=target_date,
-        planning_horizon="DAILY",
-        objective="MAXIMIZE_UTILIZATION",
-        allow_multi_dept=True
-    )
     try:
-        res = solve_corridor_schedule(req, store)
-        logger.info(f"Partial resolve complete. Generated {len(res['planned_blocks'])} blocks.")
+        from datetime import datetime
+        dt = datetime.fromisoformat(target_date).date()
+        solver_input = prepare_solver_input(store, dt, planning_days=1)
+        res = solve_weekly_plan(solver_input, max_time_seconds=10)
+        logger.info(f"Partial resolve complete. Generated {len(res.planned_blocks)} blocks.")
     except Exception as e:
         logger.error(f"Partial resolve failed: {e}")
 

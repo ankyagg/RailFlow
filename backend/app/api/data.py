@@ -58,6 +58,11 @@ def generate_data():
     db = SessionLocal()
     try:
         save_generated_data_to_db(db, new_data, preserve_locked=True)
+
+        # Load asset maintenance history from CSV into DB (idempotent upsert)
+        from app.db.history_loader import load_maintenance_history
+        load_maintenance_history(db)
+
         # Reload state from DB (preserving locked blocks and audit logs across resets)
         _data_store = load_dataset_from_db(db)
     finally:

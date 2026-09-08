@@ -232,3 +232,40 @@ class BlockApprovalAssessmentModel(Base):
     payload = Column(JSON, nullable=False)
     decision = Column(JSON, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
+
+
+class AssetMaintenanceHistoryModel(Base):
+    """
+    Historical maintenance, failure and condition records per asset.
+    Used as training data for the XGBoost failure-risk prediction model.
+    Loaded from data/raw/asset_maintenance_history_v3.csv on startup.
+    """
+    __tablename__ = "asset_maintenance_history"
+
+    record_id                  = Column(String(64),  primary_key=True, index=True)
+    asset_id                   = Column(String(64),  nullable=False, index=True)
+    asset_type                 = Column(String(64),  nullable=False)
+    department                 = Column(String(32),  nullable=False, index=True)
+    corridor_id                = Column(String(64),  nullable=False, index=True)
+    zone                       = Column(String(16),  nullable=True)
+    division                   = Column(String(128), nullable=True)
+    installation_year          = Column(Integer,     nullable=True)
+    asset_age_years            = Column(Integer,     nullable=True)
+    cumulative_tonnage_mt      = Column(Float,       nullable=True)
+    total_trains_per_week      = Column(Integer,     nullable=True)
+    last_inspection_date       = Column(Date,        nullable=True)
+    days_since_inspection      = Column(Integer,     nullable=True)
+    last_maintenance_date      = Column(Date,        nullable=True)
+    days_since_maintenance     = Column(Integer,     nullable=True)
+    maintenance_count_lifetime = Column(Integer,     nullable=True)
+    failure_count_lifetime     = Column(Integer,     nullable=True)
+    last_failure_date          = Column(Date,        nullable=True)
+    days_since_last_failure    = Column(Float,       nullable=True)   # Float — CSV has 1025.0 style values
+    track_geometry_index       = Column(Float,       nullable=True)
+    season_risk_category       = Column(String(16),  nullable=True)
+    defect_count_last_12m      = Column(Integer,     nullable=True)
+    last_renewal_year          = Column(Integer,     nullable=True)
+    days_since_renewal         = Column(Integer,     nullable=True)
+    inspection_defects_found   = Column(Integer,     nullable=True)
+    maintenance_type_last      = Column(String(32),  nullable=True)
+    failure_risk_label         = Column(Float,       nullable=True)   # Target variable for ML training
