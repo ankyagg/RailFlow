@@ -11,8 +11,9 @@ import {
   runSolver, compareWithBaseline, getCorridors, getLatestPlan,
   assessBlockApproval, downloadApprovalDocument, downloadBlockApprovalDocument,
   approveBlock, rejectBlock, recordApprovalDecision,
-  getAuditLogs, getAuditStats,
+  getAuditLogs, getAuditStats, downloadScheduleDocument,
 } from '../api/client';
+import OfficialCircularPrintView from './OfficialCircularPrintView';
 import type { PlannedBlock, SolverResponse, ComparisonResponse } from '../types';
 
 // ── Constants ──────────────────────────────────────────────────────────────
@@ -837,14 +838,32 @@ export default function PlannerView() {
             30-Day Plan
           </button>
 
-          {/* Export PDF */}
+          {/* Export PDF (Official Circular Print) */}
           <button
             onClick={() => window.print()}
             disabled={loading || !planResult}
+            title="Print official Indian Railways Joint Block Sanction Circular"
             className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-700 hover:border-slate-500 transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
           >
             <Download className="w-3.5 h-3.5" />
             Export PDF
+          </button>
+
+          {/* Download Official Circular DOCX */}
+          <button
+            onClick={async () => {
+              try {
+                await downloadScheduleDocument();
+              } catch (e) {
+                console.error('Schedule DOCX download failed:', e);
+              }
+            }}
+            disabled={loading || !planResult}
+            title="Download formal Joint Block Sanction Bulletin as .docx (Word)"
+            className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-emerald-300 border border-emerald-600/40 hover:border-emerald-400/60 transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+          >
+            <ClipboardList className="w-3.5 h-3.5" />
+            Official Circular
           </button>
 
           {/* Run Solver */}
@@ -1389,6 +1408,15 @@ export default function PlannerView() {
       {explainBlock && (
         <ExplainModal block={explainBlock} onClose={() => setExplainBlock(null)} />
       )}
+
+      {/* Official Railway Circular — invisible in UI; rendered to document.body so
+          print CSS hiding <main> does not suppress it */}
+      {planResult && createPortal(
+        <OfficialCircularPrintView planResult={planResult} />,
+        document.body
+      )}
     </div>
   );
 }
+
+

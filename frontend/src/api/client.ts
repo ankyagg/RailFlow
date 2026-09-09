@@ -408,3 +408,20 @@ export async function recordApprovalDecision(assessmentId: string, payload: Reco
   if (!res.ok) throw new Error('Could not store inspector decision');
   return res.json();
 }
+
+export async function downloadScheduleDocument(runId?: string) {
+  const url = runId ? `${BASE}/solve/schedule-document?run_id=${encodeURIComponent(runId)}` : `${BASE}/solve/schedule-document`;
+  const res = await authFetch(url);
+  if (!res.ok) {
+    const error = await res.json().catch(() => ({ detail: 'Master schedule download failed' }));
+    throw new Error(error.detail || 'Master schedule download failed');
+  }
+  const blob = await res.blob();
+  const blobUrl = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = blobUrl;
+  link.download = `IR_Joint_Block_Sanction_Programme.docx`;
+  link.click();
+  URL.revokeObjectURL(blobUrl);
+}
+

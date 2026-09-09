@@ -189,6 +189,59 @@ def get_latest_plan(current_user: User = Depends(get_current_user)):
     return run
 
 
+@router.get("/schedule-document", summary="Download official Master Block Schedule Circular in DOCX format")
+def download_schedule_document(
+    run_id: Optional[str] = Query(None),
+    current_user: User = Depends(get_current_user)
+):
+    """
+    Generate an authoritative Indian Railways Joint Multi-Departmental Block
+    Sanction Bulletin in Word (.docx) format.
+    """
+    import io
+    from fastapi.responses import StreamingResponse
+    from app.services.schedule_document import generate_master_schedule_document
+    from app.db.sync import get_latest_planning_run
+
+    store = get_data_store()
+    plan = None
+    if run_id:
+        db = SessionLocal()
+        try:
+            from app.db.models import PlanningRunModel
+            rec = db.query(PlanningRunModel).filter_by(run_id=run_id).first()
+            if rec and rec.result_snapshot:
+                plan = rec.result_snapshot
+        finally:
+            db.close()
+
+    if not plan:
+        db = SessionLocal()
+        try:
+            latest_run = get_latest_planning_run(db)
+            if latest_run:
+                plan = latest_run
+        finally:
+            db.close()
+
+    if not plan and "latest_plan" in store:
+        plan = store["latest_plan"]
+
+    if not plan:
+        raise HTTPException(status_code=404, detail="No active plan found to export.")
+
+    content = generate_master_schedule_document(plan)
+    plan_id = plan.get("plan_id", "IR_Master_Schedule")
+    filename = f"{plan_id}_Joint_Block_Sanction_Bulletin.docx"
+
+    return StreamingResponse(
+        io.BytesIO(content),
+        media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'}
+    )
+
+
+
 @router.get("/history", summary="List all planning runs")
 def list_planning_runs(
     limit: int = Query(20, ge=1, le=100),

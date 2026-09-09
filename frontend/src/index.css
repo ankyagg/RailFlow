@@ -296,3 +296,47 @@
   animation: skeleton-shimmer 1.5s infinite;
   border-radius: 6px;
 }
+
+/* ── Print / Export PDF Styles ────────────────────────────────── */
+@media print {
+  /* Force A4 landscape */
+  @page {
+    size: A4 landscape;
+    margin: 12mm 14mm 12mm 14mm;
+  }
+
+  /* Hide everything except the official print circular */
+  body > #root {
+    display: none !important;
+  }
+
+  /* Reset dark background to white */
+  body {
+    background: white !important;
+    color: black !important;
+    background-image: none !important;
+  }
+
+  /* The portal renders directly to body, outside #root — show it */
+  body > .railflow-print-circular {
+    display: block !important;
+  }
+
+  /* Standard print color accuracy */
+  * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+    color-adjust: exact;
+  }
+
+  /* Avoid page breaks inside table rows */
+  tr, td, th {
+    page-break-inside: avoid;
+  }
+
+  /* Keep signature block on one page */
+  .grid.grid-cols-4 {
+    page-break-inside: avoid;
+  }
+}
+
