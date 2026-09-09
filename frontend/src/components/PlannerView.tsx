@@ -97,10 +97,10 @@ function BlockTypeBadge({ type }: { type: string }) {
   };
   const icons: Record<string, React.ReactNode> = {
     COMBINED: <GitMerge className="w-2.5 h-2.5" />,
-    TRACK:    <Wrench className="w-2.5 h-2.5" />,
-    SIGNAL:   <Radio className="w-2.5 h-2.5" />,
-    OHE:      <Zap className="w-2.5 h-2.5" />,
-    TRC:      <Activity className="w-2.5 h-2.5" />,
+    TRACK: <Wrench className="w-2.5 h-2.5" />,
+    SIGNAL: <Radio className="w-2.5 h-2.5" />,
+    OHE: <Zap className="w-2.5 h-2.5" />,
+    TRC: <Activity className="w-2.5 h-2.5" />,
   };
   return (
     <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-mono font-bold border ${styles[type] || styles.TRACK}`}>
@@ -134,7 +134,7 @@ function GanttBar({ blocks }: { blocks: PlannedBlock[] }) {
       {/* Hour ticks */}
       {[0, 6, 12, 18].map(h => (
         <div key={h} className="absolute top-0 bottom-0 w-px bg-slate-800/80"
-             style={{ left: `${(h / 24) * 100}%` }}>
+          style={{ left: `${(h / 24) * 100}%` }}>
           <span className="absolute top-0.5 left-1 text-[8px] font-mono text-slate-600">{h.toString().padStart(2, '0')}:00</span>
         </div>
       ))}
@@ -169,7 +169,6 @@ const BlockCard = React.memo(function BlockCard({
   const isCombined = block.block_type === 'COMBINED';
   const util = block.explanation?.utilization_pct ?? Math.round(block.utilization * 100);
   const departments = block.department_set ?? block.explanation?.departments ?? [];
-
   const utilColor = util >= 80 ? 'bg-emerald-400' : util >= 50 ? 'bg-cyan-400' : 'bg-amber-400';
   const cardBorder = isCombined
     ? 'border-cyan-500/40 hover:border-cyan-400/70 bg-gradient-to-b from-cyan-950/20 to-transparent'
@@ -364,7 +363,7 @@ function ExplainModal({ block, onClose }: { block: PlannedBlock; onClose: () => 
   return createPortal(
     <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm" onClick={onClose}>
       <div className="glass-panel rounded-2xl border border-cyan-500/30 p-6 max-w-lg w-full max-h-[90vh] overflow-y-auto shadow-2xl shadow-cyan-500/10"
-           onClick={e => e.stopPropagation()}>
+        onClick={e => e.stopPropagation()}>
         <div className="flex items-center justify-between mb-5">
           <div>
             <div className="flex items-center gap-2 mb-1">
@@ -492,7 +491,7 @@ function ExplainModal({ block, onClose }: { block: PlannedBlock; onClose: () => 
                   <span className="text-[10px] font-mono text-slate-400 w-32 truncate flex-shrink-0">{tid}</span>
                   <div className="flex-1 h-1.5 bg-slate-800 rounded-full overflow-hidden">
                     <div className="h-full bg-gradient-to-r from-cyan-500 to-blue-500 rounded-full"
-                         style={{ width: `${Math.round(score)}%` }} />
+                      style={{ width: `${Math.round(score)}%` }} />
                   </div>
                   <span className="text-[10px] font-mono text-cyan-400 w-8 text-right">{score.toFixed(0)}</span>
                 </div>
@@ -558,7 +557,7 @@ export default function PlannerView() {
           });
         }
       })
-      .catch(() => {}); // 404 = no plan yet, silently ignore
+      .catch(() => { }); // 404 = no plan yet, silently ignore
   }, []);
 
   const [comparisonResult, setComparisonResult] = useState<ComparisonResponse | null>(null);
@@ -634,7 +633,7 @@ export default function PlannerView() {
         await approveBlock(approvalModal.block.block_id, approvalInspector, approvalReason);
         const newStatus = approvalModal.level === 'DEPT' ? 'DEPT_APPROVED' : 'DRM_APPROVED';
         setApprovalStatuses(prev => ({ ...prev, [approvalModal.block.block_id]: newStatus }));
-        
+
         // BDMS Download loop: Generate assessment on the fly and trigger download
         try {
           const block = approvalModal.block;
@@ -780,9 +779,8 @@ export default function PlannerView() {
             <h2 className="text-sm font-bold text-white tracking-tight">
               AI Block Optimizer — Google OR-Tools CP-SAT
             </h2>
-            <span className={`px-2 py-0.5 rounded text-[9px] font-mono font-bold border ${
-              loading ? 'bg-amber-500/10 text-amber-400 border-amber-500/30' : 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
-            }`}>
+            <span className={`px-2 py-0.5 rounded text-[9px] font-mono font-bold border ${loading ? 'bg-amber-500/10 text-amber-400 border-amber-500/30' : 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
+              }`}>
               {loading ? '⟳ SOLVING' : '● READY'}
             </span>
           </div>
@@ -894,7 +892,7 @@ export default function PlannerView() {
           <KpiTile label="Tasks Scheduled" loading={loading}
             value={planResult ? (
               <><AnimatedNumber value={planResult.tasks_scheduled} />
-              <span className="text-sm text-slate-500 font-normal"> / {planResult.tasks_scheduled + planResult.tasks_deferred}</span></>
+                <span className="text-sm text-slate-500 font-normal"> / {planResult.tasks_scheduled + planResult.tasks_deferred}</span></>
             ) : '—'}
             icon={<CheckCircle2 className="w-3.5 h-3.5 text-indigo-400" />} accent="border-indigo-500/20" />
           <KpiTile label="Solve Time" loading={loading}
@@ -907,22 +905,21 @@ export default function PlannerView() {
       {/* ── View Tabs ── */}
       <div className="flex items-center gap-2 border-b border-slate-800/80 pb-2 flex-wrap">
         {[
-          { id: 'schedule',   label: `Schedule (${filteredBlocks.length})`,       icon: <Calendar className="w-3.5 h-3.5" /> },
+          { id: 'schedule', label: `Schedule (${filteredBlocks.length})`, icon: <Calendar className="w-3.5 h-3.5" /> },
           ...(comparisonResult ? [{ id: 'comparison', label: 'Baseline Comparison', icon: <BarChart3 className="w-3.5 h-3.5" /> }] : []),
-          { id: 'deferred',   label: `Deferred (${filteredDeferredTasks.length})`, icon: <AlertTriangle className="w-3.5 h-3.5" /> },
-          { id: 'monthly',    label: 'Monthly Plan',                               icon: <CalendarDays className="w-3.5 h-3.5" /> },
-          { id: 'audit',      label: 'Audit Trail',                                icon: <ClipboardList className="w-3.5 h-3.5" /> },
+          { id: 'deferred', label: `Deferred (${filteredDeferredTasks.length})`, icon: <AlertTriangle className="w-3.5 h-3.5" /> },
+          { id: 'monthly', label: 'Monthly Plan', icon: <CalendarDays className="w-3.5 h-3.5" /> },
+          { id: 'audit', label: 'Audit Trail', icon: <ClipboardList className="w-3.5 h-3.5" /> },
         ].map(v => (
           <button
             key={v.id}
             onClick={() => {
               setActiveView(v.id as any);
             }}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 ${
-              activeView === v.id
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 ${activeView === v.id
                 ? 'bg-cyan-500/15 text-cyan-300 border border-cyan-500/30'
                 : 'text-slate-500 hover:text-slate-200'
-            }`}
+              }`}
           >
             {v.icon}{v.label}
           </button>
@@ -1191,15 +1188,14 @@ export default function PlannerView() {
                         <div className="flex flex-wrap gap-1.5 flex-1">
                           {blocks.map(b => (
                             <div key={b.block_id}
-                              className={`px-2 py-0.5 rounded text-[9px] font-mono border ${
-                                b.block_type === 'COMBINED'
+                              className={`px-2 py-0.5 rounded text-[9px] font-mono border ${b.block_type === 'COMBINED'
                                   ? 'bg-cyan-950/40 border-cyan-500/40 text-cyan-300'
                                   : b.block_type === 'SIGNAL'
                                     ? 'bg-purple-950/40 border-purple-500/40 text-purple-300'
                                     : b.block_type === 'OHE'
                                       ? 'bg-amber-950/40 border-amber-500/40 text-amber-300'
                                       : 'bg-emerald-950/40 border-emerald-500/40 text-emerald-300'
-                              }`}
+                                }`}
                             >
                               {b.explanation?.time_window ?? '—'} · {b.block_type}
                             </div>
@@ -1231,10 +1227,10 @@ export default function PlannerView() {
           {auditStats && (
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
               {[
-                { label: 'Total Events',       value: auditStats.total_events,      color: 'text-cyan-400' },
-                { label: 'Blocks Approved',    value: auditStats.approved_blocks,   color: 'text-emerald-400' },
-                { label: 'Blocks Rejected',    value: auditStats.rejected_blocks,   color: 'text-red-400' },
-                { label: 'Assessments Run',    value: auditStats.assessments_run,   color: 'text-purple-400' },
+                { label: 'Total Events', value: auditStats.total_events, color: 'text-cyan-400' },
+                { label: 'Blocks Approved', value: auditStats.approved_blocks, color: 'text-emerald-400' },
+                { label: 'Blocks Rejected', value: auditStats.rejected_blocks, color: 'text-red-400' },
+                { label: 'Assessments Run', value: auditStats.assessments_run, color: 'text-purple-400' },
               ].map(k => (
                 <div key={k.label} className="glass-panel rounded-xl p-4 border border-slate-700/50">
                   <div className="text-[9px] font-mono uppercase tracking-widest text-slate-500 mb-1">{k.label}</div>
@@ -1288,14 +1284,13 @@ export default function PlannerView() {
                           {new Date(log.timestamp).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short' })}
                         </td>
                         <td className="px-4 py-2.5">
-                          <span className={`px-2 py-0.5 rounded-full text-[9px] font-mono font-bold border ${
-                            log.action === 'APPROVE' ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30' :
-                            log.action === 'REJECT'  ? 'bg-red-500/10 text-red-400 border-red-500/30' :
-                            log.action === 'DEPT_APPROVE' ? 'bg-cyan-500/10 text-cyan-400 border-cyan-500/30' :
-                            log.action === 'DRM_APPROVE' ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30' :
-                            log.action === 'LOCK'    ? 'bg-slate-700/80 text-slate-300 border-slate-600' :
-                            'bg-cyan-500/10 text-cyan-400 border-cyan-500/30'
-                          }`}>
+                          <span className={`px-2 py-0.5 rounded-full text-[9px] font-mono font-bold border ${log.action === 'APPROVE' ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30' :
+                              log.action === 'REJECT' ? 'bg-red-500/10 text-red-400 border-red-500/30' :
+                                log.action === 'DEPT_APPROVE' ? 'bg-cyan-500/10 text-cyan-400 border-cyan-500/30' :
+                                  log.action === 'DRM_APPROVE' ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30' :
+                                    log.action === 'LOCK' ? 'bg-slate-700/80 text-slate-300 border-slate-600' :
+                                      'bg-cyan-500/10 text-cyan-400 border-cyan-500/30'
+                            }`}>
                             {log.action}
                           </span>
                         </td>
@@ -1319,9 +1314,9 @@ export default function PlannerView() {
       {/* ── Approval Modal ── */}
       {approvalModal && createPortal(
         <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm"
-             onClick={() => setApprovalModal(null)}>
+          onClick={() => setApprovalModal(null)}>
           <div className="glass-panel rounded-2xl border border-slate-600/50 p-6 max-w-md w-full shadow-2xl"
-               onClick={e => e.stopPropagation()}>
+            onClick={e => e.stopPropagation()}>
             <div className="flex items-center gap-3 mb-5">
               {approvalModal.type === 'approve'
                 ? <div className="p-2 rounded-xl bg-emerald-500/10 border border-emerald-500/30"><ThumbsUp className="w-5 h-5 text-emerald-400" /></div>
@@ -1329,8 +1324,8 @@ export default function PlannerView() {
               }
               <div>
                 <h3 className="text-sm font-bold text-white">
-                  {approvalModal.type === 'approve' 
-                    ? `Approve Block (${approvalModal.level === 'DEPT' ? 'Department Head' : 'DRM'})` 
+                  {approvalModal.type === 'approve'
+                    ? `Approve Block (${approvalModal.level === 'DEPT' ? 'Department Head' : 'DRM'})`
                     : `Reject Block (${approvalModal.level === 'DEPT' ? 'Department Head' : 'DRM'})`}
                 </h3>
                 <div className="text-[10px] font-mono text-slate-500">{approvalModal.block.block_id}</div>
@@ -1392,11 +1387,10 @@ export default function PlannerView() {
               <button
                 onClick={submitApproval}
                 disabled={approvalLoading || !approvalInspector.trim() || (approvalModal.type === 'reject' && !approvalReason.trim())}
-                className={`flex-1 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer disabled:opacity-50 ${
-                  approvalModal.type === 'approve'
+                className={`flex-1 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer disabled:opacity-50 ${approvalModal.type === 'approve'
                     ? 'bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-400 border border-emerald-500/40'
                     : 'bg-red-500/20 hover:bg-red-500/30 text-red-400 border border-red-500/40'
-                }`}
+                  }`}
               >
                 {approvalLoading ? '…' : approvalModal.type === 'approve' ? 'Confirm Approval' : 'Confirm Rejection'}
               </button>

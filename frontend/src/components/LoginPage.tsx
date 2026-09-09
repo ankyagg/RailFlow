@@ -1,109 +1,145 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import {
-  Train,
-  Wrench,
-  Radio,
-  Zap,
-  Shield,
-  LogIn,
-  Eye,
-  EyeOff,
-  AlertCircle,
-  Sparkles,
-  User,
-  Lock,
-  ChevronRight,
+  Train, Wrench, Radio, Zap, Shield,
+  LogIn, Eye, EyeOff, AlertCircle, Sparkles, User, Lock, ChevronRight,
 } from 'lucide-react';
 
-// ---------------------------------------------------------------------------
-// Role card data for quick login
-// ---------------------------------------------------------------------------
+// ─── Role card data ────────────────────────────────────────────────────────
 interface RoleCard {
-  username: string;
-  password: string;
-  role: string;
-  label: string;
-  designation: string;
-  displayName: string;
-  icon: React.ReactNode;
-  color: string;
-  borderColor: string;
-  bgColor: string;
-  systems: string[];
+  username: string; password: string; role: string;
+  label: string; designation: string; displayName: string;
+  icon: React.ReactNode; color: string; borderColor: string;
+  bgColor: string; gradient: string; systems: string[];
+  accentHex: string;
 }
 
 const ROLE_CARDS: RoleCard[] = [
   {
-    username: 'eng_officer',
-    password: 'railflow123',
-    role: 'ENGINEERING',
-    label: 'TMS — Engineering',
-    designation: 'Sr. Section Engineer (P.Way)',
-    displayName: 'Rajesh Kumar',
-    icon: <Wrench className="w-5 h-5" />,
-    color: 'text-cyan-400',
-    borderColor: 'border-cyan-500/30 hover:border-cyan-400/60',
-    bgColor: 'bg-cyan-500/10',
-    systems: ['Dashboard', 'TMS'],
+    username: 'eng_officer', password: 'railflow123', role: 'ENGINEERING',
+    label: 'Engineering', designation: 'Sr. Section Engineer (P.Way)',
+    displayName: 'Rajesh Kumar', icon: <Wrench className="w-5 h-5" />,
+    color: 'text-cyan-400', borderColor: 'border-cyan-500/40 hover:border-cyan-300/70',
+    bgColor: 'bg-cyan-500/10', gradient: 'from-cyan-600/20 to-cyan-900/10',
+    systems: ['Dashboard', 'TMS'], accentHex: '#22d3ee',
   },
   {
-    username: 'snt_inspector',
-    password: 'railflow123',
-    role: 'S_AND_T',
-    label: 'SMMS — Signal & Telecom',
-    designation: 'Signal Inspector Grade-I',
-    displayName: 'Priya Sharma',
-    icon: <Radio className="w-5 h-5" />,
-    color: 'text-purple-400',
-    borderColor: 'border-purple-500/30 hover:border-purple-400/60',
-    bgColor: 'bg-purple-500/10',
-    systems: ['Dashboard', 'SMMS'],
+    username: 'snt_inspector', password: 'railflow123', role: 'S_AND_T',
+    label: 'Signal & Telecom', designation: 'Signal Inspector Grade-I',
+    displayName: 'Priya Sharma', icon: <Radio className="w-5 h-5" />,
+    color: 'text-purple-400', borderColor: 'border-purple-500/40 hover:border-purple-300/70',
+    bgColor: 'bg-purple-500/10', gradient: 'from-purple-600/20 to-purple-900/10',
+    systems: ['Dashboard', 'SMMS'], accentHex: '#c084fc',
   },
   {
-    username: 'trd_engineer',
-    password: 'railflow123',
-    role: 'TRACTION',
-    label: 'TDMS — Traction / OHE',
-    designation: 'Asst. Electrical Engineer (OHE)',
-    displayName: 'Amit Patil',
-    icon: <Zap className="w-5 h-5" />,
-    color: 'text-amber-400',
-    borderColor: 'border-amber-500/30 hover:border-amber-400/60',
-    bgColor: 'bg-amber-500/10',
-    systems: ['Dashboard', 'TDMS'],
+    username: 'trd_engineer', password: 'railflow123', role: 'TRACTION',
+    label: 'Traction / OHE', designation: 'Asst. Electrical Engineer (OHE)',
+    displayName: 'Amit Patil', icon: <Zap className="w-5 h-5" />,
+    color: 'text-amber-400', borderColor: 'border-amber-500/40 hover:border-amber-300/70',
+    bgColor: 'bg-amber-500/10', gradient: 'from-amber-600/20 to-amber-900/10',
+    systems: ['Dashboard', 'TDMS'], accentHex: '#fbbf24',
   },
   {
-    username: 'coa_controller',
-    password: 'railflow123',
-    role: 'COA_TRAFFIC',
-    label: 'COA — Traffic Operations',
-    designation: 'Chief Operations Manager',
-    displayName: 'Suresh Iyer',
-    icon: <Train className="w-5 h-5" />,
-    color: 'text-emerald-400',
-    borderColor: 'border-emerald-500/30 hover:border-emerald-400/60',
-    bgColor: 'bg-emerald-500/10',
-    systems: ['Dashboard', 'COA'],
+    username: 'coa_controller', password: 'railflow123', role: 'COA_TRAFFIC',
+    label: 'Traffic Operations', designation: 'Chief Operations Manager',
+    displayName: 'Suresh Iyer', icon: <Train className="w-5 h-5" />,
+    color: 'text-emerald-400', borderColor: 'border-emerald-500/40 hover:border-emerald-300/70',
+    bgColor: 'bg-emerald-500/10', gradient: 'from-emerald-600/20 to-emerald-900/10',
+    systems: ['Dashboard', 'COA'], accentHex: '#34d399',
   },
   {
-    username: 'admin',
-    password: 'admin123',
-    role: 'ADMIN',
-    label: 'DRM — Admin (All Systems)',
-    designation: 'Divisional Railway Manager',
-    displayName: 'Dr. Meera Joshi',
-    icon: <Shield className="w-5 h-5" />,
-    color: 'text-rose-400',
-    borderColor: 'border-rose-500/30 hover:border-rose-400/60',
-    bgColor: 'bg-rose-500/10',
-    systems: ['All Systems'],
+    username: 'admin', password: 'admin123', role: 'ADMIN',
+    label: 'DRM — All Systems', designation: 'Divisional Railway Manager',
+    displayName: 'Dr. Meera Joshi', icon: <Shield className="w-5 h-5" />,
+    color: 'text-rose-400', borderColor: 'border-rose-500/40 hover:border-rose-300/70',
+    bgColor: 'bg-rose-500/10', gradient: 'from-rose-600/20 to-rose-900/10',
+    systems: ['All Systems'], accentHex: '#fb7185',
   },
 ];
 
-// ---------------------------------------------------------------------------
-// Component
-// ---------------------------------------------------------------------------
+// ─── Animated train track SVG ──────────────────────────────────────────────
+function TrainTrack({ progress }: { progress: number }) {
+  const trackW = 600;
+  const trainX = -80 + (trackW + 120) * progress;
+
+  return (
+    <div className="relative w-full overflow-hidden" style={{ height: 56 }}>
+      {/* Track rails */}
+      <svg width="100%" height="56" viewBox={`0 0 ${trackW} 56`} preserveAspectRatio="none">
+        {/* Sleepers */}
+        {Array.from({ length: 24 }).map((_, i) => (
+          <rect key={i} x={i * 26} y={30} width={14} height={6}
+            rx={1} fill="rgba(100,116,139,0.5)" />
+        ))}
+        {/* Top rail */}
+        <rect x={0} y={28} width={trackW} height={3} rx={1}
+          fill="url(#railGrad)" />
+        {/* Bottom rail */}
+        <rect x={0} y={38} width={trackW} height={3} rx={1}
+          fill="url(#railGrad)" />
+        <defs>
+          <linearGradient id="railGrad" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stopColor="rgba(56,189,248,0.0)" />
+            <stop offset="20%" stopColor="rgba(56,189,248,0.9)" />
+            <stop offset="80%" stopColor="rgba(56,189,248,0.9)" />
+            <stop offset="100%" stopColor="rgba(56,189,248,0.0)" />
+          </linearGradient>
+        </defs>
+
+        {/* Locomotive */}
+        <g transform={`translate(${trainX}, 8)`}>
+          {/* Speed lines behind */}
+          {[0, 6, 12].map(dy => (
+            <line key={dy} x1={-30} y1={10 + dy} x2={-5} y2={10 + dy}
+              stroke="rgba(56,189,248,0.4)" strokeWidth={1.5}
+              strokeLinecap="round" />
+          ))}
+          {/* Body */}
+          <rect x={0} y={4} width={72} height={22} rx={4}
+            fill="#0f172a" stroke="rgba(56,189,248,0.8)" strokeWidth={1.5} />
+          {/* Cab */}
+          <rect x={48} y={0} width={24} height={26} rx={3}
+            fill="#1e293b" stroke="rgba(56,189,248,0.6)" strokeWidth={1} />
+          {/* Window */}
+          <rect x={52} y={4} width={14} height={10} rx={2}
+            fill="rgba(56,189,248,0.25)" stroke="rgba(56,189,248,0.5)" strokeWidth={1} />
+          {/* Headlight glow */}
+          <circle cx={72} cy={13} r={5} fill="rgba(250,204,21,0.9)" />
+          <circle cx={72} cy={13} r={9} fill="rgba(250,204,21,0.15)" />
+          {/* Wheels */}
+          {[10, 28, 46, 62].map(wx => (
+            <circle key={wx} cx={wx} cy={27} r={4}
+              fill="#334155" stroke="rgba(56,189,248,0.6)" strokeWidth={1.5} />
+          ))}
+          {/* Pantograph */}
+          <line x1={20} y1={4} x2={20} y2={-10}
+            stroke="rgba(56,189,248,0.6)" strokeWidth={1.5} />
+          <line x1={20} y1={-10} x2={40} y2={-10}
+            stroke="rgba(56,189,248,0.6)" strokeWidth={1.5} />
+          <line x1={40} y1={-10} x2={40} y2={4}
+            stroke="rgba(56,189,248,0.6)" strokeWidth={1.5} />
+        </g>
+      </svg>
+
+      {/* Glowing rail sheen */}
+      <div className="absolute bottom-0 left-0 right-0 h-px"
+        style={{ background: 'linear-gradient(90deg, transparent, rgba(56,189,248,0.4), transparent)' }} />
+    </div>
+  );
+}
+
+// ─── Signal light component ────────────────────────────────────────────────
+function SignalLight({ active }: { active: boolean }) {
+  return (
+    <div className="flex flex-col items-center gap-1 mr-4">
+      <div className={`w-3 h-3 rounded-full border transition-all duration-700 ${active ? 'bg-red-500 border-red-300 shadow-[0_0_8px_2px_rgba(239,68,68,0.6)]' : 'bg-red-900/40 border-red-900/40'}`} />
+      <div className={`w-3 h-3 rounded-full border transition-all duration-700 ${active ? 'bg-amber-400 border-amber-200 shadow-[0_0_8px_2px_rgba(251,191,36,0.6)]' : 'bg-amber-900/40 border-amber-900/40'}`} style={{ transitionDelay: '0.2s' }} />
+      <div className={`w-3 h-3 rounded-full border transition-all duration-700 ${active ? 'bg-emerald-400 border-emerald-200 shadow-[0_0_8px_2px_rgba(52,211,153,0.6)]' : 'bg-emerald-900/40 border-emerald-900/40'}`} style={{ transitionDelay: '0.4s' }} />
+    </div>
+  );
+}
+
+// ─── Main component ────────────────────────────────────────────────────────
 export default function LoginPage() {
   const { login, error, isLoading } = useAuth();
 
@@ -115,6 +151,24 @@ export default function LoginPage() {
   const [currentTime, setCurrentTime] = useState(
     new Date().toLocaleTimeString('en-IN', { hour12: false })
   );
+
+  // Intro animation state
+  const [phase, setPhase] = useState<'loading' | 'ready'>('loading');
+  const [trainProgress, setTrainProgress] = useState(0);
+  const [visibleCards, setVisibleCards] = useState<number[]>([]);
+  const [loadingText, setLoadingText] = useState('Initialising systems…');
+  const rafRef = useRef<number | null>(null);
+  const startRef = useRef<number | null>(null);
+  const TRAIN_DURATION = 1600; // ms
+
+  const LOADING_STEPS = [
+    'Connecting to Central Railway servers…',
+    'Loading TMS — Train Management System…',
+    'Initialising SMMS — Signal & Maintenance…',
+    'Syncing TDMS — Traction Data…',
+    'Verifying COA — Traffic Operations…',
+    'All systems operational ✓',
+  ];
 
   // Live clock
   useEffect(() => {
@@ -134,49 +188,81 @@ export default function LoginPage() {
     }
   }, [error]);
 
+  // Train animation on mount
+  useEffect(() => {
+    // Animate train across track
+    const animate = (ts: number) => {
+      if (!startRef.current) startRef.current = ts;
+      const elapsed = ts - startRef.current;
+      const p = Math.min(elapsed / TRAIN_DURATION, 1);
+      // Ease-in-out cubic
+      const eased = p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+      setTrainProgress(eased);
+      if (p < 1) {
+        rafRef.current = requestAnimationFrame(animate);
+      } else {
+        // After train finishes, start loading text cycling + reveal cards one by one
+        let step = 0;
+        const interval = setInterval(() => {
+          setLoadingText(LOADING_STEPS[step]);
+          step++;
+          if (step >= LOADING_STEPS.length) clearInterval(interval);
+        }, 280);
+
+        // Reveal each role card with staggered delay
+        ROLE_CARDS.forEach((_, i) => {
+          setTimeout(() => {
+            setVisibleCards(prev => [...prev, i]);
+            if (i === ROLE_CARDS.length - 1) {
+              setTimeout(() => setPhase('ready'), 300);
+            }
+          }, 500 + i * 220);
+        });
+      }
+    };
+    rafRef.current = requestAnimationFrame(animate);
+    return () => { if (rafRef.current) cancelAnimationFrame(rafRef.current); };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    try {
-      await login(username, password);
-    } catch {
-      // error handled in context
-    }
+    try { await login(username, password); } catch { /* handled */ }
   };
 
   const handleQuickLogin = async (card: RoleCard) => {
-    try {
-      await login(card.username, card.password);
-    } catch {
-      // error handled in context
-    }
+    try { await login(card.username, card.password); } catch { /* handled */ }
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4 relative overflow-hidden">
-      {/* Animated background grid */}
+    <div className="min-h-screen flex flex-col items-center justify-center p-4 relative overflow-hidden"
+      style={{ background: 'radial-gradient(ellipse 80% 60% at 50% 0%, rgba(14,27,57,0.9) 0%, #020617 100%)' }}>
+
+      {/* ── Background ── */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none">
-        <div
-          className="absolute inset-0 opacity-[0.03]"
+        {/* Grid */}
+        <div className="absolute inset-0 opacity-[0.03]"
           style={{
-            backgroundImage: `
-              linear-gradient(rgba(56,189,248,0.3) 1px, transparent 1px),
-              linear-gradient(90deg, rgba(56,189,248,0.3) 1px, transparent 1px)
-            `,
+            backgroundImage: `linear-gradient(rgba(56,189,248,0.3) 1px, transparent 1px),
+              linear-gradient(90deg, rgba(56,189,248,0.3) 1px, transparent 1px)`,
             backgroundSize: '60px 60px',
-          }}
-        />
-        {/* Animated glow orbs */}
+          }} />
+        {/* Glow orbs */}
         <div className="absolute top-1/4 left-1/4 w-96 h-96 rounded-full bg-cyan-500/10 blur-3xl animate-pulse" />
-        <div className="absolute bottom-1/4 right-1/4 w-80 h-80 rounded-full bg-indigo-500/10 blur-3xl animate-pulse" style={{ animationDelay: '1s' }} />
-        <div className="absolute top-1/2 right-1/3 w-64 h-64 rounded-full bg-purple-500/8 blur-3xl animate-pulse" style={{ animationDelay: '2s' }} />
+        <div className="absolute bottom-1/4 right-1/4 w-80 h-80 rounded-full bg-indigo-500/8 blur-3xl animate-pulse" style={{ animationDelay: '1s' }} />
+        <div className="absolute top-3/4 left-1/2 w-64 h-64 rounded-full bg-blue-500/6 blur-3xl animate-pulse" style={{ animationDelay: '2s' }} />
+        {/* Horizontal scan line */}
+        <div className="absolute left-0 right-0 h-px bg-gradient-to-r from-transparent via-cyan-500/20 to-transparent animate-pulse" style={{ top: '40%' }} />
       </div>
 
       <div className="relative z-10 w-full max-w-5xl">
-        {/* Header */}
-        <div className="text-center mb-8">
+
+        {/* ── Header ── */}
+        <div className="text-center mb-6">
           <div className="flex justify-center mb-4">
             <div className="relative">
-              <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-blue-600 via-cyan-500 to-indigo-500 flex items-center justify-center shadow-2xl shadow-cyan-500/30 border border-cyan-300/30">
+              <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-blue-700 via-cyan-500 to-indigo-500
+                flex items-center justify-center shadow-2xl shadow-cyan-500/30 border border-cyan-300/30">
                 <Train className="w-8 h-8 text-slate-950 stroke-[2.5]" />
               </div>
               <span className="absolute -bottom-1 -right-1 flex h-4 w-4">
@@ -201,28 +287,56 @@ export default function LoginPage() {
           </div>
         </div>
 
-        {/* Mode toggle */}
+        {/* ── Animated train track & loading strip ── */}
+        <div className="mb-6 px-2">
+          <div className="flex items-center">
+            <SignalLight active={phase === 'ready'} />
+            <div className="flex-1">
+              <TrainTrack progress={trainProgress} />
+              {/* Loading status bar */}
+              <div className="mt-1 flex items-center justify-between">
+                <span className="text-[10px] font-mono text-slate-500 truncate max-w-xs">
+                  {loadingText}
+                </span>
+                <span className="text-[10px] font-mono text-cyan-500 ml-2 shrink-0">
+                  {phase === 'ready'
+                    ? 'READY'
+                    : `${Math.round(trainProgress * 100)}%`}
+                </span>
+              </div>
+              {/* Progress bar */}
+              <div className="mt-1 h-0.5 bg-slate-800 rounded-full overflow-hidden">
+                <div
+                  className="h-full rounded-full transition-all duration-100"
+                  style={{
+                    width: phase === 'ready' ? '100%' : `${Math.round(trainProgress * 100)}%`,
+                    background: 'linear-gradient(90deg, #0891b2, #38bdf8)',
+                    boxShadow: '0 0 8px rgba(56,189,248,0.6)',
+                  }} />
+              </div>
+            </div>
+            <SignalLight active={phase === 'ready'} />
+          </div>
+        </div>
+
+        {/* ── Mode toggle ── */}
         <div className="flex justify-center mb-6">
           <div className="inline-flex rounded-xl bg-slate-900/80 border border-slate-800 p-1">
-            <button
-              onClick={() => setLoginMode('quick')}
+            <button onClick={() => setLoginMode('quick')}
               className={`px-4 py-2 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
                 loginMode === 'quick'
                   ? 'bg-cyan-500/15 text-cyan-300 border border-cyan-500/30'
                   : 'text-slate-400 hover:text-slate-200 border border-transparent'
-              }`}
-            >
+              }`}>
               <Sparkles className="w-3.5 h-3.5 inline mr-1.5" />
               Quick Role Login
             </button>
-            <button
-              onClick={() => setLoginMode('form')}
+            <button onClick={() => setLoginMode('form')}
               className={`px-4 py-2 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
                 loginMode === 'form'
                   ? 'bg-cyan-500/15 text-cyan-300 border border-cyan-500/30'
                   : 'text-slate-400 hover:text-slate-200 border border-transparent'
-              }`}
-            >
+              }`}>
               <Lock className="w-3.5 h-3.5 inline mr-1.5" />
               Manual Login
             </button>
@@ -237,53 +351,85 @@ export default function LoginPage() {
           </div>
         )}
 
-        {/* Quick Role Login */}
+        {/* ── Quick Role Login — staggered card reveal ── */}
         {loginMode === 'quick' && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 animate-in fade-in duration-300">
-            {ROLE_CARDS.map((card) => (
-              <button
-                key={card.username}
-                onClick={() => handleQuickLogin(card)}
-                disabled={isLoading}
-                className={`glass-panel glass-panel-hover p-5 rounded-2xl text-left cursor-pointer transition-all border ${card.borderColor} group disabled:opacity-50 disabled:cursor-wait`}
-              >
-                <div className={`p-3 rounded-xl ${card.bgColor} ${card.color} w-fit mb-3 group-hover:scale-110 transition-transform`}>
-                  {card.icon}
-                </div>
-                <h3 className={`text-sm font-bold text-white group-hover:${card.color} transition-colors mb-0.5`}>
-                  {card.label}
-                </h3>
-                <p className="text-[11px] text-slate-400 mb-3">{card.designation}</p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+            {ROLE_CARDS.map((card, i) => {
+              const visible = visibleCards.includes(i);
+              return (
+                <div
+                  key={card.username}
+                  style={{
+                    opacity: visible ? 1 : 0,
+                    transform: visible ? 'translateY(0) scale(1)' : 'translateY(32px) scale(0.92)',
+                    transition: 'opacity 0.45s cubic-bezier(0.16,1,0.3,1), transform 0.45s cubic-bezier(0.16,1,0.3,1)',
+                  }}>
+                  <button
+                    onClick={() => handleQuickLogin(card)}
+                    disabled={isLoading || !visible}
+                    className={`w-full glass-panel p-5 rounded-2xl text-left cursor-pointer transition-all border ${card.borderColor} group disabled:opacity-50 disabled:cursor-wait relative overflow-hidden`}
+                    style={{ background: `linear-gradient(135deg, ${card.accentHex}08, rgba(15,23,42,0.8))` }}>
 
-                <div className="space-y-1.5 pt-3 border-t border-slate-800/80">
-                  <div className="flex items-center gap-1.5 text-[10px] text-slate-500">
-                    <User className="w-3 h-3" />
-                    <span className="font-mono">{card.displayName}</span>
-                  </div>
-                  <div className="flex flex-wrap gap-1">
-                    {card.systems.map((s) => (
-                      <span
-                        key={s}
-                        className={`px-1.5 py-0.5 rounded text-[9px] font-mono font-bold ${card.bgColor} ${card.color}`}
-                      >
-                        {s}
-                      </span>
-                    ))}
-                  </div>
-                </div>
+                    {/* Subtle corner glow */}
+                    <div className="absolute top-0 right-0 w-20 h-20 rounded-full blur-2xl pointer-events-none transition-opacity opacity-0 group-hover:opacity-100"
+                      style={{ background: `${card.accentHex}20` }} />
 
-                <div className="mt-3 pt-2 border-t border-slate-800/80 flex items-center justify-end gap-1 text-xs font-semibold opacity-0 group-hover:opacity-100 transition-opacity">
-                  <span className={card.color}>Login</span>
-                  <ChevronRight className={`w-3.5 h-3.5 ${card.color}`} />
+                    {/* Sequence badge */}
+                    <div className="absolute top-2 right-2 text-[9px] font-mono text-slate-700">
+                      {String(i + 1).padStart(2, '0')}
+                    </div>
+
+                    {/* Icon */}
+                    <div className={`p-3 rounded-xl ${card.bgColor} ${card.color} w-fit mb-3 group-hover:scale-110 transition-transform`}>
+                      {card.icon}
+                    </div>
+
+                    {/* Label */}
+                    <h3 className={`text-sm font-bold text-white group-hover:${card.color} transition-colors mb-0.5`}>
+                      {card.label}
+                    </h3>
+                    <p className="text-[11px] text-slate-400 mb-3">{card.designation}</p>
+
+                    <div className="space-y-1.5 pt-3 border-t border-slate-800/80">
+                      <div className="flex items-center gap-1.5 text-[10px] text-slate-500">
+                        <User className="w-3 h-3" />
+                        <span className="font-mono">{card.displayName}</span>
+                      </div>
+                      <div className="flex flex-wrap gap-1">
+                        {card.systems.map(s => (
+                          <span key={s}
+                            className={`px-1.5 py-0.5 rounded text-[9px] font-mono font-bold ${card.bgColor} ${card.color}`}>
+                            {s}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="mt-3 pt-2 border-t border-slate-800/80 flex items-center justify-between">
+                      {/* Mini track indicator */}
+                      <div className="flex items-center gap-0.5">
+                        {[...Array(3)].map((_, d) => (
+                          <div key={d} className="w-4 h-0.5 rounded-full bg-slate-800 overflow-hidden">
+                            <div className={`h-full rounded-full ${card.bgColor} opacity-0 group-hover:opacity-100 transition-opacity`}
+                              style={{ transitionDelay: `${d * 60}ms` }} />
+                          </div>
+                        ))}
+                      </div>
+                      <div className="flex items-center gap-1 text-xs font-semibold opacity-0 group-hover:opacity-100 transition-opacity">
+                        <span className={card.color}>Enter</span>
+                        <ChevronRight className={`w-3.5 h-3.5 ${card.color}`} />
+                      </div>
+                    </div>
+                  </button>
                 </div>
-              </button>
-            ))}
+              );
+            })}
           </div>
         )}
 
-        {/* Manual Login Form */}
+        {/* ── Manual Login Form ── */}
         {loginMode === 'form' && (
-          <div className="max-w-md mx-auto animate-in fade-in duration-300">
+          <div className="max-w-md mx-auto" style={{ animation: 'fadeSlideUp 0.4s cubic-bezier(0.16,1,0.3,1)' }}>
             <div className={`glass-panel p-8 rounded-2xl border border-white/10 ${shake ? 'animate-shake' : ''}`}>
               <div className="text-center mb-6">
                 <div className="w-12 h-12 rounded-xl bg-slate-800 border border-slate-700 flex items-center justify-center mx-auto mb-3">
@@ -300,48 +446,31 @@ export default function LoginPage() {
                   </label>
                   <div className="relative">
                     <User className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
-                    <input
-                      id="login-username"
-                      type="text"
-                      value={username}
-                      onChange={(e) => setUsername(e.target.value)}
-                      placeholder="e.g. eng_officer"
-                      autoComplete="username"
-                      className="w-full pl-10 pr-4 py-3 rounded-xl bg-slate-900/80 border border-slate-800 text-white text-sm placeholder-slate-600 focus:outline-none focus:border-cyan-500/50 focus:ring-1 focus:ring-cyan-500/20 transition-all"
-                    />
+                    <input id="login-username" type="text" value={username}
+                      onChange={e => setUsername(e.target.value)}
+                      placeholder="e.g. eng_officer" autoComplete="username"
+                      className="w-full pl-10 pr-4 py-3 rounded-xl bg-slate-900/80 border border-slate-800 text-white text-sm placeholder-slate-600 focus:outline-none focus:border-cyan-500/50 focus:ring-1 focus:ring-cyan-500/20 transition-all" />
                   </div>
                 </div>
-
                 <div>
                   <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1.5">
                     Password
                   </label>
                   <div className="relative">
                     <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
-                    <input
-                      id="login-password"
-                      type={showPassword ? 'text' : 'password'}
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      placeholder="••••••••"
-                      autoComplete="current-password"
-                      className="w-full pl-10 pr-12 py-3 rounded-xl bg-slate-900/80 border border-slate-800 text-white text-sm placeholder-slate-600 focus:outline-none focus:border-cyan-500/50 focus:ring-1 focus:ring-cyan-500/20 transition-all"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300 cursor-pointer"
-                    >
+                    <input id="login-password" type={showPassword ? 'text' : 'password'}
+                      value={password} onChange={e => setPassword(e.target.value)}
+                      placeholder="••••••••" autoComplete="current-password"
+                      className="w-full pl-10 pr-12 py-3 rounded-xl bg-slate-900/80 border border-slate-800 text-white text-sm placeholder-slate-600 focus:outline-none focus:border-cyan-500/50 focus:ring-1 focus:ring-cyan-500/20 transition-all" />
+                    <button type="button" onClick={() => setShowPassword(!showPassword)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300 cursor-pointer">
                       {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                     </button>
                   </div>
                 </div>
-
-                <button
-                  type="submit"
+                <button type="submit"
                   disabled={isLoading || !username || !password}
-                  className="w-full py-3 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-slate-950 font-bold text-sm flex items-center justify-center gap-2 shadow-lg shadow-cyan-500/20 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                >
+                  className="w-full py-3 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-slate-950 font-bold text-sm flex items-center justify-center gap-2 shadow-lg shadow-cyan-500/20 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
                   {isLoading ? (
                     <>
                       <div className="w-4 h-4 border-2 border-slate-950/30 border-t-slate-950 rounded-full animate-spin" />
@@ -356,7 +485,6 @@ export default function LoginPage() {
                 </button>
               </form>
 
-              {/* Demo credentials hint */}
               <div className="mt-6 pt-4 border-t border-slate-800/80">
                 <p className="text-[10px] text-slate-500 text-center mb-2 uppercase tracking-wider font-semibold">
                   Demo Credentials
@@ -373,13 +501,20 @@ export default function LoginPage() {
           </div>
         )}
 
-        {/* Footer */}
+        {/* ── Footer ── */}
         <div className="text-center mt-8">
           <p className="text-[10px] text-slate-600 font-mono">
             RailFlow v0.1.0 • SIH 2026 PS-26027 • Role-Based Access Control
           </p>
         </div>
       </div>
+
+      <style>{`
+        @keyframes fadeSlideUp {
+          from { opacity: 0; transform: translateY(20px); }
+          to   { opacity: 1; transform: translateY(0); }
+        }
+      `}</style>
     </div>
   );
 }
