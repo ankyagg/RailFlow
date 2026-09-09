@@ -401,6 +401,25 @@ export async function downloadBlockApprovalDocument(blockId: string) {
   }
 }
 
+/** Download the same approval document content as PDF (via ReportLab backend). */
+export async function downloadBlockApprovalPdf(blockId: string) {
+  if (activeApprovalDocumentDownloads.has(blockId)) return;
+  activeApprovalDocumentDownloads.add(blockId);
+  try {
+    const res = await authFetch(`${BASE}/blocks/${blockId}/approval-document-pdf`, { method: 'POST' });
+    if (!res.ok) {
+      const error = await res.json().catch(() => ({ detail: 'PDF generation failed' }));
+      throw new Error(error.detail || 'PDF generation failed');
+    }
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a'); link.href = url; link.download = `${blockId}_approval.pdf`; link.click();
+    URL.revokeObjectURL(url);
+  } finally {
+    activeApprovalDocumentDownloads.delete(blockId);
+  }
+}
+
 export async function recordApprovalDecision(assessmentId: string, payload: Record<string, string>) {
   const res = await authFetch(`${BASE}/block-approvals/${assessmentId}/decision`, {
     method: 'POST', body: JSON.stringify(payload),

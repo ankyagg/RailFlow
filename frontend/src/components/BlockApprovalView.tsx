@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { ClipboardCheck, Download, ShieldCheck, Train, AlertTriangle, FileCheck2 } from 'lucide-react';
-import { assessBlockApproval, downloadApprovalDocument, getCorridors, recordApprovalDecision } from '../api/client';
+import { ClipboardCheck, ShieldCheck, Train, AlertTriangle, FileCheck2, FileText } from 'lucide-react';
+import { assessBlockApproval, downloadBlockApprovalPdf, getCorridors, recordApprovalDecision } from '../api/client';
 import { useAuth } from '../contexts/AuthContext';
 
 const blank = {
@@ -71,7 +71,20 @@ export default function BlockApprovalView() {
           </div>
           <div className="rounded-xl border border-amber-500/25 overflow-hidden mb-4"><div className="px-3 py-2 bg-amber-500/10 text-[10px] font-mono text-amber-300 uppercase tracking-widest">Affected trains — cost traceability</div><div className="max-h-64 overflow-y-auto divide-y divide-slate-800">{assessment.affected_trains.length ? assessment.affected_trains.map((t: any) => <div key={t.movement_id} className="p-3 text-[11px] grid grid-cols-[1fr_auto] gap-2"><div><div className="font-semibold text-white">{t.train_no} <span className="font-normal text-slate-400">{t.train_name}</span></div><div className="text-slate-500 font-mono mt-0.5">{t.scheduled_time} · {t.direction} · {t.impact_type} · {t.operational_action}</div></div><div className="font-mono text-amber-300 self-center">{t.cost_contribution.toFixed(1)}</div></div>) : <p className="p-3 text-xs text-slate-500">No cost-contributing movements were identified.</p>}</div></div>
           <p className="text-[10px] text-slate-500 mb-4">Formula: {assessment.train_cost_formula}</p>
-          <button onClick={() => downloadApprovalDocument(assessment.assessment_id, `${form.block_id}_approval.docx`).catch((e: Error) => setError(e.message))} disabled={busy || assessment.validation_status !== 'VALID'} className="px-3 py-2 rounded-lg border border-cyan-500/40 text-cyan-300 text-xs font-semibold flex gap-2 items-center"><Download className="w-4 h-4" />Generate formal DOCX</button>
+          <button
+            onClick={async () => {
+              try {
+                await downloadBlockApprovalPdf(assessment.block_id || form.block_id);
+              } catch (e: any) {
+                setError(e.message || 'PDF generation failed');
+              }
+            }}
+            disabled={busy || assessment.validation_status !== 'VALID'}
+            className="px-3 py-2 rounded-lg border border-cyan-500/40 bg-cyan-500/5 hover:bg-cyan-500/15 text-cyan-300 text-xs font-semibold flex gap-2 items-center transition-all"
+          >
+            <FileText className="w-4 h-4" />
+            Generate formal PDF
+          </button>
           <div className="mt-5 pt-4 border-t border-slate-800"><div className="text-[10px] font-mono uppercase tracking-widest text-slate-500 mb-2">3. Inspector decision</div><select value={decision} onChange={e => setDecision(e.target.value)} className="input mb-2"><option value="APPROVED">Approve</option><option value="APPROVED_WITH_CONDITIONS">Approve with conditions</option><option value="RETURNED_FOR_REVISION">Return for revision</option><option value="REJECTED">Reject</option></select><textarea value={reason} onChange={e => setReason(e.target.value)} placeholder="Decision reason or conditions" className="input min-h-16" /><button onClick={saveDecision} disabled={busy} className="mt-2 px-3 py-2 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-semibold flex items-center gap-2"><ShieldCheck className="w-4 h-4" />Record decision</button>{assessment.decision && <p className="mt-2 text-xs text-emerald-300 flex gap-1"><FileCheck2 className="w-4 h-4" />{assessment.decision.decision} by {assessment.decision.inspector}</p>}</div>
         </>}
       </section>

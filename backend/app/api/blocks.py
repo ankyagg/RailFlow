@@ -28,6 +28,7 @@ from app.db.sync import (
 from app.schemas.enums import PlannedBlockStatus
 from app.schemas.approval import BlockApprovalRequest
 from app.services.block_approval import assess_block_request, generate_approval_document
+from app.services.approval_pdf import generate_approval_pdf
 
 router = APIRouter()
 
@@ -283,6 +284,51 @@ def approval_document(block_id: str, current_user: User = Depends(get_current_us
         iter([content]),
         media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
         headers={"Content-Disposition": f'attachment; filename="{block_id}_approval.docx"'},
+    )
+
+
+@router.post("/{block_id}/approval-document-pdf",
+            summary="Generate the formal approval document as PDF")
+def approval_document_pdf(block_id: str, current_user: User = Depends(get_current_user)):
+    """
+    Same content as the DOCX approval document, served as PDF.
+    Uses ReportLab — no external tools required.
+    """
+    store = get_data_store()
+    block = _get_block(store, block_id)
+    approval = block.get("approval") or {}
+    if block.get("status") != "APPROVED" or not block.get("locked") or not approval:
+        raise HTTPException(
+            status_code=409,
+            detail="Only approved and locked blocks have an approval document."
+        )
+
+    try:
+        assessment = assess_block_request(_approval_request_from_block(block))
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    conditions = approval.get("conditions", "").strip()
+    assessment.status = "APPROVED_WITH_CONDITIONS" if conditions else "APPROVED"
+    assessment.decision = {
+        "decision": assessment.status,
+        "inspector": approval.get("inspector", "Approving authority"),
+        "reason_or_conditions": conditions or "Approved through the planner workflow.",
+        "timestamp": approval.get("approved_at", _now_iso()),
+    }
+    store.setdefault("block_approval_assessments", {})[assessment.assessment_id] = assessment
+
+    db = SessionLocal()
+    try:
+        save_assessment_to_db(db, assessment)
+    finally:
+        db.close()
+
+    content = generate_approval_pdf(assessment)
+    return StreamingResponse(
+        iter([content]),
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{block_id}_approval.pdf"'},
     )
 
 

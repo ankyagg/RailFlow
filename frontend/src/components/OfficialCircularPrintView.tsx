@@ -83,10 +83,10 @@ export default function OfficialCircularPrintView({ planResult }: Props) {
               {explanation.average_utilization_pct ?? 80}%
             </td>
             <td className="border border-black p-2 font-mono">
-              {planResult.scheduled_task_ids?.length ?? 0}
+              {(planResult as any).scheduled_task_ids?.length ?? (planResult as any).tasks_scheduled ?? 0}
             </td>
             <td className="border border-black p-2 font-mono text-amber-800">
-              {planResult.deferred_tasks?.length ?? 0}
+              {(planResult as any).deferred_tasks?.length ?? (planResult as any).deferred_task_ids?.length ?? (planResult as any).tasks_deferred ?? 0}
             </td>
           </tr>
         </tbody>

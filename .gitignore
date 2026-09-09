@@ -4,6 +4,12 @@ venv/
 env/
 .env/
 *.venv
+railflow/
+backend/railflow/
+
+# ── SQLite database runtime files ──────────────────────────────────────────
+*.db-shm
+*.db-wal
 
 # ── Python cache & compiled ────────────────────────────────────────────────
 __pycache__/

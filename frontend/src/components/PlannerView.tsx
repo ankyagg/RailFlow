@@ -5,15 +5,16 @@ import {
   TrendingUp, Sparkles, Zap, Wrench, Radio, AlertTriangle,
   CheckCircle2, XCircle, ChevronDown, ChevronUp, Activity,
   ArrowRight, Lock, Layers, Target, GitMerge, MapPin, Download,
-  ThumbsUp, ThumbsDown, ClipboardList, CalendarDays, ShieldCheck
+  ThumbsUp, ThumbsDown, ClipboardList, CalendarDays, ShieldCheck, FileText
 } from 'lucide-react';
 import {
   runSolver, compareWithBaseline, getCorridors, getLatestPlan,
-  assessBlockApproval, downloadApprovalDocument, downloadBlockApprovalDocument,
+  assessBlockApproval, downloadBlockApprovalPdf,
   approveBlock, rejectBlock, recordApprovalDecision,
-  getAuditLogs, getAuditStats, downloadScheduleDocument,
+  getAuditLogs, getAuditStats,
 } from '../api/client';
 import OfficialCircularPrintView from './OfficialCircularPrintView';
+import { exportOfficialCircularToPdf } from '../utils/pdfExport';
 import type { PlannedBlock, SolverResponse, ComparisonResponse } from '../types';
 
 // ── Constants ──────────────────────────────────────────────────────────────
@@ -346,9 +347,10 @@ function ExplainModal({ block, onClose }: { block: PlannedBlock; onClose: () => 
         prepared_by: 'AI Block Optimizer',
         source_task_ids: block.task_ids,
       });
-      await downloadApprovalDocument(assessment.assessment_id, `${block.block_id}_approval.docx`);
+      // Download the formal approval PDF from the backend (same content as DOCX)
+      await downloadBlockApprovalPdf(block.block_id);
     } catch (error: any) {
-      setDocumentError(error.message || 'Could not generate the approval document.');
+      setDocumentError(error.message || 'Could not generate the approval PDF.');
     } finally {
       setGeneratingDocument(false);
     }
@@ -666,9 +668,14 @@ export default function PlannerView() {
             inspector: approvalInspector.trim(),
             reason_or_conditions: conditions || 'Approved through the planner workflow.',
           });
-          await downloadApprovalDocument(assessment.assessment_id, `${block.block_id}_approval.docx`);
+          // Download the formal approval PDF from the backend
+          try {
+            await downloadBlockApprovalPdf(block.block_id);
+          } catch (docErr) {
+            console.error('Failed to auto-generate approval PDF after approval:', docErr);
+          }
         } catch (docErr) {
-          console.error('Failed to auto-generate BDMS document after approval:', docErr);
+          console.error('BDMS assessment failed — approval is still recorded:', docErr);
         }
 
       } else {
@@ -704,9 +711,9 @@ export default function PlannerView() {
     if (downloadingAuditDocument) return;
     setDownloadingAuditDocument(blockId);
     try {
-      await downloadBlockApprovalDocument(blockId);
+      await downloadBlockApprovalPdf(blockId);
     } catch (error) {
-      console.error('Approval document download failed:', error);
+      console.error('Approval PDF download failed:', error);
     } finally {
       setDownloadingAuditDocument(null);
     }
@@ -837,27 +844,34 @@ export default function PlannerView() {
           </button>
 
           {/* Export PDF (Official Circular Print) */}
+          {/* Export Schedule PDF */}
           <button
-            onClick={() => window.print()}
+            onClick={async () => {
+              try {
+                await exportOfficialCircularToPdf('IR_Joint_Block_Sanction.pdf');
+              } catch (e) {
+                console.error('Schedule PDF export failed:', e);
+              }
+            }}
             disabled={loading || !planResult}
-            title="Print official Indian Railways Joint Block Sanction Circular"
+            title="Export the official Joint Block Sanction Circular as PDF"
             className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-700 hover:border-slate-500 transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
           >
             <Download className="w-3.5 h-3.5" />
             Export PDF
           </button>
 
-          {/* Download Official Circular DOCX */}
+          {/* Official Circular → PDF */}
           <button
             onClick={async () => {
               try {
-                await downloadScheduleDocument();
+                await exportOfficialCircularToPdf('IR_Joint_Block_Sanction_Circular.pdf');
               } catch (e) {
-                console.error('Schedule DOCX download failed:', e);
+                console.error('Official Circular PDF export failed:', e);
               }
             }}
             disabled={loading || !planResult}
-            title="Download formal Joint Block Sanction Bulletin as .docx (Word)"
+            title="Export formal Joint Block Sanction Bulletin as PDF"
             className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-emerald-300 border border-emerald-600/40 hover:border-emerald-400/60 transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
           >
             <ClipboardList className="w-3.5 h-3.5" />
@@ -1298,8 +1312,16 @@ export default function PlannerView() {
                         <td className="px-4 py-2.5 text-slate-300">{log.actor}</td>
                         <td className="px-4 py-2.5 text-slate-400 max-w-xs truncate">{log.reason || '—'}</td>
                         <td className="px-4 py-2.5">
-                          {log.action === 'APPROVE' ? <button onClick={() => downloadAuditDocument(log.entity_id)} disabled={downloadingAuditDocument !== null}
-                            className="text-[10px] font-mono text-cyan-300 hover:text-cyan-100 underline cursor-pointer disabled:opacity-50 disabled:cursor-wait">{downloadingAuditDocument === log.entity_id ? 'Preparing…' : 'Download DOCX'}</button> : <span className="text-slate-600">—</span>}
+                          {log.action === 'APPROVE' ? (
+                            <button
+                              onClick={() => downloadAuditDocument(log.entity_id)}
+                              disabled={downloadingAuditDocument !== null}
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[10px] font-mono font-semibold bg-cyan-500/10 text-cyan-300 border border-cyan-500/30 hover:bg-cyan-500/20 hover:text-cyan-100 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-wait"
+                            >
+                              <FileText className="w-3 h-3" />
+                              {downloadingAuditDocument === log.entity_id ? 'Generating…' : 'Export PDF'}
+                            </button>
+                          ) : <span className="text-slate-600">—</span>}
                         </td>
                       </tr>
                     ))}
@@ -1403,8 +1425,7 @@ export default function PlannerView() {
         <ExplainModal block={explainBlock} onClose={() => setExplainBlock(null)} />
       )}
 
-      {/* Official Railway Circular — invisible in UI; rendered to document.body so
-          print CSS hiding <main> does not suppress it */}
+      {/* Official Railway Circular — invisible in UI; captured by pdfExport for PDF generation */}
       {planResult && createPortal(
         <OfficialCircularPrintView planResult={planResult} />,
         document.body

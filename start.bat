@@ -10,7 +10,7 @@ echo.
 set ROOT_DIR=%~dp0
 
 echo [1/2] Starting FastAPI Backend Server (Port 8000)...
-start "RailFlow - Backend API (FastAPI)" cmd /k "cd /d "%ROOT_DIR%backend" && (if exist .venv\Scripts\activate.bat call .venv\Scripts\activate.bat) && (if exist venv\Scripts\activate.bat call venv\Scripts\activate.bat) && python -m uvicorn app.main:app --reload --port 8000"
+start "RailFlow - Backend API (FastAPI)" cmd /k "cd /d "%ROOT_DIR%backend" && (if exist railflow\Scripts\activate.bat call railflow\Scripts\activate.bat) && (if exist .venv\Scripts\activate.bat call .venv\Scripts\activate.bat) && (if exist venv\Scripts\activate.bat call venv\Scripts\activate.bat) && python -m uvicorn app.main:app --reload --port 8000"
 
 echo [2/2] Starting React Frontend Dev Server (Vite)...
 start "RailFlow - Frontend (React + Vite)" cmd /k "cd /d "%ROOT_DIR%frontend" && npm run dev"
