@@ -1,9 +1,13 @@
 """
 Solver API — triggers the CP-SAT weekly planner and returns the optimized plan.
+
+Every run is persisted to planning_runs table with its full result snapshot
+so the frontend can reload the last plan without re-running the solver.
 """
 
 import logging
-from datetime import date
+import uuid
+from datetime import date, datetime, timezone
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -11,6 +15,8 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from app.api.data import get_data_store
 from app.auth.jwt_handler import get_current_user
 from app.auth.models import User, UserRole
+from app.db.database import SessionLocal
+from app.db.sync import save_planning_run_to_db, get_latest_planning_run
 from app.domain.baseline import compare_plans, run_departmental_baseline
 from app.domain.solver import SolverResult, prepare_solver_input, solve_weekly_plan
 from app.schemas.block import PlannedBlock
@@ -20,21 +26,20 @@ router = APIRouter()
 
 
 def _get_locked_blocks(store: dict) -> list:
-    """
-    Extract all APPROVED or ACTIVE locked blocks from the store and
-    convert them to PlannedBlock Pydantic objects so the solver can
-    protect them as hard constraints.
-    """
+    """Return all APPROVED/ACTIVE/locked blocks as PlannedBlock objects."""
     locked = []
     for block_dict in store.get("planned_blocks", {}).values():
-        status = block_dict.get("status", "")
-        is_locked = block_dict.get("locked", False)
-        if is_locked or status in ("APPROVED", "ACTIVE"):
+        if block_dict.get("locked") or block_dict.get("status") in ("APPROVED", "ACTIVE"):
             try:
                 locked.append(PlannedBlock(**block_dict))
             except Exception as e:
-                logger.warning(f"[Solver] Could not parse locked block {block_dict.get('block_id')}: {e}")
+                logger.warning(f"[Solver] Could not parse locked block "
+                               f"{block_dict.get('block_id')}: {e}")
     return locked
+
+
+def _run_id() -> str:
+    return f"RUN-{uuid.uuid4().hex[:12].upper()}"
 
 
 @router.post("/", summary="Run CP-SAT weekly block planner")
@@ -42,12 +47,14 @@ def run_solver(
     planning_week_start: Optional[date] = Query(None),
     max_time_seconds: int = Query(30, ge=5, le=120),
     planning_days: int = Query(7, ge=7, le=30),
+    trigger: str = Query("MANUAL", description="MANUAL | EVENT | REOPTIMIZE"),
     current_user: User = Depends(get_current_user),
 ):
     """
-    Run the CP-SAT optimizer. Approved/locked blocks are automatically
-    protected as hard constraints — the solver cannot overwrite them.
-    Requires ADMIN or COA_TRAFFIC role.
+    Run the CP-SAT optimizer.
+    - Approved/locked blocks are hard constraints — cannot be overwritten.
+    - Every run is persisted to planning_runs with a full result snapshot.
+    - GET /api/solve/latest returns the last persisted plan without re-running.
     """
     if current_user.role not in (UserRole.ADMIN, UserRole.COA_TRAFFIC):
         raise HTTPException(
@@ -56,12 +63,33 @@ def run_solver(
         )
     store = get_data_store()
     if not store:
-        raise HTTPException(status_code=404, detail="No data loaded. Call POST /api/data/generate first.")
+        raise HTTPException(status_code=404, detail="No data loaded.")
 
-    # Collect approved/locked blocks so the solver treats them as fixed
+    run_id   = _run_id()
+    plan_id  = f"PLAN-{run_id}"
+    started  = datetime.now(timezone.utc)
+
+    # ── Persist a RUNNING record immediately ──────────────────────────────
+    db = SessionLocal()
+    try:
+        save_planning_run_to_db(db, {
+            "run_id":               run_id,
+            "plan_id":              plan_id,
+            "planning_horizon":     "WEEKLY" if planning_days <= 7 else "MONTHLY",
+            "trigger":              trigger,
+            "triggered_by":         current_user.display_name,
+            "planning_week_start":  planning_week_start.isoformat() if planning_week_start else None,
+            "planning_days":        planning_days,
+            "started_at":           started.isoformat(),
+            "status":               "RUNNING",
+        })
+    finally:
+        db.close()
+
+    # ── Solve ─────────────────────────────────────────────────────────────
     locked_blocks = _get_locked_blocks(store)
     if locked_blocks:
-        logger.info(f"[Solver] Protecting {len(locked_blocks)} approved/locked blocks as hard constraints.")
+        logger.info(f"[Solver] {run_id}: protecting {len(locked_blocks)} locked blocks.")
 
     solver_input = prepare_solver_input(
         store,
@@ -70,26 +98,135 @@ def run_solver(
         planning_days=planning_days,
     )
     result: SolverResult = solve_weekly_plan(solver_input, max_time_seconds)
-
-    # Persist new blocks to the registry — surface errors instead of hiding them
-    if result.planned_blocks:
-        from app.api.blocks import store_blocks, StoreBlocksRequest
-        try:
-            store_blocks(StoreBlocksRequest(
-                blocks=[b.model_dump() for b in result.planned_blocks],
-                plan_id=result.planned_blocks[0].plan_id if result.planned_blocks else "",
-                actor=f"CP-SAT Solver (by {current_user.display_name})",
-            ), current_user=current_user)
-        except Exception as e:
-            logger.exception("[Solver] Block persistence failed; suppressing executable plan response")
-            raise HTTPException(
-                status_code=500,
-                detail="Planning completed but plan persistence failed. No executable plan was returned; retry after resolving storage.",
-            ) from e
+    completed = datetime.now(timezone.utc)
+    wall_secs = (completed - started).total_seconds()
 
     result_dict = result.to_dict()
     result_dict["locked_blocks_protected"] = len(locked_blocks)
+    result_dict["run_id"]  = run_id
+    result_dict["plan_id"] = plan_id
+
+    # ── Persist new blocks ────────────────────────────────────────────────
+    persistence_error = None
+    if result.planned_blocks:
+        from app.api.blocks import _persist_blocks
+        try:
+            _persist_blocks(
+                blocks=[b.model_dump() for b in result.planned_blocks],
+                plan_id=plan_id,
+                actor=f"CP-SAT ({current_user.display_name})",
+            )
+        except Exception as e:
+            persistence_error = str(e)
+            logger.error(f"[Solver] {run_id}: block persistence failed — {e}")
+
+    # ── Update planning_runs with final result ────────────────────────────
+    solver_status = getattr(result, "status", "FEASIBLE")
+    # Map SolverResult status string to our enum
+    status_map = {
+        "OPTIMAL": "OPTIMAL", "FEASIBLE": "FEASIBLE",
+        "INFEASIBLE": "INFEASIBLE", "TIMEOUT": "FEASIBLE",
+        "FAILED": "FAILED",
+    }
+    db_status = status_map.get(str(solver_status).upper(), "FEASIBLE")
+    if persistence_error:
+        db_status = "FAILED"
+
+    # Build a compact snapshot — strip movements to keep JSON small
+    snapshot = {k: v for k, v in result_dict.items() if k != "movements"}
+
+    db = SessionLocal()
+    try:
+        save_planning_run_to_db(db, {
+            "run_id":                  run_id,
+            "plan_id":                 plan_id,
+            "planning_horizon":        "WEEKLY" if planning_days <= 7 else "MONTHLY",
+            "trigger":                 trigger,
+            "triggered_by":            current_user.display_name,
+            "planning_week_start":     planning_week_start.isoformat() if planning_week_start else None,
+            "planning_days":           planning_days,
+            "started_at":              started.isoformat(),
+            "completed_at":            completed.isoformat(),
+            "status":                  db_status,
+            "objective_value":         getattr(result, "objective_value", None),
+            "tasks_considered":        len(solver_input.tasks) if hasattr(solver_input, "tasks") else 0,
+            "tasks_scheduled":         getattr(result, "tasks_scheduled", len(result.planned_blocks)),
+            "tasks_deferred":          getattr(result, "tasks_deferred", 0),
+            "blocks_produced":         len(result.planned_blocks),
+            "locked_blocks_protected": len(locked_blocks),
+            "solver_wall_seconds":     wall_secs,
+            "result_snapshot":         snapshot,
+        })
+    finally:
+        db.close()
+
+    if persistence_error:
+        result_dict["persistence_warning"] = (
+            f"Plan computed but block registry write failed: {persistence_error}"
+        )
+
     return result_dict
+
+
+@router.get("/latest", summary="Get the last persisted plan without re-running")
+def get_latest_plan(current_user: User = Depends(get_current_user)):
+    """
+    Returns the most recent OPTIMAL/FEASIBLE plan from planning_runs.
+    The frontend uses this on tab open/refresh instead of re-running the solver.
+    Returns 404 if no plan has been run yet.
+    """
+    db = SessionLocal()
+    try:
+        run = get_latest_planning_run(db)
+    finally:
+        db.close()
+
+    if not run:
+        raise HTTPException(
+            status_code=404,
+            detail="No completed plan found. Run the optimizer first."
+        )
+    return run
+
+
+@router.get("/history", summary="List all planning runs")
+def list_planning_runs(
+    limit: int = Query(20, ge=1, le=100),
+    current_user: User = Depends(get_current_user),
+):
+    """Return the N most recent planning runs (metadata only, no snapshot)."""
+    from app.db.models import PlanningRunModel
+    db = SessionLocal()
+    try:
+        records = (
+            db.query(PlanningRunModel)
+            .order_by(PlanningRunModel.started_at.desc())
+            .limit(limit)
+            .all()
+        )
+        return {
+            "count": len(records),
+            "runs": [
+                {
+                    "run_id":               r.run_id,
+                    "plan_id":              r.plan_id,
+                    "trigger":              r.trigger,
+                    "triggered_by":         r.triggered_by,
+                    "planning_horizon":     r.planning_horizon,
+                    "planning_week_start":  r.planning_week_start.isoformat() if r.planning_week_start else None,
+                    "started_at":           r.started_at.isoformat() if r.started_at else None,
+                    "completed_at":         r.completed_at.isoformat() if r.completed_at else None,
+                    "status":               r.status,
+                    "blocks_produced":      r.blocks_produced,
+                    "tasks_scheduled":      r.tasks_scheduled,
+                    "locked_blocks_protected": r.locked_blocks_protected,
+                    "solver_wall_seconds":  r.solver_wall_seconds,
+                }
+                for r in records
+            ],
+        }
+    finally:
+        db.close()
 
 
 @router.post("/compare", summary="Compare CP-SAT vs Departmental Baseline")
@@ -106,20 +243,20 @@ def compare_with_baseline(
         raise HTTPException(status_code=404, detail="No data loaded.")
 
     locked_blocks = _get_locked_blocks(store)
-    solver_input = prepare_solver_input(store, planning_week_start, locked_blocks=locked_blocks)
-    cpsat_result: SolverResult = solve_weekly_plan(solver_input, max_time_seconds)
-    baseline_result = run_departmental_baseline(solver_input)
-    comparison = compare_plans(baseline_result, cpsat_result)
+    solver_input  = prepare_solver_input(store, planning_week_start, locked_blocks=locked_blocks)
+    cpsat_result  = solve_weekly_plan(solver_input, max_time_seconds)
+    baseline      = run_departmental_baseline(solver_input)
+    comparison    = compare_plans(baseline, cpsat_result)
 
     return {
-        "comparison": comparison,
-        "cpsat_plan": cpsat_result.to_dict(),
+        "comparison":   comparison,
+        "cpsat_plan":   cpsat_result.to_dict(),
         "locked_blocks_protected": len(locked_blocks),
         "baseline_summary": {
-            "total_blocks": baseline_result.total_blocks_count,
-            "tasks_scheduled": baseline_result.tasks_scheduled,
-            "total_possession_minutes": baseline_result.total_possession_minutes,
-            "total_train_conflict_cost": baseline_result.total_train_conflict_cost,
+            "total_blocks":              baseline.total_blocks_count,
+            "tasks_scheduled":           baseline.tasks_scheduled,
+            "total_possession_minutes":  baseline.total_possession_minutes,
+            "total_train_conflict_cost": baseline.total_train_conflict_cost,
         },
     }
 
@@ -129,9 +266,9 @@ def solver_status():
     """Check that the CP-SAT solver is available."""
     try:
         from ortools.sat.python import cp_model
-        model = cp_model.CpModel()
-        model.new_bool_var("test")
-        cp_model.CpSolver().solve(model)
+        m = cp_model.CpModel()
+        m.new_bool_var("test")
+        cp_model.CpSolver().solve(m)
         return {"status": "ok", "solver": "Google OR-Tools CP-SAT", "version": "9.10"}
     except Exception as e:
         return {"status": "error", "message": str(e)}

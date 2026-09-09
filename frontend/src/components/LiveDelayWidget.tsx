@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Clock, AlertTriangle, Radio } from 'lucide-react';
 import { BASE } from '../api/client';
 
@@ -12,24 +12,27 @@ interface DelayedTrain {
 export default function LiveDelayWidget() {
   const [delays, setDelays] = useState<DelayedTrain[]>([]);
   const [loading, setLoading] = useState(true);
+  const initialFetchStarted = useRef(false);
+
+  const fetchDelays = useCallback(async () => {
+    try {
+      const res = await fetch(`${BASE}/trains/live/delays`);
+      if (!res.ok) throw new Error('Failed to fetch delays');
+      const data = await res.json();
+      setDelays(data.delayed || []);
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
-    async function fetchDelays() {
-      try {
-        const res = await fetch(`${BASE}/trains/live/delays`);
-        if (!res.ok) throw new Error('Failed to fetch delays');
-        const data = await res.json();
-        setDelays(data.delayed || []);
-      } catch (e) {
-        console.error(e);
-      } finally {
-        setLoading(false);
-      }
-    }
-    fetchDelays();
-    const interval = setInterval(fetchDelays, 60000); // refresh every minute
-    return () => clearInterval(interval);
-  }, []);
+    // Avoid Strict Mode's development-only duplicate initial request.
+    if (initialFetchStarted.current) return;
+    initialFetchStarted.current = true;
+    void fetchDelays();
+  }, [fetchDelays]);
 
   if (loading) {
     return (

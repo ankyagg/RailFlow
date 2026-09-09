@@ -10,7 +10,7 @@
  * Pure SVG — no tiles, no Leaflet, always crisp.
  */
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { RefreshCw, X } from 'lucide-react';
 import { getCorridors } from '../api/client';
 import type { CorridorSegment, UrgencyLevel } from '../types';
@@ -152,6 +152,7 @@ export default function MaharashtraNetworkMap({ height = '520px', onNodeSelect }
   const [corridors, setCorridors] = useState<CorridorSegment[]>([]);
   const [loading,   setLoading]   = useState(true);
   const [selected,  setSelected]  = useState<string | null>(null);
+  const initialLoadStarted = useRef(false);
   const pulse = usePulse();
 
   const load = async () => {
@@ -159,7 +160,13 @@ export default function MaharashtraNetworkMap({ height = '520px', onNodeSelect }
     try { const d = await getCorridors().catch(() => ({ corridors: [] })); setCorridors((d.corridors as unknown as CorridorSegment[]) || []); }
     finally { setLoading(false); }
   };
-  useEffect(() => { load(); }, []);
+  useEffect(() => {
+    // React Strict Mode replays mount effects in development. Keep its checks
+    // without issuing a second identical corridor request.
+    if (initialLoadStarted.current) return;
+    initialLoadStarted.current = true;
+    void load();
+  }, []);
 
   const nodeUrgency = (code: string): UrgencyLevel => {
     const rel = corridors.filter(c => c.from_code === code || c.to_code === code);

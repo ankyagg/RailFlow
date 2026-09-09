@@ -206,19 +206,27 @@ class PlannedBlockModel(Base):
 class PlanningRunModel(Base):
     __tablename__ = "planning_runs"
 
-    run_id = Column(String(64), primary_key=True, index=True)
-    plan_id = Column(String(64), nullable=False, index=True)
-    planning_horizon = Column(String(32), default="WEEKLY")
-    data_version = Column(String(64), nullable=True)
-    configuration_version = Column(String(64), nullable=True)
-    solver_version = Column(String(64), nullable=True)
-    started_at = Column(DateTime, default=datetime.utcnow)
-    completed_at = Column(DateTime, nullable=True)
-    status = Column(String(32), default="RUNNING")
-    objective_value = Column(Float, nullable=True)
-    tasks_considered = Column(Integer, default=0)
-    tasks_scheduled = Column(Integer, default=0)
-    tasks_deferred = Column(Integer, default=0)
+    run_id               = Column(String(64),  primary_key=True, index=True)
+    plan_id              = Column(String(64),  nullable=False, index=True)
+    planning_horizon     = Column(String(32),  default="WEEKLY")
+    trigger              = Column(String(32),  default="MANUAL")   # MANUAL | EVENT | REOPTIMIZE
+    triggered_by         = Column(String(64),  nullable=True)       # actor / event_id
+    planning_week_start  = Column(Date,        nullable=True)
+    planning_days        = Column(Integer,     default=7)
+    data_version         = Column(String(64),  nullable=True)
+    solver_version       = Column(String(64),  nullable=True)
+    started_at           = Column(DateTime,    default=datetime.utcnow, index=True)
+    completed_at         = Column(DateTime,    nullable=True)
+    status               = Column(String(32),  default="RUNNING")   # RUNNING | OPTIMAL | FEASIBLE | INFEASIBLE | FAILED
+    objective_value      = Column(Float,       nullable=True)
+    tasks_considered     = Column(Integer,     default=0)
+    tasks_scheduled      = Column(Integer,     default=0)
+    tasks_deferred       = Column(Integer,     default=0)
+    blocks_produced      = Column(Integer,     default=0)
+    locked_blocks_protected = Column(Integer,  default=0)
+    solver_wall_seconds  = Column(Float,       nullable=True)
+    # Full result snapshot so the UI can reload the last plan without re-running
+    result_snapshot      = Column(JSON,        nullable=True)
 
 
 class AuditLogModel(Base):

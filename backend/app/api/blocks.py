@@ -167,39 +167,46 @@ def _approval_request_from_block(block: dict) -> BlockApprovalRequest:
 
 # ── Endpoints ──────────────────────────────────────────────────────────────
 
-@router.post("/", summary="Store planned blocks from solver output")
-def store_blocks(request: StoreBlocksRequest,
-                 current_user: User = Depends(get_current_user)):
-    """Persist solver output blocks into the registry. Requires authentication."""
+def _persist_blocks(blocks: list, plan_id: str, actor: str) -> list:
+    """
+    Core block-persistence logic — callable directly (not via HTTP).
+    Used by the solver to persist its output without going through the
+    HTTP endpoint (which requires current_user dependency injection).
+    Returns list of stored block_ids.
+    """
     store = get_data_store()
     registry = store.setdefault("planned_blocks", {})
-
     stored = []
     db = SessionLocal()
     try:
-        for b in request.blocks:
+        for b in blocks:
             block_id = b.get("block_id", f"BLK-{uuid.uuid4().hex[:8].upper()}")
-            # Preserve existing approval status if block already registered
             existing = registry.get(block_id, {})
             entry = {
                 **b,
-                "block_id": block_id,
-                "status": existing.get("status", "PROPOSED"),
-                "locked": existing.get("locked", False),
-                "approval": existing.get("approval", None),
+                "block_id":  block_id,
+                "status":    existing.get("status",   "PROPOSED"),
+                "locked":    existing.get("locked",   False),
+                "approval":  existing.get("approval", None),
                 "rejection": existing.get("rejection", None),
                 "stored_at": existing.get("stored_at", _now_iso()),
             }
             registry[block_id] = entry
             save_planned_block_to_db(db, entry)
             stored.append(block_id)
-
             if not existing:
-                _audit(store, "STORE", block_id, request.actor, None,
+                _audit(store, "STORE", block_id, actor, None,
                        {"status": "PROPOSED"}, "Block stored from solver output")
     finally:
         db.close()
+    return stored
 
+
+@router.post("/", summary="Store planned blocks from solver output")
+def store_blocks(request: StoreBlocksRequest,
+                 current_user: User = Depends(get_current_user)):
+    """Persist solver output blocks into the registry. Requires authentication."""
+    stored = _persist_blocks(request.blocks, request.plan_id, request.actor)
     return {"stored": len(stored), "block_ids": stored}
 
 

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, lazy, Suspense } from 'react';
+import React, { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import './App.css';
 import { generateData, getTaskSummary } from './api/client';
 import type { DepartmentSummary } from './types';
@@ -133,6 +133,7 @@ function App() {
   const [activeTab, setActiveTab] = useState<Tab>('dashboard');
   const [loading, setLoading] = useState(false);
   const [summary, setSummary] = useState<Record<string, DepartmentSummary> | null>(null);
+  const hasLoadedDashboardData = useRef(false);
   const [currentTime, setCurrentTime] = useState(
     new Date().toLocaleTimeString('en-IN', { hour12: false })
   );
@@ -160,7 +161,18 @@ function App() {
     setLoading(false);
   };
 
-  useEffect(() => { loadData(); }, []);
+  useEffect(() => {
+    // A fresh page always starts at login. Load protected data only after a
+    // successful login has supplied a JWT.
+    if (authLoading) return;
+    if (!isAuthenticated) {
+      hasLoadedDashboardData.current = false;
+      return;
+    }
+    if (hasLoadedDashboardData.current) return;
+    hasLoadedDashboardData.current = true;
+    void loadData();
+  }, [authLoading, isAuthenticated]);
 
   const tabs: TabItem[] = [
     { id: 'dashboard', label: 'Operations Matrix', icon: <Activity className="w-4 h-4" />, color: 'cyan' },

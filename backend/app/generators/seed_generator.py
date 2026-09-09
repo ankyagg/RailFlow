@@ -295,29 +295,48 @@ class SeedGenerator:
             (Department.TRACTION, "OHE Lineman", ["ohe_maintenance", "contact_wire", "isolator"], 8),
             (Department.TRACTION, "OHE Cable Gang", ["feeder_cable", "earthing"], 6),
         ]
-        depots = ["Borivali Depot", "Panvel Depot", "Kudal Depot", "Miraj Depot", "Karad Depot"]
+        # Keep the original 18 IDs stable, then add a second shift/depot pool.
+        # Stable source IDs are required for reproducible plans and upgrades.
+        legacy_depots = ["Borivali Depot", "Panvel Depot", "Kudal Depot"]
+        expansion_depots = ["Miraj Depot", "Karad Depot"]
+        night_shift_depots = ["Borivali Night Shift", "Panvel Night Shift"]
         idx = 1
-        for dept, crew_type, skills, size in templates:
-            for depot in depots[:3]:  # 3 depots per crew type
-                crew_id = f"CRW-{idx:03d}"
-                crews.append(Crew(
-                    crew_id=crew_id,
-                    department=dept,
-                    crew_type=crew_type,
-                    skill_tags=skills,
-                    crew_size=size,
-                    home_location=depot,
-                ))
-                # Available 06:00 – 18:00 on each day of the planning week
-                for day_offset in range(7):
-                    d = self.base_date + timedelta(days=day_offset)
-                    avail.append(CrewAvailability(
+        for depot_pool, is_night_shift in (
+            (legacy_depots, False),
+            (expansion_depots, False),
+            (night_shift_depots, True),
+        ):
+            for dept, crew_type, skills, size in templates:
+                for depot in depot_pool:
+                    crew_id = f"CRW-{idx:03d}"
+                    crews.append(Crew(
                         crew_id=crew_id,
-                        available_from=datetime.combine(d, datetime.min.time().replace(hour=6)),
-                        available_to=datetime.combine(d, datetime.min.time().replace(hour=18)),
-                        status="AVAILABLE",
+                        department=dept,
+                        crew_type=crew_type,
+                        skill_tags=skills,
+                        crew_size=size,
+                        home_location=depot,
                     ))
-                idx += 1
+                    # Day crews work 06:00–18:00. Dedicated night crews cover
+                    # the traffic-light 18:00–06:00 possession windows.
+                    day_offsets = range(-1, 7) if is_night_shift else range(7)
+                    for day_offset in day_offsets:
+                        d = self.base_date + timedelta(days=day_offset)
+                        available_from = datetime.combine(
+                            d,
+                            datetime.min.time().replace(hour=18 if is_night_shift else 6),
+                        )
+                        available_to = datetime.combine(
+                            d + timedelta(days=1) if is_night_shift else d,
+                            datetime.min.time().replace(hour=6 if is_night_shift else 18),
+                        )
+                        avail.append(CrewAvailability(
+                            crew_id=crew_id,
+                            available_from=available_from,
+                            available_to=available_to,
+                            status="AVAILABLE",
+                        ))
+                    idx += 1
         return crews, avail
 
     # ------------------------------------------------------------------

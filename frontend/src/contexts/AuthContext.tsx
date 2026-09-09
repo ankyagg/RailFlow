@@ -1,4 +1,5 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useCallback } from 'react';
+import { setAuthToken } from '../api/client';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -24,34 +25,14 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-const TOKEN_KEY = 'railflow_token';
-const USER_KEY = 'railflow_user';
-
 // ---------------------------------------------------------------------------
 // Provider
 // ---------------------------------------------------------------------------
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [token, setToken] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  // Restore session on mount
-  useEffect(() => {
-    const savedToken = localStorage.getItem(TOKEN_KEY);
-    const savedUser = localStorage.getItem(USER_KEY);
-    if (savedToken && savedUser) {
-      try {
-        const parsed = JSON.parse(savedUser) as AuthUser;
-        setToken(savedToken);
-        setUser(parsed);
-      } catch {
-        localStorage.removeItem(TOKEN_KEY);
-        localStorage.removeItem(USER_KEY);
-      }
-    }
-    setIsLoading(false);
-  }, []);
 
   const login = useCallback(async (username: string, password: string) => {
     setError(null);
@@ -69,10 +50,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
 
       const data = await res.json();
+      if (typeof data.access_token !== 'string' || !data.user) {
+        throw new Error('Login response did not include a valid session.');
+      }
+      setAuthToken(data.access_token);
       setToken(data.access_token);
       setUser(data.user);
-      localStorage.setItem(TOKEN_KEY, data.access_token);
-      localStorage.setItem(USER_KEY, JSON.stringify(data.user));
     } catch (e: any) {
       setError(e.message || 'Login failed');
       throw e;
@@ -82,11 +65,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const logout = useCallback(() => {
+    setAuthToken(null);
     setToken(null);
     setUser(null);
     setError(null);
-    localStorage.removeItem(TOKEN_KEY);
-    localStorage.removeItem(USER_KEY);
   }, []);
 
   return (

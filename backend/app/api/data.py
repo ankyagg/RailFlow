@@ -11,7 +11,11 @@ from app.generators.seed_generator import SeedGenerator
 from app.auth.jwt_handler import get_current_user
 from app.auth.models import User, UserRole
 from app.db.database import SessionLocal
-from app.db.sync import save_generated_data_to_db, load_dataset_from_db
+from app.db.sync import (
+    backfill_legacy_synthetic_resource_availability,
+    load_dataset_from_db,
+    save_generated_data_to_db,
+)
 
 router = APIRouter()
 
@@ -139,6 +143,10 @@ def get_data_store() -> dict:
     if not _data_store:
         db = SessionLocal()
         try:
+            # A legacy seed revision persisted resource identities without the
+            # deterministic synthetic availability rows. Repair only that
+            # exact known state; never infer availability for other data.
+            backfill_legacy_synthetic_resource_availability(db)
             loaded = load_dataset_from_db(db)
             if loaded.get("tasks"):
                 _data_store = loaded

@@ -8,7 +8,7 @@ import {
   ThumbsUp, ThumbsDown, ClipboardList, CalendarDays, ShieldCheck
 } from 'lucide-react';
 import {
-  runSolver, compareWithBaseline, getCorridors,
+  runSolver, compareWithBaseline, getCorridors, getLatestPlan,
   assessBlockApproval, downloadApprovalDocument, downloadBlockApprovalDocument,
   approveBlock, rejectBlock, recordApprovalDecision,
   getAuditLogs, getAuditStats,
@@ -540,6 +540,26 @@ export default function PlannerView() {
   }, []);
   const [maxSolveTime, setMaxSolveTime] = useState(15);
   const [planResult, setPlanResult] = useState<SolverResponse | null>(null);
+  const [latestRunMeta, setLatestRunMeta] = useState<{ run_id: string; completed_at: string; trigger: string; blocks_produced: number; locked_blocks_protected: number } | null>(null);
+
+  // On mount — load the last persisted plan from DB, never auto-run the solver
+  useEffect(() => {
+    getLatestPlan()
+      .then((run) => {
+        if (run && run.result_snapshot) {
+          setPlanResult(run.result_snapshot as SolverResponse);
+          setLatestRunMeta({
+            run_id: run.run_id,
+            completed_at: run.completed_at,
+            trigger: run.trigger,
+            blocks_produced: run.blocks_produced,
+            locked_blocks_protected: run.locked_blocks_protected,
+          });
+        }
+      })
+      .catch(() => {}); // 404 = no plan yet, silently ignore
+  }, []);
+
   const [comparisonResult, setComparisonResult] = useState<ComparisonResponse | null>(null);
   const [explainBlock, setExplainBlock] = useState<PlannedBlock | null>(null);
   const [activeView, setActiveView] = useState<'schedule' | 'comparison' | 'deferred' | 'audit' | 'monthly'>('schedule');
@@ -559,8 +579,6 @@ export default function PlannerView() {
   // Monthly
   const [monthlyResult, setMonthlyResult] = useState<SolverResponse | null>(null);
   const [monthlyLoading, setMonthlyLoading] = useState(false);
-
-  useEffect(() => { handleRunSolver(); }, []);
 
   const handleRunSolver = async () => {
     setLoading(true);
@@ -897,7 +915,9 @@ export default function PlannerView() {
         <div className="space-y-5">
           {Object.keys(blocksByDate).length === 0 && !loading ? (
             <div className="glass-panel p-12 text-center rounded-2xl text-slate-500 border border-slate-800">
-              {selectedCorridor !== 'ALL' ? 'No blocks for selected corridor.' : 'Run the optimizer to generate a plan.'}
+              {selectedCorridor !== 'ALL'
+                ? 'No blocks for selected corridor.'
+                : 'Run the optimizer when you are ready. Operational events trigger protected re-planning automatically.'}
             </div>
           ) : (
             Object.entries(blocksByDate).map(([dayDate, blocks]) => {

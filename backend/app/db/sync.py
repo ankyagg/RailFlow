@@ -284,6 +284,104 @@ def save_generated_data_to_db(db: Session, generated_data: dict, preserve_locked
             db.commit()
 
 
+def backfill_legacy_synthetic_resource_availability(db: Session) -> dict:
+    """Repair known legacy synthetic resource records without inferring data.
+
+    This is deliberately narrow: it only recognizes the complete, stable ID
+    sets emitted by ``SeedGenerator(seed=42)``. It restores omitted
+    availability and upgrades the exact original 18/30-crew seed sets to the
+    expanded day- and night-shift pool. It must not infer availability for partial,
+    imported, or operational resource data.
+    """
+    from app.generators.seed_generator import SeedGenerator
+
+    seeded = SeedGenerator(seed=42).generate_all()
+    existing_crew_ids = {row[0] for row in db.query(CrewModel.crew_id).all()}
+    existing_equipment_ids = {row[0] for row in db.query(EquipmentModel.equipment_id).all()}
+    seeded_crew_ids = {crew.crew_id for crew in seeded["crews"]}
+    seeded_equipment_ids = {equipment.equipment_id for equipment in seeded["equipment"]}
+    legacy_crew_ids = {f"CRW-{index:03d}" for index in range(1, 19)}
+    day_expanded_crew_ids = {f"CRW-{index:03d}" for index in range(1, 31)}
+
+    restored_crews = 0
+    restored_equipment = 0
+    added_crews = 0
+    # The original deterministic crew ID sets are stable and have no overlap
+    # with imported resource IDs. Add only known new synthetic crews.
+    if existing_crew_ids in (legacy_crew_ids, day_expanded_crew_ids):
+        new_crews = [crew for crew in seeded["crews"] if crew.crew_id not in existing_crew_ids]
+        db.add_all([
+            CrewModel(
+                crew_id=crew.crew_id,
+                department=crew.department.value if hasattr(crew.department, "value") else str(crew.department),
+                crew_type=crew.crew_type,
+                skill_tags=crew.skill_tags,
+                crew_size=crew.crew_size,
+                home_location=crew.home_location,
+            )
+            for crew in new_crews
+        ])
+        new_crew_ids = {crew.crew_id for crew in new_crews}
+        legacy_availability_missing = db.query(CrewAvailabilityModel).count() == 0
+        availability_to_add = (
+            seeded["crew_availability"]
+            if legacy_availability_missing
+            else [record for record in seeded["crew_availability"] if record.crew_id in new_crew_ids]
+        )
+        db.add_all([
+            CrewAvailabilityModel(
+                crew_id=record.crew_id,
+                available_from=record.available_from,
+                available_to=record.available_to,
+                status=record.status.value if hasattr(record.status, "value") else str(record.status),
+            )
+            for record in availability_to_add
+        ])
+        added_crews = len(new_crews)
+        restored_crews = len(availability_to_add)
+
+    if (
+        existing_crew_ids == seeded_crew_ids
+        and db.query(CrewAvailabilityModel).count() == 0
+    ):
+        records = [
+            CrewAvailabilityModel(
+                crew_id=record.crew_id,
+                available_from=record.available_from,
+                available_to=record.available_to,
+                status=record.status.value if hasattr(record.status, "value") else str(record.status),
+            )
+            for record in seeded["crew_availability"]
+        ]
+        db.add_all(records)
+        restored_crews = len(records)
+
+    if (
+        existing_equipment_ids == seeded_equipment_ids
+        and db.query(EquipmentAvailabilityModel).count() == 0
+    ):
+        records = [
+            EquipmentAvailabilityModel(
+                equipment_id=record.equipment_id,
+                available_from=record.available_from,
+                available_to=record.available_to,
+                status=record.status.value if hasattr(record.status, "value") else str(record.status),
+            )
+            for record in seeded["equipment_availability"]
+        ]
+        db.add_all(records)
+        restored_equipment = len(records)
+
+    if restored_crews or restored_equipment:
+        db.commit()
+
+    return {
+        "crews_added": added_crews,
+        "crew_availability_restored": restored_crews,
+        "equipment_availability_restored": restored_equipment,
+    }
+
+
 def load_dataset_from_db(db: Session) -> dict:
     """
     Load dataset from database into dict format expected by get_data_store().
@@ -884,3 +982,125 @@ def sync_corridors_from_csv(db: Session) -> int:
     db.commit()
     print(f"[Corridors] Synced {len(rows)} corridors from CSV to DB.")
     return len(rows)
+
+
+def save_planning_run_to_db(db: Session, run: dict) -> None:
+    """
+    Persist a planning run record including the full result snapshot.
+    Upserts by run_id so re-runs of the same ID overwrite cleanly.
+    """
+    import json
+    from datetime import date as _date, datetime as _dt
+    init_db()
+    from app.db.models import PlanningRunModel
+
+    rid = run.get("run_id")
+    if not rid:
+        return
+
+    # Serialize the snapshot — convert any date/datetime/time objects to strings
+    # so SQLite's JSON column can store them without TypeError
+    def _json_safe(obj):
+        """Recursively convert non-serialisable types to strings."""
+        if isinstance(obj, (_dt, _date)):
+            return obj.isoformat()
+        if isinstance(obj, dict):
+            return {k: _json_safe(v) for k, v in obj.items()}
+        if isinstance(obj, (list, tuple)):
+            return [_json_safe(i) for i in obj]
+        return obj
+
+    snapshot = run.get("result_snapshot")
+    if snapshot is not None:
+        snapshot = _json_safe(snapshot)
+
+    existing = db.query(PlanningRunModel).filter_by(run_id=rid).first()
+
+    def _parse_d(v):
+        if isinstance(v, _date): return v
+        if isinstance(v, str):
+            try: return _date.fromisoformat(v.split("T")[0])
+            except: return None
+        return None
+
+    def _parse_dt(v):
+        if isinstance(v, _dt): return v
+        if isinstance(v, str):
+            try: return _dt.fromisoformat(v.replace("Z", "+00:00"))
+            except: return None
+        return None
+
+    if existing:
+        existing.status              = run.get("status",               existing.status)
+        existing.completed_at        = _parse_dt(run.get("completed_at")) or existing.completed_at
+        existing.objective_value     = run.get("objective_value",      existing.objective_value)
+        existing.tasks_considered    = run.get("tasks_considered",     existing.tasks_considered)
+        existing.tasks_scheduled     = run.get("tasks_scheduled",      existing.tasks_scheduled)
+        existing.tasks_deferred      = run.get("tasks_deferred",       existing.tasks_deferred)
+        existing.blocks_produced     = run.get("blocks_produced",      existing.blocks_produced)
+        existing.locked_blocks_protected = run.get("locked_blocks_protected", existing.locked_blocks_protected)
+        existing.solver_wall_seconds = run.get("solver_wall_seconds",  existing.solver_wall_seconds)
+        if snapshot is not None:
+            existing.result_snapshot = snapshot
+    else:
+        db.add(PlanningRunModel(
+            run_id                  = rid,
+            plan_id                 = run.get("plan_id", rid),
+            planning_horizon        = run.get("planning_horizon", "WEEKLY"),
+            trigger                 = run.get("trigger", "MANUAL"),
+            triggered_by            = run.get("triggered_by"),
+            planning_week_start     = _parse_d(run.get("planning_week_start")),
+            planning_days           = run.get("planning_days", 7),
+            solver_version          = run.get("solver_version", "CP-SAT 9.10"),
+            started_at              = _parse_dt(run.get("started_at")) or _dt.utcnow(),
+            completed_at            = _parse_dt(run.get("completed_at")),
+            status                  = run.get("status", "RUNNING"),
+            objective_value         = run.get("objective_value"),
+            tasks_considered        = run.get("tasks_considered", 0),
+            tasks_scheduled         = run.get("tasks_scheduled", 0),
+            tasks_deferred          = run.get("tasks_deferred", 0),
+            blocks_produced         = run.get("blocks_produced", 0),
+            locked_blocks_protected = run.get("locked_blocks_protected", 0),
+            solver_wall_seconds     = run.get("solver_wall_seconds"),
+            result_snapshot         = snapshot,
+        ))
+    db.commit()
+
+
+def get_latest_planning_run(db: Session) -> Optional[dict]:
+    """
+    Return the most recent completed planning run as a dict,
+    or None if no run has been persisted yet.
+    Used by the frontend GET /api/solve/latest endpoint.
+    """
+    from app.db.models import PlanningRunModel
+    from datetime import datetime as dt
+    rec = (
+        db.query(PlanningRunModel)
+        .filter(PlanningRunModel.status.in_(["OPTIMAL", "FEASIBLE"]))
+        .order_by(PlanningRunModel.completed_at.desc())
+        .first()
+    )
+    if not rec:
+        return None
+    return {
+        "run_id":                  rec.run_id,
+        "plan_id":                 rec.plan_id,
+        "planning_horizon":        rec.planning_horizon,
+        "trigger":                 rec.trigger,
+        "triggered_by":            rec.triggered_by,
+        "planning_week_start":     rec.planning_week_start.isoformat() if rec.planning_week_start else None,
+        "planning_days":           rec.planning_days,
+        "solver_version":          rec.solver_version,
+        "started_at":              rec.started_at.isoformat() if isinstance(rec.started_at, dt) else str(rec.started_at),
+        "completed_at":            rec.completed_at.isoformat() if isinstance(rec.completed_at, dt) else str(rec.completed_at),
+        "status":                  rec.status,
+        "objective_value":         rec.objective_value,
+        "tasks_considered":        rec.tasks_considered,
+        "tasks_scheduled":         rec.tasks_scheduled,
+        "tasks_deferred":          rec.tasks_deferred,
+        "blocks_produced":         rec.blocks_produced,
+        "locked_blocks_protected": rec.locked_blocks_protected,
+        "solver_wall_seconds":     rec.solver_wall_seconds,
+        "result_snapshot":         rec.result_snapshot,
+    }

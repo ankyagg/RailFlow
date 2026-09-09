@@ -3,17 +3,19 @@
 export const BASE = '/api';
 
 // ── Authenticated fetch wrapper ────────────────────────────────────────────
-// Reads the JWT from localStorage and injects Authorization: Bearer <token>
-// on every request. Falls back gracefully if no token is present.
+// The token only lives in this page's JavaScript memory. A full page reload
+// clears it, ensuring every new visit starts at the login screen.
+let sessionToken: string | null = null;
 
-const TOKEN_KEY = 'railflow_token';
+export function setAuthToken(token: string | null) {
+  sessionToken = token;
+}
 
 function authFetch(input: string, init: RequestInit = {}): Promise<Response> {
-  const token = localStorage.getItem(TOKEN_KEY);
   const headers: Record<string, string> = {
     ...(init.headers as Record<string, string> ?? {}),
   };
-  if (token) headers['Authorization'] = `Bearer ${token}`;
+  if (sessionToken) headers['Authorization'] = `Bearer ${sessionToken}`;
   if (init.body && !(init.headers as Record<string, string>)?.['Content-Type']) {
     headers['Content-Type'] = 'application/json';
   }
@@ -150,16 +152,30 @@ export async function runSolver(params?: {
   planning_week_start?: string;
   max_time_seconds?: number;
   planning_days?: number;
+  trigger?: string;
 }) {
   const q = new URLSearchParams();
   if (params?.planning_week_start) q.set('planning_week_start', params.planning_week_start);
   if (params?.max_time_seconds)    q.set('max_time_seconds', String(params.max_time_seconds));
   if (params?.planning_days)       q.set('planning_days', String(params.planning_days));
+  if (params?.trigger)             q.set('trigger', params.trigger);
   const res = await authFetch(`${BASE}/solve/?${q}`, { method: 'POST' });
   if (!res.ok) {
     const err = await res.json().catch(() => ({ detail: 'Optimization run failed' }));
     throw new Error(err.detail || 'Optimization run failed');
   }
+  return res.json();
+}
+
+export async function getLatestPlan() {
+  const res = await authFetch(`${BASE}/solve/latest`);
+  if (!res.ok) return null;   // 404 = no plan yet, not an error
+  return res.json();
+}
+
+export async function getPlanningHistory(limit = 20) {
+  const res = await authFetch(`${BASE}/solve/history?limit=${limit}`);
+  if (!res.ok) throw new Error('Failed to fetch planning history');
   return res.json();
 }
 
