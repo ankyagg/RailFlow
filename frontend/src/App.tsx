@@ -371,9 +371,8 @@ function App() {
           {/* Brand */}
           <div className="flex items-center gap-3">
             <div className="relative flex-shrink-0">
-              <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-cyan-500 via-blue-600 to-indigo-600
-                flex items-center justify-center shadow-lg shadow-cyan-500/30 border border-cyan-400/20">
-                <Train className="text-white stroke-[2.5]" style={{ width: 18, height: 18 }} />
+              <div className="w-14 h-14 rounded-2xl bg-white flex items-center justify-center shadow-lg shadow-white/10 border border-white/80 p-0.5">
+                <img src="/RailFlow%20logo%20bg%20rmvd.png" alt="RailFlow" className="w-full h-full object-contain" />
               </div>
               <span className="absolute -bottom-1 -right-1 flex h-2.5 w-2.5">
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
