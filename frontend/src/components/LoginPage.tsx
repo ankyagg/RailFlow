@@ -261,9 +261,8 @@ export default function LoginPage() {
         <div className="text-center mb-6">
           <div className="flex justify-center mb-4">
             <div className="relative">
-              <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-blue-700 via-cyan-500 to-indigo-500
-                flex items-center justify-center shadow-2xl shadow-cyan-500/30 border border-cyan-300/30">
-                <Train className="w-8 h-8 text-slate-950 stroke-[2.5]" />
+              <div className="w-28 h-28 rounded-3xl bg-white flex items-center justify-center shadow-2xl shadow-white/10 border border-white/80 p-1.5">
+                <img src="/RailFlow%20logo%20bg%20rmvd.png" alt="RailFlow" className="w-full h-full object-contain" />
               </div>
               <span className="absolute -bottom-1 -right-1 flex h-4 w-4">
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
