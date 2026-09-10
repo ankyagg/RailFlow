@@ -11,10 +11,9 @@ import {
   runSolver, compareWithBaseline, getCorridors, getLatestPlan,
   assessBlockApproval, downloadBlockApprovalPdf,
   approveBlock, rejectBlock, recordApprovalDecision,
-  getAuditLogs, getAuditStats,
+  getAuditLogs, getAuditStats, downloadScheduleDocument,
 } from '../api/client';
 import OfficialCircularPrintView from './OfficialCircularPrintView';
-import { exportOfficialCircularToPdf } from '../utils/pdfExport';
 import type { PlannedBlock, SolverResponse, ComparisonResponse } from '../types';
 
 // ── Constants ──────────────────────────────────────────────────────────────
@@ -844,34 +843,27 @@ export default function PlannerView() {
           </button>
 
           {/* Export PDF (Official Circular Print) */}
-          {/* Export Schedule PDF */}
           <button
-            onClick={async () => {
-              try {
-                await exportOfficialCircularToPdf('IR_Joint_Block_Sanction.pdf');
-              } catch (e) {
-                console.error('Schedule PDF export failed:', e);
-              }
-            }}
+            onClick={() => window.print()}
             disabled={loading || !planResult}
-            title="Export the official Joint Block Sanction Circular as PDF"
+            title="Print official Indian Railways Joint Block Sanction Circular (Save as PDF)"
             className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-700 hover:border-slate-500 transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
           >
             <Download className="w-3.5 h-3.5" />
             Export PDF
           </button>
 
-          {/* Official Circular → PDF */}
+          {/* Download Official Circular DOCX */}
           <button
             onClick={async () => {
               try {
-                await exportOfficialCircularToPdf('IR_Joint_Block_Sanction_Circular.pdf');
+                await downloadScheduleDocument(planResult?.planning_run?.run_id);
               } catch (e) {
-                console.error('Official Circular PDF export failed:', e);
+                console.error('Schedule DOCX download failed:', e);
               }
             }}
             disabled={loading || !planResult}
-            title="Export formal Joint Block Sanction Bulletin as PDF"
+            title="Download formal Joint Block Sanction Bulletin as .docx (Word)"
             className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-emerald-300 border border-emerald-600/40 hover:border-emerald-400/60 transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
           >
             <ClipboardList className="w-3.5 h-3.5" />

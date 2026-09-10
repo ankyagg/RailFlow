@@ -158,15 +158,8 @@ export async function exportElementToPdf(
  * Looks up element by its class name set in OfficialCircularPrintView.
  */
 export async function exportOfficialCircularToPdf(filename = 'IR_Joint_Block_Sanction.pdf') {
-  const el = document.querySelector<HTMLElement>('.railflow-print-circular');
-  if (!el) throw new Error('Official circular element not found in DOM');
-  await exportElementToPdf(el, {
-    filename,
-    orientation: 'landscape',
-    scale: 2,
-    pageNumbers: true,
-    watermark: false,
-  });
+  // Use native high-fidelity browser print engine (with CSS @media print A4 formatting)
+  window.print();
 }
 
 /**
