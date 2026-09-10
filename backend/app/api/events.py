@@ -73,9 +73,13 @@ def _plan_diff(previous_blocks: list[dict], new_blocks: list[dict]) -> dict:
 
 
 @router.post("/", summary="Apply a COA delay/cancellation and return a protected re-plan")
-def ingest_event(event: TrainEvent, current_user: User = Depends(get_current_user)):
+def ingest_event(
+    event: TrainEvent,
+    scheduler: str = "cpsat",
+    current_user: User = Depends(get_current_user),
+):
     """
-    Apply a real movement update, persist it, then re-run CP-SAT for the week.
+    Apply a real movement update, persist it, then re-run CP-SAT or RL for the week.
     Approved/locked blocks are provided to the solver as immutable commitments.
     """
     if current_user.role not in (UserRole.ADMIN, UserRole.COA_TRAFFIC):
@@ -117,6 +121,7 @@ def ingest_event(event: TrainEvent, current_user: User = Depends(get_current_use
             )
         db.commit()
 
+        # Re-plan with protected locked blocks
         locked_blocks = _get_locked_blocks(store)
         prior_blocks = list(store.get("planned_blocks", {}).values())
         solver_input = prepare_solver_input(
@@ -125,7 +130,16 @@ def ingest_event(event: TrainEvent, current_user: User = Depends(get_current_use
             locked_blocks=locked_blocks,
             planning_days=7,
         )
-        result = solve_weekly_plan(solver_input, max_time_seconds=10)
+
+        if scheduler.lower() == "rl":
+            from app.ml.rl_scheduler import rl_schedule
+            result = rl_schedule(solver_input)
+            if not result.validation_passed or not result.planned_blocks:
+                logger.info("[Events] RL re-plan fell back to CP-SAT.")
+                result = solve_weekly_plan(solver_input, max_time_seconds=10)
+        else:
+            result = solve_weekly_plan(solver_input, max_time_seconds=10)
+
         if result.status not in ("OPTIMAL", "FEASIBLE"):
             raise HTTPException(status_code=409, detail={
                 "message": "Event was applied but a feasible re-plan was not produced.",

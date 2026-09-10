@@ -24,7 +24,7 @@ api_router.include_router(tasks_router, prefix="/tasks", tags=["Maintenance Task
 api_router.include_router(data_router, prefix="/data", tags=["Data Generation"])
 api_router.include_router(trains_router, prefix="/trains", tags=["Trains & Timetable"])
 api_router.include_router(windows_router, prefix="/windows", tags=["Candidate Windows"])
-api_router.include_router(solve_router, prefix="/solve", tags=["CP-SAT Solver"])
+api_router.include_router(solve_router, prefix="/solve", tags=["Solver & RL Optimization"])
 api_router.include_router(ml_router, prefix="/ml", tags=["ML — Failure Risk"])
 api_router.include_router(corridors_router, prefix="/corridors", tags=["Corridors & Geodata"])
 api_router.include_router(approvals_router, prefix="/block-approvals", tags=["Block Approval Workflow"])

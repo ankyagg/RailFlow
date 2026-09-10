@@ -14,6 +14,7 @@ import {
   getAuditLogs, getAuditStats, downloadScheduleDocument,
 } from '../api/client';
 import OfficialCircularPrintView from './OfficialCircularPrintView';
+import RLDashboard from './RLDashboard';
 import type { PlannedBlock, SolverResponse, ComparisonResponse } from '../types';
 
 // ── Constants ──────────────────────────────────────────────────────────────
@@ -563,7 +564,7 @@ export default function PlannerView() {
 
   const [comparisonResult, setComparisonResult] = useState<ComparisonResponse | null>(null);
   const [explainBlock, setExplainBlock] = useState<PlannedBlock | null>(null);
-  const [activeView, setActiveView] = useState<'schedule' | 'comparison' | 'deferred' | 'audit' | 'monthly'>('schedule');
+  const [activeView, setActiveView] = useState<'schedule' | 'comparison' | 'deferred' | 'audit' | 'monthly' | 'rl'>('schedule');
   const [expandedDates, setExpandedDates] = useState<Record<string, boolean>>({});
   // Approval
   const [approvalStatuses, setApprovalStatuses] = useState<Record<string, string>>({});
@@ -916,6 +917,7 @@ export default function PlannerView() {
           { id: 'deferred', label: `Deferred (${filteredDeferredTasks.length})`, icon: <AlertTriangle className="w-3.5 h-3.5" /> },
           { id: 'monthly', label: 'Monthly Plan', icon: <CalendarDays className="w-3.5 h-3.5" /> },
           { id: 'audit', label: 'Audit Trail', icon: <ClipboardList className="w-3.5 h-3.5" /> },
+          { id: 'rl', label: 'RL Scheduler', icon: <Sparkles className="w-3.5 h-3.5" /> },
         ].map(v => (
           <button
             key={v.id}
@@ -1322,6 +1324,13 @@ export default function PlannerView() {
               </div>
             )}
           </div>
+        </div>
+      )}
+
+      {/* ── RL DASHBOARD VIEW ── */}
+      {activeView === 'rl' && (
+        <div className="animate-in fade-in duration-300">
+          <RLDashboard />
         </div>
       )}
 

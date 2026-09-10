@@ -1029,8 +1029,10 @@ def save_planning_run_to_db(db: Session, run: dict) -> None:
             try: return _dt.fromisoformat(v.replace("Z", "+00:00"))
             except: return None
         return None
-
+    raw_trig = run.get("trigger", existing.trigger if existing else "MANUAL")
+    clean_trig = str(getattr(raw_trig, "default", raw_trig) if not isinstance(raw_trig, str) else raw_trig)
     if existing:
+        existing.trigger = clean_trig
         existing.status              = run.get("status",               existing.status)
         existing.completed_at        = _parse_dt(run.get("completed_at")) or existing.completed_at
         existing.objective_value     = run.get("objective_value",      existing.objective_value)
@@ -1040,6 +1042,7 @@ def save_planning_run_to_db(db: Session, run: dict) -> None:
         existing.blocks_produced     = run.get("blocks_produced",      existing.blocks_produced)
         existing.locked_blocks_protected = run.get("locked_blocks_protected", existing.locked_blocks_protected)
         existing.solver_wall_seconds = run.get("solver_wall_seconds",  existing.solver_wall_seconds)
+        existing.scheduler_type      = run.get("scheduler_type",      getattr(existing, "scheduler_type", "CPSAT"))
         if snapshot is not None:
             existing.result_snapshot = snapshot
     else:
@@ -1047,7 +1050,7 @@ def save_planning_run_to_db(db: Session, run: dict) -> None:
             run_id                  = rid,
             plan_id                 = run.get("plan_id", rid),
             planning_horizon        = run.get("planning_horizon", "WEEKLY"),
-            trigger                 = run.get("trigger", "MANUAL"),
+            trigger                 = clean_trig,
             triggered_by            = run.get("triggered_by"),
             planning_week_start     = _parse_d(run.get("planning_week_start")),
             planning_days           = run.get("planning_days", 7),
@@ -1062,6 +1065,7 @@ def save_planning_run_to_db(db: Session, run: dict) -> None:
             blocks_produced         = run.get("blocks_produced", 0),
             locked_blocks_protected = run.get("locked_blocks_protected", 0),
             solver_wall_seconds     = run.get("solver_wall_seconds"),
+            scheduler_type          = run.get("scheduler_type", "CPSAT"),
             result_snapshot         = snapshot,
         ))
     db.commit()
@@ -1102,5 +1106,6 @@ def get_latest_planning_run(db: Session) -> Optional[dict]:
         "blocks_produced":         rec.blocks_produced,
         "locked_blocks_protected": rec.locked_blocks_protected,
         "solver_wall_seconds":     rec.solver_wall_seconds,
+        "scheduler_type":          getattr(rec, "scheduler_type", "CPSAT"),
         "result_snapshot":         rec.result_snapshot,
     }

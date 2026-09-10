@@ -4,7 +4,6 @@ import pytest
 from fastapi import HTTPException
 
 import app.api.solve as solve_api
-import app.api.blocks as blocks_api
 from app.auth.models import User, UserRole
 from app.domain.solver import SolverResult
 from app.schemas.block import PlannedBlock
@@ -26,7 +25,10 @@ def test_solver_does_not_return_plan_when_block_persistence_fails(monkeypatch):
     monkeypatch.setattr(solve_api, "get_data_store", lambda: {"planned_blocks": {}})
     monkeypatch.setattr(solve_api, "prepare_solver_input", lambda *args, **kwargs: object())
     monkeypatch.setattr(solve_api, "solve_weekly_plan", lambda *args, **kwargs: result)
-    monkeypatch.setattr(blocks_api, "store_blocks", lambda *args, **kwargs: (_ for _ in ()).throw(RuntimeError("database unavailable")))
+    # solve.py now imports _persist_blocks at module level, so patch it in solve_api's namespace.
+    monkeypatch.setattr(solve_api, "_persist_blocks",
+                        lambda *args, **kwargs: (_ for _ in ()).throw(
+                            RuntimeError("database unavailable")))
 
     with pytest.raises(HTTPException) as exc:
         solve_api.run_solver(planning_week_start=date(2026, 9, 8), max_time_seconds=5,

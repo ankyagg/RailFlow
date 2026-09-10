@@ -17,6 +17,7 @@ from app.auth.jwt_handler import get_current_user
 from app.auth.models import User, UserRole
 from app.db.database import SessionLocal
 from app.db.sync import save_planning_run_to_db, get_latest_planning_run
+from app.api.blocks import _persist_blocks
 from app.domain.baseline import compare_plans, run_departmental_baseline
 from app.domain.solver import SolverResult, prepare_solver_input, solve_weekly_plan
 from app.schemas.block import PlannedBlock
@@ -68,6 +69,7 @@ def run_solver(
     run_id   = _run_id()
     plan_id  = f"PLAN-{run_id}"
     started  = datetime.now(timezone.utc)
+    trigger_val = trigger if isinstance(trigger, str) else getattr(trigger, "default", "MANUAL")
 
     # ── Persist a RUNNING record immediately ──────────────────────────────
     db = SessionLocal()
@@ -76,7 +78,7 @@ def run_solver(
             "run_id":               run_id,
             "plan_id":              plan_id,
             "planning_horizon":     "WEEKLY" if planning_days <= 7 else "MONTHLY",
-            "trigger":              trigger,
+            "trigger":              trigger_val,
             "triggered_by":         current_user.display_name,
             "planning_week_start":  planning_week_start.isoformat() if planning_week_start else None,
             "planning_days":        planning_days,
@@ -109,7 +111,6 @@ def run_solver(
     # ── Persist new blocks ────────────────────────────────────────────────
     persistence_error = None
     if result.planned_blocks:
-        from app.api.blocks import _persist_blocks
         try:
             _persist_blocks(
                 blocks=[b.model_dump() for b in result.planned_blocks],
@@ -141,7 +142,7 @@ def run_solver(
             "run_id":                  run_id,
             "plan_id":                 plan_id,
             "planning_horizon":        "WEEKLY" if planning_days <= 7 else "MONTHLY",
-            "trigger":                 trigger,
+            "trigger":                 trigger_val,
             "triggered_by":            current_user.display_name,
             "planning_week_start":     planning_week_start.isoformat() if planning_week_start else None,
             "planning_days":           planning_days,
@@ -161,8 +162,9 @@ def run_solver(
         db.close()
 
     if persistence_error:
-        result_dict["persistence_warning"] = (
-            f"Plan computed but block registry write failed: {persistence_error}"
+        raise HTTPException(
+            status_code=500,
+            detail=f"Plan computed but block persistence failed: {persistence_error}",
         )
 
     return result_dict
@@ -316,12 +318,130 @@ def compare_with_baseline(
 
 @router.get("/status", summary="Check solver availability")
 def solver_status():
-    """Check that the CP-SAT solver is available."""
+    """Check that CP-SAT and RL solvers are available."""
     try:
         from ortools.sat.python import cp_model
         m = cp_model.CpModel()
         m.new_bool_var("test")
         cp_model.CpSolver().solve(m)
-        return {"status": "ok", "solver": "Google OR-Tools CP-SAT", "version": "9.10"}
-    except Exception as e:
-        return {"status": "error", "message": str(e)}
+        cpsat_ok = True
+    except Exception:
+        cpsat_ok = False
+
+    active_rl = None
+    try:
+        from app.ml.model_registry import model_registry
+        active_rl = model_registry.get_active_model()
+    except Exception:
+        pass
+
+    return {
+        "status": "ok" if cpsat_ok else "degraded",
+        "solver": "Google OR-Tools CP-SAT + RL MaskablePPO",
+        "version": "9.10",
+        "cpsat_available": cpsat_ok,
+        "rl_active_model": active_rl.to_dict() if active_rl else None,
+    }
+
+
+# ── RL Scheduler Endpoints ────────────────────────────────────────────────
+
+@router.post("/rl", summary="Run RL-based primary block planner")
+def run_rl_solver_endpoint(
+    planning_week_start: Optional[date] = Query(None),
+    planning_days: int = Query(7, ge=7, le=30),
+    max_tasks: int = Query(50, ge=5, le=200),
+    max_windows: int = Query(50, ge=5, le=200),
+    fallback_to_cpsat: bool = Query(True, description="Fallback to CP-SAT if RL solution is invalid"),
+    current_user: User = Depends(get_current_user),
+):
+    """
+    Executes the RL-based block scheduler.
+    This is the PRIMARY operational scheduler during normal runtime.
+    """
+    if current_user.role not in (UserRole.ADMIN, UserRole.COA_TRAFFIC):
+        raise HTTPException(
+            status_code=403,
+            detail="Only COA_TRAFFIC or ADMIN can run the block optimizer.",
+        )
+    store = get_data_store()
+    if not store:
+        raise HTTPException(status_code=404, detail="No data loaded.")
+
+    from app.services.rl_scheduling_service import solve_with_rl_service
+    return solve_with_rl_service(
+        store=store,
+        planning_week_start=planning_week_start,
+        planning_days=planning_days,
+        trigger="MANUAL_RL",
+        triggered_by=current_user.display_name,
+        max_tasks=max_tasks,
+        max_windows=max_windows,
+        fallback_to_cpsat=fallback_to_cpsat,
+    )
+
+
+@router.post("/compare-rl", summary="Three-way evaluation: RL vs CP-SAT vs Baseline")
+def compare_rl_cpsat_endpoint(
+    planning_week_start: Optional[date] = Query(None),
+    planning_days: int = Query(7, ge=7, le=30),
+    current_user: User = Depends(get_current_user),
+):
+    """
+    Runs head-to-head evaluation across Baseline, CP-SAT, and RL on current scenario.
+    """
+    if current_user.role not in (UserRole.ADMIN, UserRole.COA_TRAFFIC):
+        raise HTTPException(status_code=403, detail="Only COA_TRAFFIC or ADMIN can run comparisons.")
+    store = get_data_store()
+    if not store:
+        raise HTTPException(status_code=404, detail="No data loaded.")
+
+    from app.services.rl_scheduling_service import compare_rl_cpsat_service
+    return compare_rl_cpsat_service(
+        store=store,
+        planning_week_start=planning_week_start,
+        planning_days=planning_days,
+    )
+
+
+@router.get("/rl/models", summary="List registered RL model versions")
+def list_rl_models_endpoint(current_user: User = Depends(get_current_user)):
+    """Lists all trained checkpoints in the RL model registry."""
+    from app.ml.model_registry import model_registry
+    return {"models": [m.to_dict() for m in model_registry.list_models()]}
+
+
+@router.post("/rl/models/{model_id}/activate", summary="Set active RL model")
+def activate_rl_model_endpoint(
+    model_id: str,
+    current_user: User = Depends(get_current_user),
+):
+    """Sets the designated model version for runtime inference."""
+    if current_user.role != UserRole.ADMIN:
+        raise HTTPException(status_code=403, detail="Only ADMIN can activate models.")
+    from app.ml.model_registry import model_registry
+    success = model_registry.set_active_model(model_id)
+    if not success:
+        raise HTTPException(status_code=404, detail=f"Model {model_id} not found in registry.")
+    return {"status": "activated", "model_id": model_id}
+
+
+@router.post("/rl/train", summary="Trigger RL training pipeline")
+def trigger_rl_train_endpoint(
+    stage: str = Query("both", description="bc | rl | both"),
+    num_scenarios: int = Query(3, ge=1, le=10),
+    bc_epochs: int = Query(5, ge=1, le=50),
+    ppo_timesteps: int = Query(1000, ge=100, le=10000),
+    current_user: User = Depends(get_current_user),
+):
+    """Runs the Behavior Cloning and/or MaskablePPO training pipeline."""
+    if current_user.role != UserRole.ADMIN:
+        raise HTTPException(status_code=403, detail="Only ADMIN can trigger model training.")
+    from app.ml.training import run_training_pipeline
+    results = run_training_pipeline(
+        stage=stage,
+        num_scenarios=num_scenarios,
+        bc_epochs=bc_epochs,
+        ppo_timesteps=ppo_timesteps,
+    )
+    return {"status": "success", "results": results}

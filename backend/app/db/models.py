@@ -225,8 +225,29 @@ class PlanningRunModel(Base):
     blocks_produced      = Column(Integer,     default=0)
     locked_blocks_protected = Column(Integer,  default=0)
     solver_wall_seconds  = Column(Float,       nullable=True)
+    scheduler_type       = Column(String(32),  default="CPSAT")   # CPSAT | RL | BASELINE
     # Full result snapshot so the UI can reload the last plan without re-running
     result_snapshot      = Column(JSON,        nullable=True)
+
+
+class RLModelVersionModel(Base):
+    """Registry table for tracking trained RL model artifacts and metrics."""
+    __tablename__ = "rl_model_versions"
+
+    model_id             = Column(String(64),  primary_key=True, index=True)
+    version              = Column(String(32),  nullable=False)
+    algorithm            = Column(String(32),  default="MaskablePPO")
+    training_stage       = Column(String(32),  default="behavior_cloning")
+    training_episodes    = Column(Integer,     default=0)
+    training_scenarios   = Column(Integer,     default=0)
+    reward_config        = Column(JSON,        default=dict)
+    feature_version      = Column(String(16),  default="v1")
+    evaluation_metrics   = Column(JSON,        default=dict)
+    cpsat_comparison     = Column(JSON,        default=dict)
+    created_at           = Column(DateTime,    default=datetime.utcnow)
+    model_path           = Column(String(256), nullable=False)
+    is_active            = Column(Boolean,     default=False, index=True)
+    model_type           = Column(String(32),  default="sb3_maskable_ppo")
 
 
 class AuditLogModel(Base):

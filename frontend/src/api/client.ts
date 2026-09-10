@@ -444,3 +444,85 @@ export async function downloadScheduleDocument(runId?: string) {
   URL.revokeObjectURL(blobUrl);
 }
 
+
+// ── RL Scheduler API ────────────────────────────────────────────────────────
+
+export async function runRLSolver(params?: {
+  planning_week_start?: string;
+  planning_days?: number;
+  max_tasks?: number;
+  max_windows?: number;
+  fallback_to_cpsat?: boolean;
+}) {
+  const q = new URLSearchParams();
+  if (params?.planning_week_start) q.set('planning_week_start', params.planning_week_start);
+  if (params?.planning_days)       q.set('planning_days', String(params.planning_days));
+  if (params?.max_tasks)           q.set('max_tasks', String(params.max_tasks));
+  if (params?.max_windows)         q.set('max_windows', String(params.max_windows));
+  if (params?.fallback_to_cpsat !== undefined) q.set('fallback_to_cpsat', String(params.fallback_to_cpsat));
+  const res = await authFetch(`${BASE}/solve/rl?${q}`, { method: 'POST' });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: 'RL solver failed' }));
+    throw new Error(err.detail || 'RL solver failed');
+  }
+  return res.json();
+}
+
+export async function compareRLvsCPSAT(params?: {
+  planning_week_start?: string;
+  planning_days?: number;
+}) {
+  const q = new URLSearchParams();
+  if (params?.planning_week_start) q.set('planning_week_start', params.planning_week_start);
+  if (params?.planning_days)       q.set('planning_days', String(params.planning_days));
+  const res = await authFetch(`${BASE}/solve/compare-rl?${q}`, { method: 'POST' });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: '3-way comparison failed' }));
+    throw new Error(err.detail || '3-way comparison failed');
+  }
+  return res.json();
+}
+
+export async function getSolverStatus() {
+  const res = await authFetch(`${BASE}/solve/status`);
+  if (!res.ok) throw new Error('Failed to fetch solver status');
+  return res.json();
+}
+
+export async function listRLModels() {
+  const res = await authFetch(`${BASE}/solve/rl/models`);
+  if (!res.ok) throw new Error('Failed to list RL models');
+  return res.json();
+}
+
+export async function activateRLModel(modelId: string) {
+  const res = await authFetch(`${BASE}/solve/rl/models/${encodeURIComponent(modelId)}/activate`, {
+    method: 'POST',
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: 'Failed to activate model' }));
+    throw new Error(err.detail || 'Failed to activate model');
+  }
+  return res.json();
+}
+
+export async function triggerRLTraining(params?: {
+  stage?: 'bc' | 'rl' | 'both';
+  num_scenarios?: number;
+  bc_epochs?: number;
+  ppo_timesteps?: number;
+}) {
+  const q = new URLSearchParams();
+  if (params?.stage)          q.set('stage', params.stage);
+  if (params?.num_scenarios)  q.set('num_scenarios', String(params.num_scenarios));
+  if (params?.bc_epochs)      q.set('bc_epochs', String(params.bc_epochs));
+  if (params?.ppo_timesteps)  q.set('ppo_timesteps', String(params.ppo_timesteps));
+  const res = await authFetch(`${BASE}/solve/rl/train?${q}`, { method: 'POST' });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: 'Training failed' }));
+    throw new Error(err.detail || 'Training failed');
+  }
+  return res.json();
+}
+
+
