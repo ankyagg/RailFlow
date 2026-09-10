@@ -108,6 +108,7 @@ class RailFlowSchedulingEnv(gym.Env):
             max_tasks=self.max_tasks,
             max_windows=self.max_windows,
             corridor_ids=corridor_ids,
+            planning_week_start=solver_input.planning_week_start,
         )
 
         # Action and Observation spaces

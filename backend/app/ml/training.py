@@ -19,6 +19,7 @@ import numpy as np
 import torch
 from sb3_contrib import MaskablePPO
 from sb3_contrib.common.maskable.evaluation import evaluate_policy
+from stable_baselines3.common.vec_env import DummyVecEnv
 
 from app.domain.rl_environment import RailFlowSchedulingEnv
 from app.domain.solver import SolverInput, solve_weekly_plan
@@ -133,12 +134,16 @@ def train_maskable_ppo(
     """Runs Stage 2: MaskablePPO Fine-Tuning."""
     logger.info(f"Starting Stage 2: MaskablePPO on {len(scenarios)} scenarios (timesteps={total_timesteps})...")
 
-    # Primary training environment on the first scenario
-    train_env = RailFlowSchedulingEnv(
-        scenarios[0],
-        max_tasks=max_tasks,
-        max_windows=max_windows,
-    )
+    # Train across every scenario so the policy does not memorize one fixed
+    # task/window arrangement.
+    train_env = DummyVecEnv([
+        lambda scenario=scenario: RailFlowSchedulingEnv(
+            scenario,
+            max_tasks=max_tasks,
+            max_windows=max_windows,
+        )
+        for scenario in scenarios
+    ])
 
     policy_kwargs = get_maskable_ppo_policy_kwargs(max_tasks=max_tasks, max_windows=max_windows)
 
@@ -182,9 +187,9 @@ def train_maskable_ppo(
 
 def run_training_pipeline(
     stage: str = "both",
-    num_scenarios: int = 3,
+    num_scenarios: int = 10,
     bc_epochs: int = 10,
-    ppo_timesteps: int = 1500,
+    ppo_timesteps: int = 10000,
     seed: int = 42,
 ) -> Dict[str, Any]:
     """Runs the full training workflow end-to-end."""

@@ -28,6 +28,7 @@ class RewardConfig:
     schedule_churn_penalty: float = 50.0   # Penalty per task moved from locked/baseline schedule
     invalid_action_penalty: float = -100.0 # Penalty when an agent attempts an invalid action
     deferral_penalty: float = -50.0        # Small penalty for explicitly deferring a task
+    due_date_alignment_weight: float = 80.0  # Prefer windows close to defect deadlines
 
 
 @dataclass
@@ -91,6 +92,12 @@ def calculate_step_reward(
     # 3. Safety Critical Bonus
     if task.safety_critical:
         breakdown.safety_bonus = cfg.safety_critical_bonus
+
+    # 3b. Due-date alignment. A due date is a deadline, not an exact
+    # appointment, so this is a soft penalty rather than a hard constraint.
+    if task.due_at is not None:
+        days_from_due = abs((window.date - task.due_at.date()).days)
+        breakdown.action_penalty -= cfg.due_date_alignment_weight * days_from_due
 
     # 4. Multi-Department Batching Bonus (Co-possession)
     # If adding this task introduces a new department into an already occupied window

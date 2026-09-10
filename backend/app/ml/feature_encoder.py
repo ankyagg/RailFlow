@@ -14,7 +14,7 @@ from app.schemas.resource import Crew, CrewAvailability, Equipment, EquipmentAva
 from app.schemas.task import MaintenanceTask
 
 # Constant dimensions
-TASK_FEATURE_DIM = 20
+TASK_FEATURE_DIM = 21
 WINDOW_FEATURE_DIM = 12
 GLOBAL_FEATURE_DIM = 8
 
@@ -30,6 +30,7 @@ class FeatureEncoder:
         max_tasks: int = DEFAULT_MAX_TASKS,
         max_windows: int = DEFAULT_MAX_WINDOWS,
         corridor_ids: Optional[List[str]] = None,
+        planning_week_start: Optional[date] = None,
     ):
         self.max_tasks = max_tasks
         self.max_windows = max_windows
@@ -37,6 +38,7 @@ class FeatureEncoder:
             cid: idx for idx, cid in enumerate(corridor_ids or [])
         }
         self.total_corridors = max(1, len(self.corridor_map))
+        self.planning_week_start = planning_week_start
 
     def get_corridor_code(self, corridor_id: str) -> float:
         """Returns normalized corridor index."""
@@ -110,6 +112,12 @@ class FeatureEncoder:
 
         # 19: normalized corridor code
         feats[19] = self.get_corridor_code(task.corridor_id)
+
+        # 20: due-date offset relative to the planning start. Negative values
+        # represent overdue work; positive values represent future deadlines.
+        if task.due_at is not None and self.planning_week_start is not None:
+            days_to_due = (task.due_at.date() - self.planning_week_start).days
+            feats[20] = float(np.clip(days_to_due / 30.0, -1.0, 1.0))
 
         return feats
 

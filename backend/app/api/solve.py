@@ -429,9 +429,9 @@ def activate_rl_model_endpoint(
 @router.post("/rl/train", summary="Trigger RL training pipeline")
 def trigger_rl_train_endpoint(
     stage: str = Query("both", description="bc | rl | both"),
-    num_scenarios: int = Query(3, ge=1, le=10),
+    num_scenarios: int = Query(10, ge=1, le=20),
     bc_epochs: int = Query(5, ge=1, le=50),
-    ppo_timesteps: int = Query(1000, ge=100, le=10000),
+    ppo_timesteps: int = Query(10000, ge=100, le=50000),
     current_user: User = Depends(get_current_user),
 ):
     """Runs the Behavior Cloning and/or MaskablePPO training pipeline."""

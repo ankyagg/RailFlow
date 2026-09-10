@@ -391,9 +391,9 @@ function ModelRegistry({ models, onRefresh, onActivate, activating }: {
 function TrainingPanel() {
   const [expanded, setExpanded] = useState(false);
   const [stage, setStage] = useState<"bc" | "rl" | "both">("both");
-  const [scenarios, setScenarios] = useState(3);
+  const [scenarios, setScenarios] = useState(10);
   const [epochs, setEpochs] = useState(5);
-  const [timesteps, setTimesteps] = useState(1000);
+  const [timesteps, setTimesteps] = useState(10000);
   const [phase, setPhase] = useState<RunPhase>("idle");
   const [result, setResult] = useState<Record<string, unknown> | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -441,7 +441,7 @@ function TrainingPanel() {
             </div>
             <div>
               <label className="block text-[9px] font-mono text-slate-500 uppercase mb-1.5">Scenarios</label>
-              <input type="number" min={1} max={10} value={scenarios} onChange={e => setScenarios(+e.target.value)}
+              <input type="number" min={1} max={20} value={scenarios} onChange={e => setScenarios(+e.target.value)}
                 className="w-full bg-slate-800 border border-slate-700/50 rounded-lg px-2.5 py-1.5 text-xs text-slate-300 focus:outline-none focus:border-purple-500/50" />
             </div>
             {(stage === "bc" || stage === "both") && (
@@ -454,7 +454,7 @@ function TrainingPanel() {
             {(stage === "rl" || stage === "both") && (
               <div>
                 <label className="block text-[9px] font-mono text-slate-500 uppercase mb-1.5">PPO Timesteps</label>
-                <input type="number" min={100} max={10000} step={100} value={timesteps} onChange={e => setTimesteps(+e.target.value)}
+                <input type="number" min={100} max={50000} step={100} value={timesteps} onChange={e => setTimesteps(+e.target.value)}
                   className="w-full bg-slate-800 border border-slate-700/50 rounded-lg px-2.5 py-1.5 text-xs text-slate-300 focus:outline-none focus:border-purple-500/50" />
               </div>
             )}

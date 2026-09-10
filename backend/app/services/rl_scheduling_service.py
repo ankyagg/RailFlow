@@ -17,6 +17,7 @@ from app.ml.training import run_training_pipeline
 from app.schemas.block import PlannedBlock
 
 logger = logging.getLogger("railflow.services.rl")
+RL_MIN_CP_SAT_THROUGHPUT_RATIO = 0.90
 
 
 def _get_locked_blocks(store: dict) -> List[PlannedBlock]:
@@ -86,13 +87,41 @@ def solve_with_rl_service(
         max_windows=max_windows,
     )
 
-    # 4. Fallback check: if RL produced invalid output or failed completely
-    if fallback_to_cpsat and (not result.validation_passed or len(result.planned_blocks) == 0):
+    # 4. Quality gate: validity alone is insufficient. Compare throughput with
+    # CP-SAT and reject materially weaker RL schedules.
+    rl_tasks_scheduled = sum(len(block.task_ids) for block in result.planned_blocks)
+    cpsat_reference = None
+    if fallback_to_cpsat and result.validation_passed and rl_tasks_scheduled > 0:
+        cpsat_reference = solve_weekly_plan(solver_input, max_time_seconds=20)
+
+    throughput_too_low = (
+        cpsat_reference is not None
+        and rl_tasks_scheduled < int(
+            sum(len(block.task_ids) for block in cpsat_reference.planned_blocks)
+            * RL_MIN_CP_SAT_THROUGHPUT_RATIO
+        )
+    )
+
+    # Fallback if RL produced invalid/empty output or materially underperforms
+    # the same-instance CP-SAT reference plan.
+    if fallback_to_cpsat and (
+        not result.validation_passed
+        or len(result.planned_blocks) == 0
+        or throughput_too_low
+    ):
         if len(solver_input.tasks) > 0:
-            logger.warning(f"[RLService] RL result validation failed or empty. Falling back to CP-SAT solver.")
+            logger.warning(
+                "[RLService] Falling back to CP-SAT: validation=%s, rl_tasks=%s, cpsat_tasks=%s",
+                result.validation_passed,
+                rl_tasks_scheduled,
+                sum(len(block.task_ids) for block in cpsat_reference.planned_blocks)
+                if cpsat_reference else None,
+            )
             fallback_triggered = True
             used_scheduler = "CPSAT_FALLBACK"
-            result = solve_weekly_plan(solver_input, max_time_seconds=20)
+            result = cpsat_reference or solve_weekly_plan(solver_input, max_time_seconds=20)
+            result.explanation["rl_tasks_scheduled"] = rl_tasks_scheduled
+            result.explanation["rl_quality_gate"] = "CP-SAT fallback: RL throughput below 90% or invalid"
 
     completed = datetime.now(timezone.utc)
     wall_secs = (completed - started).total_seconds()

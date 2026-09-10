@@ -8,7 +8,7 @@ import {
   ThumbsUp, ThumbsDown, ClipboardList, CalendarDays, ShieldCheck, FileText
 } from 'lucide-react';
 import {
-  runSolver, compareWithBaseline, getCorridors, getLatestPlan,
+  runRLSolver, compareWithBaseline, getCorridors, getLatestPlan,
   assessBlockApproval, downloadBlockApprovalPdf,
   approveBlock, rejectBlock, recordApprovalDecision,
   getAuditLogs, getAuditStats, downloadScheduleDocument,
@@ -585,7 +585,7 @@ export default function PlannerView() {
   const handleRunSolver = async () => {
     setLoading(true);
     try {
-      const res = await runSolver({ max_time_seconds: maxSolveTime });
+      const res = await runRLSolver({ fallback_to_cpsat: true });
       setPlanResult(res);
       setActiveView('schedule');
       // Auto-expand first 2 dates
@@ -605,7 +605,7 @@ export default function PlannerView() {
     try {
       const res = await compareWithBaseline({ max_time_seconds: maxSolveTime });
       setComparisonResult(res);
-      setPlanResult(res.cpsat_plan);
+      setPlanResult({ ...res.cpsat_plan, scheduler_type: 'CPSAT' });
       setActiveView('comparison');
     } catch (err) {
       console.error('Comparison failed:', err);
@@ -723,7 +723,7 @@ export default function PlannerView() {
   const handleRunMonthly = async () => {
     setMonthlyLoading(true);
     try {
-      const res = await runSolver({ max_time_seconds: maxSolveTime, planning_days: 30 });
+      const res = await runRLSolver({ planning_days: 30, fallback_to_cpsat: true });
       setMonthlyResult(res);
       setActiveView('monthly');
     } catch (err) {
@@ -774,6 +774,12 @@ export default function PlannerView() {
     return isCorridorMatch(taskCorridor, selectedCorridor) || reason.includes(selectedCorridor);
   }) ?? [];
 
+  const schedulerLabel = planResult?.scheduler_type === 'RL'
+    ? 'RL MaskablePPO'
+    : planResult?.scheduler_type === 'CPSAT_FALLBACK'
+      ? 'CP-SAT Safety Fallback'
+      : 'Google OR-Tools CP-SAT';
+
   return (
     <div className="space-y-5 animate-in fade-in duration-300">
       {/* ── Header ── */}
@@ -784,7 +790,7 @@ export default function PlannerView() {
               <Cpu className="w-4 h-4" />
             </div>
             <h2 className="text-sm font-bold text-white tracking-tight">
-              AI Block Optimizer — Google OR-Tools CP-SAT
+              AI Block Optimizer — {schedulerLabel}
             </h2>
             <span className={`px-2 py-0.5 rounded text-[9px] font-mono font-bold border ${loading ? 'bg-amber-500/10 text-amber-400 border-amber-500/30' : 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
               }`}>
@@ -878,7 +884,7 @@ export default function PlannerView() {
             className="px-4 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-cyan-500 via-blue-600 to-indigo-600 hover:from-cyan-400 hover:to-blue-500 text-white flex items-center gap-2 shadow-lg shadow-cyan-500/20 transition-all cursor-pointer disabled:opacity-50"
           >
             <Play className={`w-3.5 h-3.5 fill-current ${loading || monthlyLoading ? 'animate-spin' : ''}`} />
-            {loading || monthlyLoading ? 'Solving…' : 'Re-Optimize'}
+            {loading || monthlyLoading ? 'Solving RL…' : 'Re-Optimize RL'}
           </button>
         </div>
       </div>

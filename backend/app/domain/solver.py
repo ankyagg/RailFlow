@@ -82,6 +82,7 @@ SAFETY_CRITICAL_BONUS = 200.0  # Extra priority for safety-critical defects
 CONFLICT_COST_WEIGHT = 0.1     # Tie-breaker between admissible windows
 GOODS_CONFLICT_WEIGHT = 0.05   # Freight delay, weighted below passenger impact
 IDLE_POSSESSION_WEIGHT = 2.0   # Penalty per minute of track held but not worked
+DUE_DATE_ALIGNMENT_WEIGHT = 80.0  # Prefer windows close to each task's due date
 SCALE = 100                    # Integer scaling factor for CP-SAT solver precision
 
 
@@ -702,12 +703,22 @@ def solve_weekly_plan(
     # 1. Maximize task priority score & safety criticality
     for (ti, wi) in assign:
         task = tasks[ti]
+        window = all_windows[wi]
         base_priority = task.priority_score if task.priority_score else 0.0
         safety_bonus = SAFETY_CRITICAL_BONUS if task.safety_critical else 0.0
         urgency_bonus = task.overdue_days * URGENCY_WEIGHT
 
         total_task_weight = int((base_priority * PRIORITY_WEIGHT + safety_bonus + urgency_bonus) * SCALE)
         obj_terms.append(total_task_weight * assign[(ti, wi)])
+
+        # A defect's due date is a deadline, not an exact appointment. Still,
+        # ignoring it entirely causes the optimizer to pack work into the first
+        # low-conflict day. Aligning the selected window with the due date keeps
+        # overdue work early and spreads future-due work across the horizon.
+        if task.due_at is not None:
+            days_from_due = abs((window.date - task.due_at.date()).days)
+            due_date_penalty = int(DUE_DATE_ALIGNMENT_WEIGHT * days_from_due * SCALE)
+            obj_terms.append(-due_date_penalty * assign[(ti, wi)])
 
     # 2. Reward Multi-Department Co-Possession & Batching
     for wi, multi_var in is_multi_dept_window.items():

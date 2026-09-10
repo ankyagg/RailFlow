@@ -108,6 +108,7 @@ export interface PlanningRun {
 
 export interface SolverResponse {
   status: string;
+  scheduler_type?: 'RL' | 'CPSAT' | 'CPSAT_FALLBACK' | string;
   objective_value: number;
   solve_time_seconds: number;
   planned_blocks: PlannedBlock[];
