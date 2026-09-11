@@ -153,24 +153,16 @@ export default function LoginPage() {
     new Date().toLocaleTimeString('en-IN', { hour12: false })
   );
   const [showUserManagement, setShowUserManagement] = useState(false);
+  const [authenticatingUser, setAuthenticatingUser] = useState<string | null>(null);
 
   // Intro animation state
-  const [phase, setPhase] = useState<'loading' | 'ready'>('loading');
-  const [trainProgress, setTrainProgress] = useState(0);
-  const [visibleCards, setVisibleCards] = useState<number[]>([]);
-  const [loadingText, setLoadingText] = useState('Initialising systems…');
+  const [phase, setPhase] = useState<'loading' | 'ready'>('ready');
+  const [trainProgress, setTrainProgress] = useState(1);
+  const [visibleCards, setVisibleCards] = useState<number[]>([0, 1, 2, 3, 4]);
+  const [loadingText, setLoadingText] = useState('All systems operational ✓');
   const rafRef = useRef<number | null>(null);
   const startRef = useRef<number | null>(null);
-  const TRAIN_DURATION = 1600; // ms
-
-  const LOADING_STEPS = [
-    'Connecting to Central Railway servers…',
-    'Loading TMS — Train Management System…',
-    'Initialising SMMS — Signal & Maintenance…',
-    'Syncing TDMS — Traction Data…',
-    'Verifying COA — Traffic Operations…',
-    'All systems operational ✓',
-  ];
+  const TRAIN_DURATION = 1000; // ms
 
   // Live clock
   useEffect(() => {
@@ -190,41 +182,24 @@ export default function LoginPage() {
     }
   }, [error]);
 
-  // Train animation on mount
+  // Train animation on mount (runs as visual polish without delaying card interaction)
   useEffect(() => {
-    // Animate train across track
+    setTrainProgress(0);
     const animate = (ts: number) => {
       if (!startRef.current) startRef.current = ts;
       const elapsed = ts - startRef.current;
       const p = Math.min(elapsed / TRAIN_DURATION, 1);
-      // Ease-in-out cubic
       const eased = p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
       setTrainProgress(eased);
       if (p < 1) {
         rafRef.current = requestAnimationFrame(animate);
       } else {
-        // After train finishes, start loading text cycling + reveal cards one by one
-        let step = 0;
-        const interval = setInterval(() => {
-          setLoadingText(LOADING_STEPS[step]);
-          step++;
-          if (step >= LOADING_STEPS.length) clearInterval(interval);
-        }, 280);
-
-        // Reveal each role card with staggered delay
-        ROLE_CARDS.forEach((_, i) => {
-          setTimeout(() => {
-            setVisibleCards(prev => [...prev, i]);
-            if (i === ROLE_CARDS.length - 1) {
-              setTimeout(() => setPhase('ready'), 300);
-            }
-          }, 500 + i * 220);
-        });
+        setPhase('ready');
+        setLoadingText('All systems operational ✓');
       }
     };
     rafRef.current = requestAnimationFrame(animate);
     return () => { if (rafRef.current) cancelAnimationFrame(rafRef.current); };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -233,7 +208,14 @@ export default function LoginPage() {
   };
 
   const handleQuickLogin = async (card: RoleCard) => {
-    try { await login(card.username, card.password); } catch { /* handled */ }
+    setAuthenticatingUser(card.username);
+    try {
+      await login(card.username, card.password);
+    } catch {
+      /* handled */
+    } finally {
+      setAuthenticatingUser(null);
+    }
   };
 
   return (
@@ -375,7 +357,9 @@ export default function LoginPage() {
                   <button
                     onClick={() => handleQuickLogin(card)}
                     disabled={isLoading || !visible}
-                    className={`w-full glass-panel p-5 rounded-2xl text-left cursor-pointer transition-all border ${card.borderColor} group disabled:opacity-50 disabled:cursor-wait relative overflow-hidden`}
+                    className={`w-full glass-panel p-5 rounded-2xl text-left cursor-pointer transition-all border ${card.borderColor} ${
+                      authenticatingUser === card.username ? 'ring-2 ring-cyan-400/60 shadow-lg shadow-cyan-500/20' : ''
+                    } group disabled:opacity-60 disabled:cursor-wait relative overflow-hidden`}
                     style={{ background: `linear-gradient(135deg, ${card.accentHex}08, rgba(15,23,42,0.8))` }}>
 
                     {/* Subtle corner glow */}
@@ -418,15 +402,24 @@ export default function LoginPage() {
                       <div className="flex items-center gap-0.5">
                         {[...Array(3)].map((_, d) => (
                           <div key={d} className="w-4 h-0.5 rounded-full bg-slate-800 overflow-hidden">
-                            <div className={`h-full rounded-full ${card.bgColor} opacity-0 group-hover:opacity-100 transition-opacity`}
+                            <div className={`h-full rounded-full ${card.bgColor} ${
+                              authenticatingUser === card.username ? 'opacity-100 animate-pulse' : 'opacity-0 group-hover:opacity-100'
+                            } transition-opacity`}
                               style={{ transitionDelay: `${d * 60}ms` }} />
                           </div>
                         ))}
                       </div>
-                      <div className="flex items-center gap-1 text-xs font-semibold opacity-0 group-hover:opacity-100 transition-opacity">
-                        <span className={card.color}>Enter</span>
-                        <ChevronRight className={`w-3.5 h-3.5 ${card.color}`} />
-                      </div>
+                      {authenticatingUser === card.username ? (
+                        <div className="flex items-center gap-1.5 text-xs font-semibold text-cyan-300">
+                          <div className="w-3 h-3 border-2 border-cyan-400/30 border-t-cyan-400 rounded-full animate-spin" />
+                          <span>Signing in…</span>
+                        </div>
+                      ) : (
+                        <div className="flex items-center gap-1 text-xs font-semibold opacity-0 group-hover:opacity-100 transition-opacity">
+                          <span className={card.color}>Enter</span>
+                          <ChevronRight className={`w-3.5 h-3.5 ${card.color}`} />
+                        </div>
+                      )}
                     </div>
                   </button>
                 </div>

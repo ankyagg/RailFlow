@@ -350,16 +350,6 @@ function App() {
   const totalHigh     = summary ? Object.values(summary).reduce((s, d) => s + (d.by_severity?.HIGH || 0), 0) : 0;
   const totalCriticalOverdue = summary ? Object.values(summary).reduce((s, d) => s + (d.critical_overdue || 0), 0) : 0;
 
-  if (authLoading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="flex flex-col items-center gap-4">
-          <div className="w-12 h-12 border-2 border-cyan-400/20 border-t-cyan-400 rounded-full animate-spin" />
-          <span className="text-xs text-slate-500 font-mono tracking-widest uppercase">Authenticating…</span>
-        </div>
-      </div>
-    );
-  }
   if (!isAuthenticated) return <LoginPage />;
 
   return (
