@@ -39,6 +39,7 @@ CORRIDOR_STATIONS: Dict[str, Tuple[str, str]] = {
     "CR-PNVL-ROHA": ("PNVL", "ROHA"),
     "CR-PNVL-RN":   ("PNVL", "RN"),
     "CR-BIRD-BSR":  ("BIRD", "BSR"),
+    "CR-TNA-VSH":   ("TNA", "VSH"),
     # Konkan Railway
     "KR-KUDL-SWV":  ("KUDL", "SWV"),
     "KR-KKW-RN":    ("KKW",  "RN"),
@@ -97,6 +98,9 @@ _CR_MAIN = [
 _CR_KSRA = ["KYN", "SHAD", "ABH", "TLA", "KDV", "VAS", "ASO", "ATG", "THS", "KE", "OMB", "KSRA", "IGP"]
 _CR_KJT = ["KYN", "VLDI", "ULNR", "AMBR", "BUD", "VGI", "SHLU", "NRL", "BVS", "KJT"]
 _CR_ROHA = ["PNVL", "SMNE", "RSYI", "APTA", "JITE", "HMRR", "PEN", "KASU", "NGTN", "NIDI", "ROHA"]
+_CR_TRANS_HARBOUR = [
+    "TNA", "DIGH", "AIRL", "RABE", "GNSL", "KPHN", "TUH", "SNPD", "VSH"
+]
 _KR_LINE = [
     "ROHA", "KOL", "INP", "MNI", "GNO", "VEER", "SAPE", "KFD", "VINH", "DWV",
     "KLMG", "KHED", "ANO", "CHI", "KMAH", "SVX", "AVRD", "SGR", "UKC", "BLSA",
@@ -109,7 +113,7 @@ _CR_PUNE_MRJ = [
     "TAZ", "MNGD", "KRD", "SIW", "SNE", "BVQ", "TKR", "KOV", "ANQ", "BVNR",
     "TAV", "MDVR", "SLI", "VRB", "MRJ"
 ]
-_ALL_NETWORK_LINES = [_WR_LINE, _CR_MAIN, _CR_KSRA, _CR_KJT, _CR_ROHA, _KR_LINE, _CR_PUNE_MRJ]
+_ALL_NETWORK_LINES = [_WR_LINE, _CR_MAIN, _CR_KSRA, _CR_KJT, _CR_ROHA, _CR_TRANS_HARBOUR, _KR_LINE, _CR_PUNE_MRJ]
 _STATION_ALIASES = {"MMCT": "BCT", "CSTM": "CSMT", "BDTS": "BA", "MMCT": "BCT", "MXN": "MX", "BHYD": "HY"}
 
 _patterns_cache: Optional[Dict[str, List[dict]]] = None
