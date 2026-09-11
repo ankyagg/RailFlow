@@ -358,7 +358,7 @@ def approve_block(block_id: str, request: ApproveRequest,
     block["status"] = "APPROVED"
     block["locked"] = True
     block["approval"] = {
-        "inspector":   request.inspector,
+        "inspector":   current_user.display_name,
         "approved_at": _now_iso(),
         "conditions":  request.conditions or "",
     }
@@ -389,19 +389,19 @@ def approve_block(block_id: str, request: ApproveRequest,
     after = {
         "status": "APPROVED",
         "locked": True,
-        "inspector": request.inspector,
+        "inspector": current_user.display_name,
     }
-    _audit(store, "APPROVE", block_id, request.inspector, before, after,
+    _audit(store, "APPROVE", block_id, current_user.display_name, before, after,
            request.conditions or "Block approved for execution")
 
     return {
         "block_id":  block_id,
         "status":    "APPROVED",
         "locked":    True,
-        "inspector": request.inspector,
+        "inspector": current_user.display_name,
         "approved_at": block["approval"]["approved_at"],
         "tasks_updated_to_planned": len(task_ids),
-        "message": f"Block {block_id} approved and locked by {request.inspector}",
+        "message": f"Block {block_id} approved and locked by {current_user.display_name}",
     }
 
 
@@ -431,7 +431,7 @@ def reject_block(block_id: str, request: RejectRequest,
     block["status"] = "REJECTED"
     block["locked"] = False
     block["rejection"] = {
-        "inspector":   request.inspector,
+        "inspector":   current_user.display_name,
         "rejected_at": _now_iso(),
         "reason":      request.reason,
     }
@@ -459,16 +459,16 @@ def reject_block(block_id: str, request: RejectRequest,
             db_task.close()
 
     after = {"status": "REJECTED", "reason": request.reason}
-    _audit(store, "REJECT", block_id, request.inspector, before, after, request.reason)
+    _audit(store, "REJECT", block_id, current_user.display_name, before, after, request.reason)
 
     return {
         "block_id":    block_id,
         "status":      "REJECTED",
-        "inspector":   request.inspector,
+        "inspector":   current_user.display_name,
         "rejected_at": block["rejection"]["rejected_at"],
         "reason":      request.reason,
         "tasks_returned_to_open": len(task_ids),
-        "message": f"Block {block_id} rejected by {request.inspector}. Tasks returned to open backlog.",
+        "message": f"Block {block_id} rejected by {current_user.display_name}. Tasks returned to open backlog.",
     }
 
 
@@ -497,9 +497,9 @@ def lock_block(block_id: str, actor: str = Query(..., min_length=2),
     finally:
         db.close()
 
-    _audit(store, "LOCK", block_id, actor, before, {"locked": True}, "Manually locked")
+    _audit(store, "LOCK", block_id, current_user.display_name, before, {"locked": True}, "Manually locked")
 
-    return {"block_id": block_id, "locked": True, "actor": actor}
+    return {"block_id": block_id, "locked": True, "actor": current_user.display_name}
 
 
 @router.post("/{block_id}/unlock", summary="Unlock a block for re-planning")
@@ -522,14 +522,14 @@ def unlock_block(block_id: str, request: UnlockRequest,
     finally:
         db.close()
 
-    _audit(store, "UNLOCK", block_id, request.actor, before,
+    _audit(store, "UNLOCK", block_id, current_user.display_name, before,
            {"locked": False, "status": "PROPOSED"}, request.reason)
 
     return {
         "block_id": block_id,
         "locked": False,
         "status": "PROPOSED",
-        "message": f"Block unlocked by {request.actor}. Will be re-evaluated in next planning cycle.",
+        "message": f"Block unlocked by {current_user.display_name}. Will be re-evaluated in next planning cycle.",
     }
 
 

@@ -7,10 +7,6 @@ env/
 railflow/
 backend/railflow/
 
-# ── SQLite database runtime files ──────────────────────────────────────────
-*.db-shm
-*.db-wal
-
 # ── Python cache & compiled ────────────────────────────────────────────────
 __pycache__/
 *.py[cod]

@@ -11,6 +11,24 @@ export function setAuthToken(token: string | null) {
   sessionToken = token;
 }
 
+export async function createUser(payload: {
+  username: string;
+  password: string;
+  role: string;
+  display_name: string;
+  designation?: string;
+}) {
+  const res = await authFetch(`${BASE}/auth/users`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    const error = await res.json().catch(() => ({ detail: 'Could not create user.' }));
+    throw new Error(error.detail || 'Could not create user.');
+  }
+  return res.json();
+}
+
 function authFetch(input: string, init: RequestInit = {}): Promise<Response> {
   const headers: Record<string, string> = {
     ...(init.headers as Record<string, string> ?? {}),

@@ -5,31 +5,43 @@ Each Indian Railways department system (TMS, SMMS, TDMS, COA, BDMS) is treated
 as a separate access scope. Users are assigned a role that maps to one or more
 systems.
 
-Demo users are stored in-memory with SHA-256 hashed passwords.
+Demo users are stored in-memory with bcrypt-hashed passwords.
 All demo data is clearly labelled synthetic.
 """
 
-import hashlib
 from enum import Enum
 from typing import Dict, List, Optional
 
+import bcrypt
 from pydantic import BaseModel, Field
 
 
 # ---------------------------------------------------------------------------
-# Password hashing (SHA-256 — sufficient for prototype demo)
+# Password hashing — bcrypt
 # ---------------------------------------------------------------------------
-SALT = "railflow-sih-26027"
+def _password_bytes(plain: str) -> bytes:
+    """Normalize arbitrary-length input before bcrypt's 72-byte limit."""
+    import hashlib
+    return hashlib.sha256(plain.encode("utf-8")).digest()
 
 
 def hash_password(plain: str) -> str:
-    """Hash a password with SHA-256 + salt."""
-    return hashlib.sha256(f"{SALT}{plain}".encode()).hexdigest()
+    """Hash a password with bcrypt and a per-password random salt."""
+    return bcrypt.hashpw(_password_bytes(plain), bcrypt.gensalt()).decode("ascii")
 
 
 def verify_password(plain: str, hashed: str) -> bool:
-    """Check a plaintext password against a SHA-256 hash."""
-    return hash_password(plain) == hashed
+    """Check legacy direct-bcrypt and current prehashed-bcrypt passwords."""
+    try:
+        encoded_hash = hashed.encode("ascii")
+        try:
+            if bcrypt.checkpw(plain.encode("utf-8"), encoded_hash):
+                return True
+        except ValueError:
+            pass
+        return bcrypt.checkpw(_password_bytes(plain), encoded_hash)
+    except (ValueError, UnicodeEncodeError):
+        return False
 
 
 # ---------------------------------------------------------------------------
@@ -91,6 +103,14 @@ class LoginRequest(BaseModel):
     password: str
 
 
+class CreateUserRequest(BaseModel):
+    username: str = Field(..., min_length=3, max_length=64, pattern=r"^[A-Za-z0-9_.-]+$")
+    password: str = Field(..., min_length=8, max_length=128)
+    role: UserRole
+    display_name: str = Field(..., min_length=2, max_length=128)
+    designation: str = Field("", max_length=128)
+
+
 class LoginResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
@@ -148,11 +168,35 @@ DEMO_USERS: List[DemoUser] = [
 
 
 def get_demo_user(username: str) -> Optional[DemoUser]:
-    """Look up a demo user by username."""
+    """Look up a demo user by username from the in-memory list (used during seeding)."""
     for u in DEMO_USERS:
         if u.username == username:
             return u
     return None
+
+
+def get_user_from_db(username: str, db) -> Optional[DemoUser]:
+    """
+    Look up a user by username from the `users` DB table.
+    Returns a DemoUser-compatible object so the rest of the auth flow
+    (verify_password, build_user_profile) works unchanged.
+    Returns None if the user doesn't exist or is inactive.
+    """
+    from app.db.models import UserModel
+    row: Optional[UserModel] = (
+        db.query(UserModel)
+        .filter(UserModel.username == username, UserModel.is_active == True)
+        .first()
+    )
+    if row is None:
+        return None
+    return DemoUser(
+        username=row.username,
+        hashed_password=row.hashed_password,
+        role=UserRole(row.role),
+        display_name=row.display_name,
+        designation=row.designation or "",
+    )
 
 
 def build_user_profile(demo_user: DemoUser) -> User:
@@ -165,3 +209,32 @@ def build_user_profile(demo_user: DemoUser) -> User:
         allowed_systems=ROLE_SYSTEM_MAP[demo_user.role],
         color=ROLE_COLOR[demo_user.role],
     )
+
+
+# ---------------------------------------------------------------------------
+# DB seeding — upserts all demo users into the `users` table on startup.
+# Existing rows are skipped (INSERT OR IGNORE / ON CONFLICT DO NOTHING) so
+# manually changed passwords survive a restart.
+# ---------------------------------------------------------------------------
+
+def seed_users(db) -> None:
+    """
+    Upsert demo users into the `users` table.
+    Called once from init_db() after tables are created.
+    Skips rows that already exist so live password changes are preserved.
+    """
+    from app.db.models import UserModel
+
+    for demo in DEMO_USERS:
+        existing = db.query(UserModel).filter(UserModel.username == demo.username).first()
+        if existing is None:
+            db.add(UserModel(
+                username=demo.username,
+                hashed_password=demo.hashed_password,
+                role=demo.role.value,
+                display_name=demo.display_name,
+                designation=demo.designation,
+                is_active=True,
+                is_synthetic=True,
+            ))
+    db.commit()

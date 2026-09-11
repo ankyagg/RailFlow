@@ -328,3 +328,22 @@ class AssetMaintenanceHistoryModel(Base):
     inspection_defects_found   = Column(Integer,     nullable=True)
     maintenance_type_last      = Column(String(32),  nullable=True)
     failure_risk_label         = Column(Float,       nullable=True)   # Target variable for ML training
+
+
+class UserModel(Base):
+    """
+    Platform users with bcrypt-hashed passwords and RBAC roles.
+    Demo users are seeded on startup from auth/models.py.
+    All demo data is labelled synthetic.
+    """
+    __tablename__ = "users"
+
+    username         = Column(String(64),  primary_key=True, index=True)
+    hashed_password  = Column(String(256), nullable=False)
+    role             = Column(String(32),  nullable=False, index=True)
+    display_name     = Column(String(128), nullable=False)
+    designation      = Column(String(128), default="")
+    is_active        = Column(Boolean,     default=True,  index=True)
+    is_synthetic     = Column(Boolean,     default=False, index=True)  # True for seeded demo accounts
+    created_at       = Column(DateTime,    default=datetime.utcnow)
+    last_login_at    = Column(DateTime,    nullable=True)

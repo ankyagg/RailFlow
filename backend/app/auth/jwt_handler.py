@@ -1,8 +1,8 @@
 """
 JWT Handler — Token creation, decoding, and FastAPI dependency.
 
-Uses HS256 with a hardcoded secret (prototype only — production should
-use an env var). Tokens expire after 8 hours.
+Uses HS256 with a configurable secret (set JWT_SECRET_KEY in .env).
+Tokens expire after 8 hours by default.
 """
 
 from datetime import datetime, timedelta, timezone
@@ -11,11 +11,13 @@ from typing import Optional
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from jose import JWTError, jwt
+from sqlalchemy.orm import Session
 
-from app.auth.models import User, build_user_profile, get_demo_user
+from app.auth.models import User, build_user_profile, get_user_from_db
+from app.db.database import get_db
 
 # ---------------------------------------------------------------------------
-# Config (prototype defaults — use env vars in production)
+# Config
 # ---------------------------------------------------------------------------
 from app.config import settings
 SECRET_KEY = settings.JWT_SECRET_KEY
@@ -51,10 +53,10 @@ def decode_token(token: str) -> dict:
                 detail="Invalid token: missing subject",
             )
         return payload
-    except JWTError as e:
+    except JWTError:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail=f"Invalid or expired token: {e}",
+            detail="Invalid or expired token",
         )
 
 
@@ -63,10 +65,11 @@ def decode_token(token: str) -> dict:
 # ---------------------------------------------------------------------------
 async def get_current_user(
     credentials: Optional[HTTPAuthorizationCredentials] = Depends(bearer_scheme),
+    db: Session = Depends(get_db),
 ) -> User:
     """
     Extract and validate the Bearer token from the Authorization header.
-    Returns the authenticated User model.
+    Looks up the user in the DB and returns the authenticated User model.
     """
     if credentials is None:
         raise HTTPException(
@@ -77,12 +80,12 @@ async def get_current_user(
 
     payload = decode_token(credentials.credentials)
     username: str = payload.get("sub", "")
-    demo_user = get_demo_user(username)
+    db_user = get_user_from_db(username, db)
 
-    if demo_user is None:
+    if db_user is None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail=f"User '{username}' not found",
+            detail=f"User '{username}' not found or inactive",
         )
 
-    return build_user_profile(demo_user)
+    return build_user_profile(db_user)

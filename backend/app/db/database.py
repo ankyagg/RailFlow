@@ -77,6 +77,11 @@ def init_db():
             conn.execute(text("PRAGMA synchronous=NORMAL"))
             conn.execute(text("PRAGMA busy_timeout=30000"))
 
+    # Seed demo users into the users table
+    from app.auth.models import seed_users
+    with SessionLocal() as db:
+        seed_users(db)
+
     # Departmental SQL views
     with engine.begin() as conn:
         try:

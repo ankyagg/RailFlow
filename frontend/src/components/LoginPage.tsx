@@ -2,8 +2,9 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import {
   Train, Wrench, Radio, Zap, Shield,
-  LogIn, Eye, EyeOff, AlertCircle, Sparkles, User, Lock, ChevronRight,
+  LogIn, Eye, EyeOff, AlertCircle, Sparkles, User, Lock, ChevronRight, ShieldPlus,
 } from 'lucide-react';
+import UserManagementModal from './UserManagementModal';
 
 // ─── Role card data ────────────────────────────────────────────────────────
 interface RoleCard {
@@ -151,6 +152,7 @@ export default function LoginPage() {
   const [currentTime, setCurrentTime] = useState(
     new Date().toLocaleTimeString('en-IN', { hour12: false })
   );
+  const [showUserManagement, setShowUserManagement] = useState(false);
 
   // Intro animation state
   const [phase, setPhase] = useState<'loading' | 'ready'>('loading');
@@ -342,6 +344,13 @@ export default function LoginPage() {
           </div>
         </div>
 
+        <div className="flex justify-center -mt-2 mb-5">
+          <button type="button" onClick={() => setShowUserManagement(true)}
+            className="flex items-center gap-1.5 rounded-lg border border-slate-800 px-3 py-1.5 text-[10px] font-semibold text-slate-500 hover:border-cyan-500/40 hover:text-cyan-300 transition-colors">
+            <ShieldPlus className="w-3.5 h-3.5" /> Create account
+          </button>
+        </div>
+
         {/* Error banner */}
         {error && (
           <div className="max-w-md mx-auto mb-4 px-4 py-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-sm flex items-center gap-2">
@@ -507,6 +516,8 @@ export default function LoginPage() {
           </p>
         </div>
       </div>
+
+      {showUserManagement && <UserManagementModal onClose={() => setShowUserManagement(false)} />}
 
       <style>{`
         @keyframes fadeSlideUp {
