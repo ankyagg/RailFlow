@@ -3,6 +3,7 @@ Tests for the RBAC authentication system.
 """
 
 import pytest
+import uuid
 from fastapi.testclient import TestClient
 
 from app.main import app
@@ -89,6 +90,49 @@ class TestMe:
     def test_me_without_token(self):
         res = client.get("/api/auth/me")
         assert res.status_code == 401
+
+
+class TestUserCreation:
+    def _get_token(self, username, password):
+        res = client.post("/api/auth/login", json={
+            "username": username,
+            "password": password,
+        })
+        return res.json()["access_token"]
+
+    def test_anyone_can_create_user_during_prototype_registration(self):
+        username = f"test_{uuid.uuid4().hex[:12]}"
+        res = client.post("/api/auth/users", json={
+            "username": username,
+            "password": "secure-test-password",
+            "role": "ENGINEERING",
+            "display_name": "Test Created User",
+            "designation": "Test Engineer",
+        })
+        assert res.status_code == 201
+        assert res.json()["username"] == username
+
+    def test_registration_does_not_require_authentication(self):
+        username = f"public_{uuid.uuid4().hex[:12]}"
+        res = client.post("/api/auth/users", json={
+            "username": username,
+            "password": "secure-test-password",
+            "role": "ENGINEERING",
+            "display_name": "Blocked User",
+        })
+        assert res.status_code == 201
+
+    def test_duplicate_username_is_rejected(self):
+        token = self._get_token("admin", "admin123")
+        res = client.post("/api/auth/users", headers={
+            "Authorization": f"Bearer {token}"
+        }, json={
+            "username": "admin",
+            "password": "secure-test-password",
+            "role": "ADMIN",
+            "display_name": "Duplicate Admin",
+        })
+        assert res.status_code == 409
 
     def test_me_with_invalid_token(self):
         res = client.get("/api/auth/me", headers={

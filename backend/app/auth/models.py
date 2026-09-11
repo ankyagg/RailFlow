@@ -103,6 +103,14 @@ class LoginRequest(BaseModel):
     password: str
 
 
+class CreateUserRequest(BaseModel):
+    username: str = Field(..., min_length=3, max_length=64, pattern=r"^[A-Za-z0-9_.-]+$")
+    password: str = Field(..., min_length=8, max_length=128)
+    role: UserRole
+    display_name: str = Field(..., min_length=2, max_length=128)
+    designation: str = Field("", max_length=128)
+
+
 class LoginResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"

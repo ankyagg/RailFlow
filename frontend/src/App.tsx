@@ -7,12 +7,13 @@ import CandidateWindowsView from './components/CandidateWindowsView';
 import PlannerView from './components/PlannerView';
 import LoginPage from './components/LoginPage';
 import LiveDelayWidget from './components/LiveDelayWidget';
+import UserManagementModal from './components/UserManagementModal';
 import { useAuth } from './contexts/AuthContext';
 import {
   Train, Wrench, Radio, Zap, Cpu, RefreshCw, Activity,
   Layers, ShieldAlert, AlertOctagon, ArrowUpRight, Clock,
   Compass, Sliders, TrendingUp, Database, Wifi,
-  BrainCircuit, ChevronRight, Flame, BarChart2, MapPin, Signal
+  BrainCircuit, ChevronRight, Flame, BarChart2, MapPin, Signal, ShieldPlus
 } from 'lucide-react';
 
 const MaharashtraNetworkMap = lazy(() => import('./components/MaharashtraNetworkMap'));
@@ -292,6 +293,7 @@ function App() {
   const [currentDate, setCurrentDate] = useState(
     new Date().toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' })
   );
+  const [showUserManagement, setShowUserManagement] = useState(false);
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -446,6 +448,12 @@ function App() {
                 hover:border-rose-500/30 transition-all cursor-pointer">
               Exit
             </button>
+            {user?.role === 'ADMIN' && (
+              <button onClick={() => setShowUserManagement(true)} title="Add platform user"
+                className="p-2 rounded-lg text-cyan-400 hover:text-cyan-200 hover:bg-cyan-500/10 border border-cyan-500/20 transition-all cursor-pointer">
+                <ShieldPlus className="w-4 h-4" />
+              </button>
+            )}
           </div>
         </div>
 
@@ -488,6 +496,8 @@ function App() {
           </div>
         </div>
       </header>
+
+      {showUserManagement && <UserManagementModal onClose={() => setShowUserManagement(false)} />}
 
       {/* ── Main ──────────────────────────────────────────────────────────── */}
       <main className="flex-1 max-w-[1600px] mx-auto w-full px-5 py-6">
