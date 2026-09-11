@@ -20,9 +20,28 @@ _CSV_PATH = os.path.join(
     "data", "raw", "corridors_maharashtra_with_locals.csv",
 )
 _CSV_PATH = os.path.abspath(_CSV_PATH)
+_PHYSICAL_PATHS_CSV = os.path.abspath(os.path.join(
+    os.path.dirname(__file__), "..", "..", "..",
+    "Maharashtra_railway network GPT", "Maharashtra_railway network GPT",
+    "railflow_corridors", "corridor_physical_paths.csv",
+))
 
 _corridor_cache: Optional[List[dict]] = None
 _cache_mtime: float = 0.0
+
+
+def _load_mapped_station_names() -> dict:
+    """Expose supplied corridor-path station names for COA search, not new corridors."""
+    if not os.path.exists(_PHYSICAL_PATHS_CSV):
+        return {}
+    result = {}
+    with open(_PHYSICAL_PATHS_CSV, newline="", encoding="utf-8-sig") as f:
+        for row in csv.DictReader(f):
+            corridor_id = row.get("corridor_id", "").strip()
+            names = [name.strip() for name in row.get("physical_path", "").split("->") if name.strip()]
+            if corridor_id and names:
+                result[corridor_id] = names
+    return result
 
 
 def _load_corridors(force_reload: bool = False) -> List[dict]:
@@ -113,6 +132,8 @@ def list_corridors(state: str = "Maharashtra"):
     enriched with live task counts from the in-memory data store.
     """
     from app.api.data import get_data_store
+    from app.db.database import SessionLocal
+    from app.db.models import CorridorModel
 
     corridors = _load_corridors()
     store = get_data_store()
@@ -127,6 +148,7 @@ def list_corridors(state: str = "Maharashtra"):
         if task.severity.value in ("CRITICAL", "HIGH"):
             critical_counts[cid] = critical_counts.get(cid, 0) + 1
 
+    mapped_station_names = _load_mapped_station_names()
     enriched = []
     for c in corridors:
         cid = c["corridor_id"]
@@ -145,13 +167,26 @@ def list_corridors(state: str = "Maharashtra"):
 
         enriched.append({
             **c,
+            "mapped_station_names": mapped_station_names.get(cid, []),
             "task_count": total,
             "critical_task_count": critical,
             "urgency_level": urgency,
         })
 
+    # The UI deliberately reads the canonical CSV catalogue, but expose the
+    # persisted count as an integrity check so a stale seed is visible.
+    database_count = None
+    db = SessionLocal()
+    try:
+        database_count = db.query(CorridorModel).count()
+    except Exception:
+        database_count = None
+    finally:
+        db.close()
     return {
         "count": len(enriched),
+        "database_count": database_count,
+        "catalogue_source": "data/raw/corridors_maharashtra_with_locals.csv",
         "corridors": enriched,
     }
 

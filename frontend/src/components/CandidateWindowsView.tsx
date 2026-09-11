@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback, lazy, Suspense } from 'react';
+import { createPortal } from 'react-dom';
 import { getCandidateWindows, getCorridors, getTrainMovements, recomputeAvailability, listPlannedBlocks } from '../api/client';
 import type { CorridorSegment, PlannedBlock } from '../types';
 import {
@@ -265,8 +266,12 @@ function TrafficCanvasSwimlane({
 // ── Main View Component ──────────────────────────────────────────────────────────
 export default function CandidateWindowsView() {
   const [corridors, setCorridors] = useState<CorridorSegment[]>([]);
+  const [databaseCorridorCount, setDatabaseCorridorCount] = useState<number | null>(null);
   const [selectedCorridor, setSelectedCorridor] = useState('');
   const [corridorQuery, setCorridorQuery] = useState('');
+  const [isCorridorMenuOpen, setIsCorridorMenuOpen] = useState(false);
+  const [corridorMenuRect, setCorridorMenuRect] = useState<{ left: number; top: number; width: number } | null>(null);
+  const corridorInputRef = useRef<HTMLInputElement>(null);
   const [selectedDate, setSelectedDate] = useState('2026-09-08');
   const [minDuration, setMinDuration] = useState(30);
   const [viewMode, setViewMode] = useState<'SWIMLANES' | 'HEATMAP' | 'TRACK_FLOW'>('SWIMLANES');
@@ -293,6 +298,7 @@ export default function CandidateWindowsView() {
       .then((response) => {
         const loadedCorridors = (response.corridors || []) as CorridorSegment[];
         setCorridors(loadedCorridors);
+        setDatabaseCorridorCount(typeof response.database_count === 'number' ? response.database_count : null);
         if (loadedCorridors.length > 0) {
           setSelectedCorridor(loadedCorridors[0].corridor_id);
           setCorridorQuery(formatCorridorLabel(loadedCorridors[0]));
@@ -397,9 +403,57 @@ export default function CandidateWindowsView() {
     if (matchingCorridor) setSelectedCorridor(matchingCorridor.corridor_id);
   };
 
+  const matchingCorridors = useMemo(() => {
+    const query = corridorQuery.trim().toLowerCase();
+    if (!query) return corridors;
+    return corridors.filter((corridor) =>
+      [corridor.corridor_id, corridor.from_name, corridor.to_name, corridor.zone, corridor.division]
+        .concat(corridor.mapped_station_names || [])
+        .filter(Boolean)
+        .some((value) => String(value).toLowerCase().includes(query))
+    );
+  }, [corridors, corridorQuery]);
+
+  const chooseCorridor = (corridor: CorridorSegment) => {
+    setSelectedCorridor(corridor.corridor_id);
+    setCorridorQuery(formatCorridorLabel(corridor));
+    setIsCorridorMenuOpen(false);
+  };
+
+  const openCorridorMenu = () => {
+    const rect = corridorInputRef.current?.getBoundingClientRect();
+    if (rect) setCorridorMenuRect({ left: rect.left, top: rect.bottom + 4, width: rect.width });
+    setIsCorridorMenuOpen(true);
+  };
+
+  useEffect(() => {
+    if (!isCorridorMenuOpen) return;
+    const updatePosition = () => openCorridorMenu();
+    window.addEventListener('resize', updatePosition);
+    window.addEventListener('scroll', updatePosition, true);
+    return () => { window.removeEventListener('resize', updatePosition); window.removeEventListener('scroll', updatePosition, true); };
+  }, [isCorridorMenuOpen]);
+
   const totalMinutes = windows.reduce((sum, w) => sum + w.duration_minutes, 0);
   const totalHours = (totalMinutes / 60).toFixed(1);
   const maxDuration = windows.length > 0 ? Math.max(...windows.map((w) => w.duration_minutes)) : 0;
+
+  const corridorSearchOverlay = isCorridorMenuOpen && corridorMenuRect && corridors.length > 0
+    ? createPortal(
+      <div style={{ position: 'fixed', left: corridorMenuRect.left, top: corridorMenuRect.top, width: corridorMenuRect.width, zIndex: 2147483647 }} className="max-h-72 overflow-y-auto rounded-lg border border-slate-700 bg-slate-950 shadow-2xl">
+        <div className="sticky top-0 px-3 py-2 bg-slate-900 border-b border-slate-800 text-[10px] font-mono text-emerald-300">
+          {matchingCorridors.length} of {corridors.length} Maharashtra corridors
+        </div>
+        {matchingCorridors.map((corridor) => (
+          <button key={corridor.corridor_id} type="button" onMouseDown={(event) => event.preventDefault()} onClick={() => chooseCorridor(corridor)}
+            className={`w-full text-left px-3 py-2.5 border-b border-slate-800/80 hover:bg-emerald-500/10 transition-colors ${selectedCorridor === corridor.corridor_id ? 'bg-emerald-500/10' : ''}`}>
+            <div className="flex items-center justify-between gap-2"><span className="text-xs text-white font-semibold truncate">{corridor.from_name} → {corridor.to_name}</span><span className="text-[10px] font-mono text-emerald-300 shrink-0">{corridor.corridor_id}</span></div>
+            <div className="mt-0.5 text-[10px] text-slate-500 font-mono">{corridor.length_km ?? '—'} km · {corridor.number_of_tracks || 1} track(s) · {corridor.division || corridor.zone || 'Maharashtra'}</div>
+          </button>
+        ))}
+        {matchingCorridors.length === 0 && <div className="px-3 py-5 text-center text-xs text-slate-500 space-y-2"><p>No corridor matches this search.</p><button type="button" onClick={() => setCorridorQuery('')} className="text-emerald-300 hover:text-emerald-200">Clear search and show all {corridors.length}</button></div>}
+      </div>, document.body)
+    : null;
 
   const formatTime = (isoStr: string) => {
     return formatMinutes(parseMinutesFromIso(isoStr));
@@ -458,7 +512,7 @@ export default function CandidateWindowsView() {
   return (
     <div className="space-y-6">
       {/* Header Banner */}
-      <div className="glass-panel p-6 rounded-2xl border border-white/10 relative overflow-hidden">
+      <div className={`glass-panel p-6 rounded-2xl border border-white/10 relative ${isCorridorMenuOpen ? 'z-[100] overflow-visible' : 'overflow-hidden'}`}>
         <div className="absolute -right-10 -bottom-10 w-60 h-60 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
 
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 relative z-10">
@@ -497,22 +551,20 @@ export default function CandidateWindowsView() {
           <label className="block text-[11px] font-medium text-slate-400 mb-1.5 uppercase tracking-wider font-mono">
             Select Indian Railways Corridor
           </label>
-          <input
-            type="search"
-            list="maharashtra-corridors"
-            value={corridorQuery}
-            onChange={(e) => handleCorridorSearch(e.target.value)}
-            placeholder={corridors.length ? 'Search a corridor or station…' : 'Loading corridors…'}
-            disabled={!corridors.length}
-            className="w-full bg-slate-900/90 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white font-medium focus:border-emerald-500 focus:outline-none"
-          />
-          <datalist id="maharashtra-corridors">
-            {corridors.map((corridor) => (
-              <option key={corridor.corridor_id} value={formatCorridorLabel(corridor)} />
-            ))}
-          </datalist>
+          <div className="relative z-[110]">
+            <input
+              ref={corridorInputRef}
+              type="search"
+              value={corridorQuery}
+              onFocus={openCorridorMenu}
+              onChange={(e) => { setCorridorQuery(e.target.value); openCorridorMenu(); }}
+              placeholder={corridors.length ? 'Search by corridor ID, station, zone or division…' : 'Loading corridors…'}
+              disabled={!corridors.length}
+              className="w-full bg-slate-900/90 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white font-medium focus:border-emerald-500 focus:outline-none"
+            />
+          </div>
           <p className="mt-1 text-[10px] text-slate-500">
-            {corridors.length ? `${corridors.length} Maharashtra corridor segments from the COA reference dataset` : 'Loading COA reference dataset…'}
+            {corridors.length ? `${corridors.length} CSV corridors${databaseCorridorCount !== null ? ` · DB: ${databaseCorridorCount}` : ''} · Maharashtra COA catalogue` : 'Loading COA reference dataset…'}
           </p>
         </div>
 
@@ -1026,6 +1078,7 @@ export default function CandidateWindowsView() {
           </div>
         )}
       </div>
+      {corridorSearchOverlay}
     </div>
   );
 }

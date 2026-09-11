@@ -1,0 +1,20 @@
+{
+  "graph_nodes": 811,
+  "graph_edges": 788,
+  "csv_rows": 2597,
+  "unique_corridors": 371,
+  "corridors_with_physical_path": 220,
+  "unmatched_station_endpoints": 12,
+  "no_physical_path": 139,
+  "directed_paths": 220,
+  "undirected_fallback_paths": 0,
+  "distance_warnings": 6,
+  "physical_edges_with_corridor_data": 257,
+  "design": {
+    "physical_graph_is_base_topology": true,
+    "corridors_are_not_direct_edges": true,
+    "corridors_are_mapped_to_multi_edge_paths": true,
+    "no_fake_corridor_edges_created": true,
+    "actual_node_ids_preserved": true
+  }
+}

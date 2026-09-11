@@ -1,0 +1,127 @@
+{
+  "project": "RailFlow",
+  "region": "Maharashtra, India",
+  "source_file": "maharashtra(1).pbf",
+  "node_definition": "OSM railway=station / railway=halt only",
+  "edge_definition": "Only the first valid station/halt encountered when walking the physical PBF railway topology from a station; traversal stops at every intervening station. No station skipping.",
+  "csv_attribute_source": "corridors_maharashtra_with_locals(3).csv",
+  "csv_field_used": "number_of_tracks only",
+  "deduplication_rule": "same normalized trustworthy station code within 1 km; otherwise same normalized station name without code within 0.25 km",
+  "raw_station_candidates": 822,
+  "number_after_deduplication": 819,
+  "number_duplicate_station_candidates_removed": 3,
+  "number_attached_to_railway_topology": 644,
+  "number_final_stations": 819,
+  "number_final_edges": 854,
+  "number_isolated_stations": 175,
+  "number_named_final_stations": 819,
+  "number_final_stations_with_trustworthy_station_codes": 799,
+  "number_duplicate_final_station_ids": 0,
+  "number_railway_way_features_read": 1,
+  "number_physical_railway_nodes": 58757,
+  "number_physical_railway_edges": 59498,
+  "number_of_tracks_matches": 118,
+  "coverage_latitude_range": [
+    15.8038314,
+    21.5991121
+  ],
+  "coverage_longitude_range": [
+    72.737741,
+    80.5806017
+  ],
+  "western_line_qa": {
+    "Khar Road": [
+      [
+        "Bandra",
+        1.233
+      ],
+      [
+        "Santa Cruz",
+        1.218
+      ]
+    ],
+    "Santa Cruz": [
+      [
+        "Khar Road",
+        1.218
+      ],
+      [
+        "Vile Parle",
+        1.789
+      ]
+    ],
+    "Vile Parle": [
+      [
+        "Andheri",
+        2.025
+      ],
+      [
+        "Santa Cruz",
+        1.789
+      ]
+    ],
+    "Andheri": [
+      [
+        "Jogeshwari (Harbour Line)",
+        2.15
+      ],
+      [
+        "Vile Parle",
+        2.025
+      ]
+    ],
+    "Jogeshwari (Western Line)": [],
+    "Ram Mandir": [
+      [
+        "Goregaon",
+        1.403
+      ],
+      [
+        "Jogeshwari (Harbour Line)",
+        0.886
+      ]
+    ],
+    "Goregaon": [
+      [
+        "Malad",
+        2.18
+      ],
+      [
+        "Ram Mandir",
+        1.403
+      ]
+    ],
+    "Malad": [
+      [
+        "Goregaon",
+        2.18
+      ],
+      [
+        "Kandivali",
+        1.77
+      ]
+    ],
+    "Kandivali": [
+      [
+        "Borivali",
+        2.717
+      ],
+      [
+        "Malad",
+        1.77
+      ]
+    ],
+    "Borivali": [
+      [
+        "Dahisar",
+        2.042
+      ],
+      [
+        "Kandivali",
+        2.717
+      ]
+    ]
+  },
+  "invalid_skipped_pairs_present": [],
+  "osm_provenance": "OpenStreetMap contributors, ODbL; supplied Maharashtra PBF."
+}

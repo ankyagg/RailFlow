@@ -226,6 +226,8 @@ export interface CorridorSegment {
   task_count: number;
   critical_task_count: number;
   urgency_level: UrgencyLevel;
+  /** Station sequence from the supplied Maharashtra physical-path dataset. */
+  mapped_station_names?: string[];
 }
 
 export interface Station {

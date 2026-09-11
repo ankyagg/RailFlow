@@ -1,0 +1,221 @@
+corridor_id,from_station_code,from_station_name,to_station_code,to_station_name,source_node,target_node,mapping_method,csv_length_km,physical_distance_km,distance_difference_km,distance_difference_pct,station_count,physical_path,physical_node_path
+CR-ABLE-GPR,ABLE,AMBALE,GPR,GHORPURI,STN_ABLE,STN_GPR,directed,38.0,37.819,-0.181,0.48,7,Ambale -> Shindawane -> Alandi -> Phursungi -> Sasvad Road -> OSM_STATION_11760955738 -> Ghorpuri,STN_ABLE -> STN_SHIV -> STN_ALN -> STN_FSG -> STN_SSV -> OSM_STATION_11760955738 -> STN_GPR
+CR-ABLE-JJR,ABLE,AMBALE,JJR,JEJURI,STN_ABLE,STN_JJR,directed,17.0,16.722,-0.278,1.64,3,Ambale -> Rajevadi -> Jejuri,STN_ABLE -> STN_RJW -> STN_JJR
+CR-ABLE-RJW,ABLE,AMBALE,RJW,RAJEVADI,STN_ABLE,STN_RJW,directed,5.0,4.559,-0.441,8.82,2,Ambale -> Rajevadi,STN_ABLE -> STN_RJW
+CR-ABLE-SHIV,ABLE,AMBALE,SHIV,SHINDAWANE,STN_ABLE,STN_SHIV,directed,10.0,9.221,-0.779,7.79,2,Ambale -> Shindawane,STN_ABLE -> STN_SHIV
+CR-AGDL-KVK,AGDL,AGRAN DHULGAON,KVK,KAVATHE MAHANKL,STN_AGDL,STN_KVK,directed,5.0,4.535,-0.465,9.3,2,Agran Dhulgaon -> Kawathe Mahankal,STN_AGDL -> STN_KVK
+CR-AGDL-SGRE,AGDL,AGRAN DHULGAON,SGRE,SULGARE,STN_AGDL,STN_SGRE,directed,7.0,7.151,0.151,2.16,2,Agran Dhulgaon -> Sulgare,STN_AGDL -> STN_SGRE
+CR-AKI-SLP,AKI,ADARKI,SLP,SALPA,STN_AKI,STN_SLP,directed,8.0,7.704,-0.296,3.7,2,Adarki -> Salpa,STN_AKI -> STN_SLP
+CR-AKI-WTR,AKI,ADARKI,WTR,WATHAR,STN_AKI,STN_WTR,directed,11.0,9.985,-1.015,9.23,2,Adarki -> Wathar,STN_AKI -> STN_WTR
+CR-ALN-FSG,ALN,ALANDI,FSG,PHURSUNGI,STN_ALN,STN_FSG,directed,7.0,6.644,-0.356,5.09,2,Alandi -> Phursungi,STN_ALN -> STN_FSG
+CR-ALN-SHIV,ALN,ALANDI,SHIV,SHINDAWANE,STN_ALN,STN_SHIV,directed,9.0,8.158,-0.842,9.36,2,Alandi -> Shindawane,STN_ALN -> STN_SHIV
+CR-APTA-RSYI,APTA,APTA,RSYI,RASAYANI,STN_APTA,STN_RSYI,directed,4.0,3.328,-0.672,16.8,2,Apta -> Rasayani,STN_APTA -> STN_RSYI
+CR-APTA-SMNE,APTA,APTA,SMNE,SOMTANE,STN_APTA,STN_SMNE,directed,10.0,9.866,-0.134,1.34,3,Apta -> Rasayani -> Somatne,STN_APTA -> STN_RSYI -> STN_SMNE
+CR-ARAG-BLNK,ARAG,ARAG,BLNK,BELANKI,STN_ARAG,STN_BLNK,directed,11.0,10.529,-0.471,4.28,2,Arag -> Belanki,STN_ARAG -> STN_BLNK
+CR-ARAG-BLWD,ARAG,ARAG,BLWD,BOLWAD,STN_ARAG,STN_BLWD,directed,12.0,11.122,-0.878,7.32,3,Arag -> Bedag -> Bolwad,STN_ARAG -> STN_BDK -> STN_BLWD
+CR-ARAG-MRJ,ARAG,ARAG,MRJ,MIRAJ JN,STN_ARAG,STN_MRJ,directed,17.0,16.472,-0.528,3.11,4,Arag -> Bedag -> Bolwad -> Miraj Junction,STN_ARAG -> STN_BDK -> STN_BLWD -> STN_MRJ
+CR-ARAG-SGRE,ARAG,ARAG,SGRE,SULGARE,STN_ARAG,STN_SGRE,directed,17.0,16.542,-0.458,2.69,3,Arag -> Belanki -> Sulgare,STN_ARAG -> STN_BLNK -> STN_SGRE
+CR-BIRD-BSR,BIRD,BHIWANDI ROAD,BSR,VASAI ROAD,STN_BIRD,STN_BSR,directed,28.0,27.074,-0.926,3.31,5,Bhivandi Road -> Kharbhav -> Kaman Road -> Juichandra -> Vasai Road,STN_BIRD -> STN_KHBV -> STN_KARD -> STN_JCNR -> STN_BSR
+CR-BIRD-DTVL,BIRD,BHIWANDI ROAD,DTVL,DATIVLI,STN_BIRD,STN_DTVL,directed,14.0,12.024,-1.976,14.11,3,Bhivandi Road -> Kopar -> Dativali,STN_BIRD -> STN_KOPR -> STN_DTVL
+CR-BIRD-KHBV,BIRD,BHIWANDI ROAD,KHBV,KHARBAO,STN_BIRD,STN_KHBV,directed,8.0,8.183,0.183,2.29,2,Bhivandi Road -> Kharbhav,STN_BIRD -> STN_KHBV
+CR-BIRD-PNVL,BIRD,BHIWANDI ROAD,PNVL,PANVEL,STN_BIRD,STN_PNVL,directed,39.0,35.217,-3.783,9.7,8,Bhivandi Road -> Kopar -> Dativali -> Nilaje -> Taloje Panchanand -> Navade Road -> Kalamboli -> Panvel,STN_BIRD -> STN_KOPR -> STN_DTVL -> STN_NIIJ -> STN_TPND -> STN_NVRD -> STN_KLMC -> STN_PNVL
+CR-BLNK-SGRE,BLNK,BELANKI,SGRE,SULGARE,STN_BLNK,STN_SGRE,directed,6.0,6.013,0.013,0.22,2,Belanki -> Sulgare,STN_BLNK -> STN_SGRE
+CR-BLWD-MRJ,BLWD,BOLWAD,MRJ,MIRAJ JN,STN_BLWD,STN_MRJ,directed,5.0,5.35,0.35,7.0,2,Bolwad -> Miraj Junction,STN_BLWD -> STN_MRJ
+CR-BRMT-KFH,BRMT,Baramati,KFH,Katphal,STN_BRMT,STN_KFH,directed,10.0,9.992,-0.008,0.08,2,Baramati -> Katphal,STN_BRMT -> STN_KFH
+CR-BRVR-SHF,BRVR,Borvihir,SHF,Shirud,STN_BRVR,STN_SHF,directed,7.0,6.823,-0.177,2.53,2,Borvihir -> Shirud,STN_BRVR -> STN_SHF
+CR-BTW-UMD,BTW,BARSI TOWN,UMD,USMANABAD,STN_BTW,STN_UMD,directed,37.0,35.742,-1.258,3.4,3,Barsi Town -> Kuslamb -> Dharashiv,STN_BTW -> STN_KCB -> STN_UMD
+CR-BVQ-KOV,BVQ,BHILAVDI,KOV,KIRLOSKARVADI,STN_BVQ,STN_KOV,directed,14.0,13.417,-0.583,4.16,3,Bhilawadi -> Amnapur -> Kirloskarvadi,STN_BVQ -> STN_ANQ -> STN_KOV
+CR-BVQ-NDE,BVQ,BHILAVDI,NDE,NANDRE,STN_BVQ,STN_NDE,directed,7.0,6.851,-0.149,2.13,2,Bhilawadi -> Nandre,STN_BVQ -> STN_NDE
+CR-BVQ-SLI,BVQ,BHILAVDI,SLI,SANGLI,STN_BVQ,STN_SLI,directed,20.0,19.154,-0.846,4.23,4,Bhilawadi -> Nandre -> Madhavnagar -> Sangli,STN_BVQ -> STN_NDE -> STN_MDVR -> STN_SLI
+CR-BY-CHG,BY,BYCULLA,CHG,MUMBAI CHINCHPOKLI,STN_BY,STN_CHG,directed,2.0,1.044,-0.956,47.8,2,Byculla -> Chinchpokli,STN_BY -> STN_CHG
+CR-BY-PR,BY,BYCULLA,PR,MUMBAI PAREL,STN_BY,STN_PR,directed,4.0,15.214,11.214,280.35,13,Byculla -> Sandhurst Road -> Dockyard Road -> Reay Road -> Cotton Green -> Sewri -> Vadala Road -> King's Circle -> Matunga Road -> Dadar -> Matunga -> Dadar -> Parel,STN_BY -> STN_SNRD -> STN_DKRD -> STN_RRD -> STN_CTGN -> STN_SVE -> OSM_STATION_1343435452 -> STN_KCE -> STN_MRU -> STN_DDR -> STN_MTN -> STN_DR -> STN_PR
+CR-BY-SNRD,BY,BYCULLA,SNRD,MUMBAI SANDHURST ROAD,STN_BY,STN_SNRD,directed,2.0,1.699,-0.301,15.05,2,Byculla -> Sandhurst Road,STN_BY -> STN_SNRD
+CR-CHG-CRD,CHG,MUMBAI CHINCHPOKLI,CRD,MUMBAI CURREY ROAD,STN_CHG,STN_CRD,directed,1.0,0.574,-0.426,42.6,2,Chinchpokli -> Currey Road,STN_CHG -> STN_CRD
+CR-CRD-PR,CRD,MUMBAI CURREY ROAD,PR,MUMBAI PAREL,STN_CRD,STN_PR,directed,2.0,16.832,14.832,741.6,15,Currey Road -> Chinchpokli -> Byculla -> Sandhurst Road -> Dockyard Road -> Reay Road -> Cotton Green -> Sewri -> Vadala Road -> King's Circle -> Matunga Road -> Dadar -> Matunga -> Dadar -> Parel,STN_CRD -> STN_CHG -> STN_BY -> STN_SNRD -> STN_DKRD -> STN_RRD -> STN_CTGN -> STN_SVE -> OSM_STATION_1343435452 -> STN_KCE -> STN_MRU -> STN_DDR -> STN_MTN -> STN_DR -> STN_PR
+CR-DLGN-JTRD,DLGN,DHALGAON,JTRD,JATH ROAD,STN_DLGN,STN_JTRD,directed,18.0,17.514,-0.486,2.7,3,Dhalgaon -> Gulvanchi -> Jath Road,STN_DLGN -> STN_GLV -> STN_JTRD
+CR-DLGN-KVK,DLGN,DHALGAON,KVK,KAVATHE MAHANKL,STN_DLGN,STN_KVK,directed,16.0,16.231,0.231,1.44,3,Dhalgaon -> Langarpeth -> Kawathe Mahankal,STN_DLGN -> STN_LNP -> STN_KVK
+CR-DLGN-LNP,DLGN,DHALGAON,LNP,LANGARPETH,STN_DLGN,STN_LNP,directed,5.0,4.925,-0.075,1.5,2,Dhalgaon -> Langarpeth,STN_DLGN -> STN_LNP
+CR-DLGN-SGLA,DLGN,DHALGAON,SGLA,SANGOLA,STN_DLGN,STN_SGLA,directed,46.0,44.636,-1.364,2.97,7,Dhalgaon -> Gulvanchi -> Jath Road -> Masoba Dongargaon -> Javale -> Wasud -> Sangola,STN_DLGN -> STN_GLV -> STN_JTRD -> STN_MSDG -> STN_JVA -> STN_WSD -> STN_SGLA
+CR-DNJ-JJR,DNJ,DAUNDAJ,JJR,JEJURI,STN_DNJ,STN_JJR,directed,8.0,7.812,-0.188,2.35,2,Daundaj -> Jejuri,STN_DNJ -> STN_JJR
+CR-DNJ-WLH,DNJ,DAUNDAJ,WLH,VALHA,STN_DNJ,STN_WLH,directed,9.0,8.602,-0.398,4.42,2,Daundaj -> Valha,STN_DNJ -> STN_WLH
+CR-DSK-SAV,DSK,DUSKHEDA,SAV,SAVDA,STN_DSK,STN_SAV,directed,9.0,8.377,-0.623,6.92,2,Duskheda -> Savda,STN_DSK -> STN_SAV
+CR-DTVL-NIIJ,DTVL,DATIVLI,NIIJ,NILAJE,STN_DTVL,STN_NIIJ,directed,4.0,4.103,0.103,2.57,2,Dativali -> Nilaje,STN_DTVL -> STN_NIIJ
+CR-FSG-SSV,FSG,PHURSUNGI,SSV,SASVAD ROAD,STN_FSG,STN_SSV,directed,6.0,5.242,-0.758,12.63,2,Phursungi -> Sasvad Road,STN_FSG -> STN_SSV
+CR-GPR-JJR,GPR,GHORPURI,JJR,JEJURI,STN_GPR,STN_JJR,directed,56.0,54.541,-1.459,2.61,9,Ghorpuri -> OSM_STATION_11760955738 -> Sasvad Road -> Phursungi -> Alandi -> Shindawane -> Ambale -> Rajevadi -> Jejuri,STN_GPR -> OSM_STATION_11760955738 -> STN_SSV -> STN_FSG -> STN_ALN -> STN_SHIV -> STN_ABLE -> STN_RJW -> STN_JJR
+CR-GPR-SSV,GPR,GHORPURI,SSV,SASVAD ROAD,STN_GPR,STN_SSV,directed,9.0,8.554,-0.446,4.96,3,Ghorpuri -> OSM_STATION_11760955738 -> Sasvad Road,STN_GPR -> OSM_STATION_11760955738 -> STN_SSV
+CR-HGL-LUR,HGL,HARANGUL,LUR,LATUR,STN_HGL,STN_LUR,directed,11.0,8.768,-2.232,20.29,2,Harangul -> Latur Railway Station,STN_HGL -> STN_LUR
+CR-HGL-OSA,HGL,HARANGUL,OSA,AUSA ROAD,STN_HGL,STN_OSA,directed,8.0,9.821,1.821,22.76,2,Harangul -> Ausa Road,STN_HGL -> STN_OSA
+CR-HGL-UMD,HGL,HARANGUL,UMD,USMANABAD,STN_HGL,STN_UMD,directed,68.0,69.871,1.871,2.75,7,Harangul -> Ausa Road -> Neoli -> Palsap -> Thair -> Yedshi -> Dharashiv,STN_HGL -> STN_OSA -> STN_NEI -> STN_PCP -> STN_TER -> STN_YSI -> STN_UMD
+CR-HMRR-PEN,HMRR,HAMARAPUR,PEN,PEN,STN_HMRR,STN_PEN,directed,6.0,5.841,-0.159,2.65,2,Hamarapur -> Pen,STN_HMRR -> STN_PEN
+CR-HTK-JSP,HTK,HATKANAGALE,JSP,JAYASINGPUR,STN_HTK,STN_JSP,directed,15.0,14.731,-0.269,1.79,2,Hatkanangale -> Jayasingpur,STN_HTK -> STN_JSP
+CR-HTK-KOP,HTK,HATKANAGALE,KOP,C SHAHU M RAJ KOLHAPUR TERM,STN_HTK,STN_KOP,directed,21.0,20.53,-0.47,2.24,5,Hatkanangale -> Rukadi -> Valivade -> Gur Market -> Shri Chatrapati Shahu Maharaj Terminus,STN_HTK -> STN_RKD -> STN_VV -> STN_GRMT -> STN_KOP
+CR-HTK-MRJ,HTK,HATKANAGALE,MRJ,MIRAJ JN,STN_HTK,STN_MRJ,directed,27.0,26.257,-0.743,2.75,3,Hatkanangale -> Jayasingpur -> Miraj Junction,STN_HTK -> STN_JSP -> STN_MRJ
+CR-HTK-RKD,HTK,HATKANAGALE,RKD,RUKADI,STN_HTK,STN_RKD,directed,7.0,7.141,0.141,2.01,2,Hatkanangale -> Rukadi,STN_HTK -> STN_RKD
+CR-JCNR-KARD,JCNR,JUCHANDRA,KARD,KAMAN ROAD,STN_JCNR,STN_KARD,directed,7.0,5.496,-1.504,21.49,2,Juichandra -> Kaman Road,STN_JCNR -> STN_KARD
+CR-JJR-NIRA,JJR,JEJURI,NIRA,NIRA,STN_JJR,STN_NIRA,directed,27.0,26.576,-0.424,1.57,4,Jejuri -> Daundaj -> Valha -> Nira,STN_JJR -> STN_DNJ -> STN_WLH -> STN_NIRA
+CR-JJR-RJW,JJR,JEJURI,RJW,RAJEVADI,STN_JJR,STN_RJW,directed,13.0,12.163,-0.837,6.44,2,Jejuri -> Rajevadi,STN_JJR -> STN_RJW
+CR-JSP-MRJ,JSP,JAYASINGPUR,MRJ,MIRAJ JN,STN_JSP,STN_MRJ,directed,12.0,11.526,-0.474,3.95,2,Jayasingpur -> Miraj Junction,STN_JSP -> STN_MRJ
+CR-JSV-PLV,JSV,JARANDESHWAR,PLV,PALSI,STN_JSV,STN_PLV,directed,9.0,8.951,-0.049,0.54,2,Jarandeswar -> Palsi,STN_JSV -> STN_PLV
+CR-JSV-STR,JSV,JARANDESHWAR,STR,SATARA,STN_JSV,STN_STR,directed,8.0,7.361,-0.639,7.99,2,Jarandeswar -> Satara,STN_JSV -> STN_STR
+CR-JSV-WTR,JSV,JARANDESHWAR,WTR,WATHAR,STN_JSV,STN_WTR,directed,18.0,18.402,0.402,2.23,3,Jarandeswar -> Palsi -> Wathar,STN_JSV -> STN_PLV -> STN_WTR
+CR-JVA-WSD,JVA,JAVALE,WSD,WASUD,STN_JVA,STN_WSD,directed,9.0,8.719,-0.281,3.12,2,Javale -> Wasud,STN_JVA -> STN_WSD
+CR-KARD-KHBV,KARD,KAMAN ROAD,KHBV,KHARBAO,STN_KARD,STN_KHBV,directed,9.0,8.147,-0.853,9.48,2,Kaman Road -> Kharbhav,STN_KARD -> STN_KHBV
+CR-KASU-NGTN,KASU,KASU,NGTN,NAGOTHANE,STN_KASU,STN_NGTN,directed,14.0,13.131,-0.869,6.21,2,Kasu -> Nagothane,STN_KASU -> STN_NGTN
+CR-KASU-PEN,KASU,KASU,PEN,PEN,STN_KASU,STN_PEN,directed,14.0,13.419,-0.581,4.15,2,Kasu -> Pen,STN_KASU -> STN_PEN
+CR-KFH-SSF,KFH,Katphal,SSF,Sirsuphal,STN_KFH,STN_SSF,directed,12.0,11.377,-0.623,5.19,2,Katphal -> Sirsuphal,STN_KFH -> STN_SSF
+CR-KJT-KOP,KJT,Karjat,KHPI,Khopoli,STN_KJT,STN_KHPI,directed,14.52,13.512,-1.008,6.94,6,Karjat -> Palasdhari -> Kelavli -> Dolavli -> Lowjee -> Khopoli,STN_KJT -> STN_PDI -> STN_KLY -> STN_DLV -> STN_LWJ -> STN_KHPI
+CR-KOP-MRJ,KOP,C SHAHU M RAJ KOLHAPUR TERM,MRJ,MIRAJ JN,STN_KOP,STN_MRJ,directed,48.0,46.787,-1.213,2.53,7,Shri Chatrapati Shahu Maharaj Terminus -> Gur Market -> Valivade -> Rukadi -> Hatkanangale -> Jayasingpur -> Miraj Junction,STN_KOP -> STN_GRMT -> STN_VV -> STN_RKD -> STN_HTK -> STN_JSP -> STN_MRJ
+CR-KOP-VV,KOP,C SHAHU M RAJ KOLHAPUR TERM,VV,VALIVADE,STN_KOP,STN_VV,directed,7.0,6.593,-0.407,5.81,3,Shri Chatrapati Shahu Maharaj Terminus -> Gur Market -> Valivade,STN_KOP -> STN_GRMT -> STN_VV
+CR-KOV-KRD,KOV,KIRLOSKARVADI,KRD,KARAD,STN_KOV,STN_KRD,directed,35.0,34.809,-0.191,0.55,3,Kirloskarvadi -> Shenoli -> Karad,STN_KOV -> STN_SNE -> STN_KRD
+CR-KOV-MRJ,KOV,KIRLOSKARVADI,MRJ,MIRAJ JN,STN_KOV,STN_MRJ,directed,41.0,39.923,-1.077,2.63,7,Kirloskarvadi -> Amnapur -> Bhilawadi -> Nandre -> Madhavnagar -> Sangli -> Miraj Junction,STN_KOV -> STN_ANQ -> STN_BVQ -> STN_NDE -> STN_MDVR -> STN_SLI -> STN_MRJ
+CR-KOV-SLI,KOV,KIRLOSKARVADI,SLI,SANGLI,STN_KOV,STN_SLI,directed,33.0,32.571,-0.429,1.3,6,Kirloskarvadi -> Amnapur -> Bhilawadi -> Nandre -> Madhavnagar -> Sangli,STN_KOV -> STN_ANQ -> STN_BVQ -> STN_NDE -> STN_MDVR -> STN_SLI
+CR-KOV-STR,KOV,KIRLOSKARVADI,STR,SATARA,STN_KOV,STN_STR,directed,93.0,93.059,0.059,0.06,8,Kirloskarvadi -> Shenoli -> Karad -> Shirvade -> Masur -> Targaon -> Koregaon -> Satara,STN_KOV -> STN_SNE -> STN_KRD -> STN_SIW -> STN_MSR -> STN_TAZ -> STN_KRG -> STN_STR
+CR-KRD-KRG,KRD,KARAD,KRG,KOREGAON,STN_KRD,STN_KRG,directed,48.0,47.33,-0.67,1.4,5,Karad -> Shirvade -> Masur -> Targaon -> Koregaon,STN_KRD -> STN_SIW -> STN_MSR -> STN_TAZ -> STN_KRG
+CR-KRD-MSR,KRD,KARAD,MSR,MASUR,STN_KRD,STN_MSR,directed,14.0,13.467,-0.533,3.81,3,Karad -> Shirvade -> Masur,STN_KRD -> STN_SIW -> STN_MSR
+CR-KRD-SIW,KRD,KARAD,SIW,SHIRRAVDE,STN_KRD,STN_SIW,directed,9.0,8.556,-0.444,4.93,2,Karad -> Shirvade,STN_KRD -> STN_SIW
+CR-KRD-SLI,KRD,KARAD,SLI,SANGLI,STN_KRD,STN_SLI,directed,69.0,67.38,-1.62,2.35,8,Karad -> Shenoli -> Kirloskarvadi -> Amnapur -> Bhilawadi -> Nandre -> Madhavnagar -> Sangli,STN_KRD -> STN_SNE -> STN_KOV -> STN_ANQ -> STN_BVQ -> STN_NDE -> STN_MDVR -> STN_SLI
+CR-KRD-SNE,KRD,KARAD,SNE,SHENOLI,STN_KRD,STN_SNE,directed,13.0,12.825,-0.175,1.35,2,Karad -> Shenoli,STN_KRD -> STN_SNE
+CR-KRD-STR,KRD,KARAD,STR,SATARA,STN_KRD,STN_STR,directed,59.0,58.25,-0.75,1.27,6,Karad -> Shirvade -> Masur -> Targaon -> Koregaon -> Satara,STN_KRD -> STN_SIW -> STN_MSR -> STN_TAZ -> STN_KRG -> STN_STR
+CR-KRG-STR,KRG,KOREGAON,STR,SATARA,STN_KRG,STN_STR,directed,11.0,10.92,-0.08,0.73,2,Koregaon -> Satara,STN_KRG -> STN_STR
+CR-KVK-LNP,KVK,KAVATHE MAHANKL,LNP,LANGARPETH,STN_KVK,STN_LNP,directed,11.0,11.306,0.306,2.78,2,Kawathe Mahankal -> Langarpeth,STN_KVK -> STN_LNP
+CR-KVK-MRJ,KVK,KAVATHE MAHANKL,MRJ,MIRAJ JN,STN_KVK,STN_MRJ,directed,46.0,44.7,-1.3,2.83,8,Kawathe Mahankal -> Agran Dhulgaon -> Sulgare -> Belanki -> Arag -> Bedag -> Bolwad -> Miraj Junction,STN_KVK -> STN_AGDL -> STN_SGRE -> STN_BLNK -> STN_ARAG -> STN_BDK -> STN_BLWD -> STN_MRJ
+CR-KVK-SGRE,KVK,KAVATHE MAHANKL,SGRE,SULGARE,STN_KVK,STN_SGRE,directed,12.0,11.686,-0.314,2.62,3,Kawathe Mahankal -> Agran Dhulgaon -> Sulgare,STN_KVK -> STN_AGDL -> STN_SGRE
+CR-KYN-KJT,KYN,Kalyan Junction,KJT,Karjat,STN_KYN,STN_KJT,directed,46.51,46.498,-0.012,0.03,10,Kalyan Junction -> Vithalwadi -> Ulhasnagar -> Ambarnath -> Badlapur -> Vangani -> Shelu -> Neral Junction -> Bhivpuri Road -> Karjat,STN_KYN -> STN_VLDI -> STN_ULNR -> STN_ABH -> STN_BUD -> STN_VGI -> STN_SHLU -> STN_NRL -> STN_BVS -> STN_KJT
+CR-KYN-KSR,KYN,Kalyan Junction,KSRA,Kasara,STN_KYN,STN_KSRA,directed,67.35,65.047,-2.303,3.42,12,Kalyan Junction -> Shahad -> Ambivli -> Titwala -> Khadavli -> Vasind -> Asangaon -> Atgaon -> Thansit -> Khardi -> Umbermali -> Kasara,STN_KYN -> STN_SHAD -> STN_ABY -> STN_TLA -> STN_KDV -> STN_VSD -> STN_ASO -> STN_ATG -> STN_THS -> STN_KE -> STN_OMB -> STN_KSRA
+CR-LAUL-MLB,LAUL,LAUL,MLB,MODNIMB,STN_LAUL,STN_MLB,directed,14.0,13.522,-0.478,3.41,2,Laul -> Modlimb,STN_LAUL -> STN_MLB
+CR-LUR-OSA,LUR,LATUR,OSA,AUSA ROAD,STN_LUR,STN_OSA,directed,19.0,18.589,-0.411,2.16,3,Latur Railway Station -> Harangul -> Ausa Road,STN_LUR -> STN_HGL -> STN_OSA
+CR-LUR-UMD,LUR,LATUR,UMD,USMANABAD,STN_LUR,STN_UMD,directed,89.0,78.639,-10.361,11.64,8,Latur Railway Station -> Harangul -> Ausa Road -> Neoli -> Palsap -> Thair -> Yedshi -> Dharashiv,STN_LUR -> STN_HGL -> STN_OSA -> STN_NEI -> STN_PCP -> STN_TER -> STN_YSI -> STN_UMD
+CR-MDDG-SSI,MDDG,Malad Gaon,SSI,Shirsai,STN_MDDG,STN_SSI,directed,7.0,7.002,0.002,0.03,2,Maladgaon -> Shirsai,STN_MDDG -> STN_SSI
+CR-MDVR-NDE,MDVR,MADHAVNAGAR,NDE,NANDRE,STN_MDVR,STN_NDE,directed,10.0,8.889,-1.111,11.11,2,Madhavnagar -> Nandre,STN_MDVR -> STN_NDE
+CR-MDVR-SLI,MDVR,MADHAVNAGAR,SLI,SANGLI,STN_MDVR,STN_SLI,directed,3.0,3.414,0.414,13.8,2,Madhavnagar -> Sangli,STN_MDVR -> STN_SLI
+CR-MRJ-SGLA,MRJ,MIRAJ JN,SGLA,SANGOLA,STN_MRJ,STN_SGLA,directed,107.0,105.567,-1.433,1.34,16,Miraj Junction -> Bolwad -> Bedag -> Arag -> Belanki -> Sulgare -> Agran Dhulgaon -> Kawathe Mahankal -> Langarpeth -> Dhalgaon -> Gulvanchi -> Jath Road -> Masoba Dongargaon -> Javale -> Wasud -> Sangola,STN_MRJ -> STN_BLWD -> STN_BDK -> STN_ARAG -> STN_BLNK -> STN_SGRE -> STN_AGDL -> STN_KVK -> STN_LNP -> STN_DLGN -> STN_GLV -> STN_JTRD -> STN_MSDG -> STN_JVA -> STN_WSD -> STN_SGLA
+CR-MRJ-SLI,MRJ,MIRAJ JN,SLI,SANGLI,STN_MRJ,STN_SLI,directed,8.0,7.352,-0.648,8.1,2,Miraj Junction -> Sangli,STN_MRJ -> STN_SLI
+CR-MRJ-STR,MRJ,MIRAJ JN,STR,SATARA,STN_MRJ,STN_STR,directed,134.0,132.982,-1.018,0.76,14,Miraj Junction -> Sangli -> Madhavnagar -> Nandre -> Bhilawadi -> Amnapur -> Kirloskarvadi -> Shenoli -> Karad -> Shirvade -> Masur -> Targaon -> Koregaon -> Satara,STN_MRJ -> STN_SLI -> STN_MDVR -> STN_NDE -> STN_BVQ -> STN_ANQ -> STN_KOV -> STN_SNE -> STN_KRD -> STN_SIW -> STN_MSR -> STN_TAZ -> STN_KRG -> STN_STR
+CR-MSD-SNRD,MSD,BOMBAY MASJID,SNRD,MUMBAI SANDHURST ROAD,STN_MSD,STN_SNRD,directed,1.0,0.711,-0.289,28.9,2,Masjid -> Sandhurst Road,STN_MSD -> STN_SNRD
+CR-MSR-SIW,MSR,MASUR,SIW,SHIRRAVDE,STN_MSR,STN_SIW,directed,6.0,4.911,-1.089,18.15,2,Masur -> Shirvade,STN_MSR -> STN_SIW
+CR-MSR-TAZ,MSR,MASUR,TAZ,TARGAON,STN_MSR,STN_TAZ,directed,13.0,12.753,-0.247,1.9,2,Masur -> Targaon,STN_MSR -> STN_TAZ
+CR-NGTN-NIDI,NGTN,NAGOTHANE,NIDI,NIDI,STN_NGTN,STN_NIDI,directed,9.0,8.525,-0.475,5.28,2,Nagothane -> Nidi,STN_NGTN -> STN_NIDI
+CR-NGTN-ROHA,NGTN,NAGOTHANE,ROHA,ROHA,STN_NGTN,STN_ROHA,directed,15.0,12.697,-2.303,15.35,3,Nagothane -> Nidi -> Roha,STN_NGTN -> STN_NIDI -> STN_ROHA
+CR-NIDI-ROHA,NIDI,NIDI,ROHA,ROHA,STN_NIDI,STN_ROHA,directed,6.0,4.172,-1.828,30.47,2,Nidi -> Roha,STN_NIDI -> STN_ROHA
+CR-NIIJ-TPND,NIIJ,NILAJE,TPND,TALOJA PANCHAND,STN_NIIJ,STN_TPND,directed,9.0,8.363,-0.637,7.08,2,Nilaje -> Taloje Panchanand,STN_NIIJ -> STN_TPND
+CR-NIRA-WLH,NIRA,NIRA,WLH,VALHA,STN_NIRA,STN_WLH,directed,10.0,10.162,0.162,1.62,2,Nira -> Valha,STN_NIRA -> STN_WLH
+CR-NVRD-TPND,NVRD,NAVADE ROAD,TPND,TALOJA PANCHAND,STN_NVRD,STN_TPND,directed,4.0,3.203,-0.797,19.93,2,Navade Road -> Taloje Panchanand,STN_NVRD -> STN_TPND
+CR-PLV-WTR,PLV,PALSI,WTR,WATHAR,STN_PLV,STN_WTR,directed,9.0,9.451,0.451,5.01,2,Palsi -> Wathar,STN_PLV -> STN_WTR
+CR-PMKT-WANI,PMKT,PIMPALKHUTI,WANI,WANI,STN_PMKT,STN_WANI,directed,66.0,66.326,0.326,0.49,3,Pimpalkutti -> Kayar -> Wani,STN_PMKT -> STN_KAYR -> STN_WANI
+CR-PNVL-ROHA,PNVL,PANVEL,ROHA,ROHA,STN_PNVL,STN_ROHA,directed,78.0,73.419,-4.581,5.87,11,Panvel -> Somatne -> Rasayani -> Apta -> Jite -> Hamarapur -> Pen -> Kasu -> Nagothane -> Nidi -> Roha,STN_PNVL -> STN_SMNE -> STN_RSYI -> STN_APTA -> STN_JITE -> STN_HMRR -> STN_PEN -> STN_KASU -> STN_NGTN -> STN_NIDI -> STN_ROHA
+CR-PNVL-SMNE,PNVL,PANVEL,SMNE,SOMTANE,STN_PNVL,STN_SMNE,directed,6.0,5.033,-0.967,16.12,2,Panvel -> Somatne,STN_PNVL -> STN_SMNE
+CR-PNVL-VEER,PNVL,PANVEL,VEER,VEER,STN_PNVL,STN_VEER,directed,125.0,120.212,-4.788,3.83,16,Panvel -> Somatne -> Rasayani -> Apta -> Jite -> Hamarapur -> Pen -> Kasu -> Nagothane -> Nidi -> Roha -> Kolad -> Indapur -> Mangaon -> Goregaon Road -> Veer,STN_PNVL -> STN_SMNE -> STN_RSYI -> STN_APTA -> STN_JITE -> STN_HMRR -> STN_PEN -> STN_KASU -> STN_NGTN -> STN_NIDI -> STN_ROHA -> STN_KOL -> STN_INP -> STN_MNI -> STN_GNO -> STN_VEER
+CR-RKD-VV,RKD,RUKADI,VV,VALIVADE,STN_RKD,STN_VV,directed,7.0,6.796,-0.204,2.91,2,Rukadi -> Valivade,STN_RKD -> STN_VV
+CR-RSYI-SMNE,RSYI,RASAYANI,SMNE,SOMTANE,STN_RSYI,STN_SMNE,directed,7.0,6.538,-0.462,6.6,2,Rasayani -> Somatne,STN_RSYI -> STN_SMNE
+CR-SGLA-WSD,SGLA,SANGOLA,WSD,WASUD,STN_SGLA,STN_WSD,directed,8.0,8.053,0.053,0.66,2,Sangola -> Wasud,STN_SGLA -> STN_WSD
+CR-SLI-STR,SLI,SANGLI,STR,SATARA,STN_SLI,STN_STR,directed,126.0,125.63,-0.37,0.29,13,Sangli -> Madhavnagar -> Nandre -> Bhilawadi -> Amnapur -> Kirloskarvadi -> Shenoli -> Karad -> Shirvade -> Masur -> Targaon -> Koregaon -> Satara,STN_SLI -> STN_MDVR -> STN_NDE -> STN_BVQ -> STN_ANQ -> STN_KOV -> STN_SNE -> STN_KRD -> STN_SIW -> STN_MSR -> STN_TAZ -> STN_KRG -> STN_STR
+CR-SSF-SSI,SSF,Sirsuphal,SSI,Shirsai,STN_SSF,STN_SSI,directed,1.0,0.913,-0.087,8.7,2,Sirsuphal -> Shirsai,STN_SSF -> STN_SSI
+CR-STR-WTR,STR,SATARA,WTR,WATHAR,STN_STR,STN_WTR,directed,26.0,25.763,-0.237,0.91,4,Satara -> Jarandeswar -> Palsi -> Wathar,STN_STR -> STN_JSV -> STN_PLV -> STN_WTR
+CR-TNA-VSH,TNA,Thane,VSH,Vashi,STN_TNA,STN_VSH,directed,18.6,17.279,-1.321,7.1,9,Thane -> Digha Gaon -> Airoli -> Rabale -> Ghansoli -> Koparkhairne -> Turbhe -> Sanpada -> Vashi,STN_TNA -> STN_DIGH -> STN_AIRL -> STN_RABE -> STN_GNSL -> STN_KPHN -> STN_TUH -> STN_SNCR -> STN_VSH
+CR-TURBHE-NERUL,TUH,Turbhe,NEU,Nerul,STN_TUH,STN_NEU,directed,4.68,4.471,-0.209,4.47,3,Turbhe -> Juinagar -> Nerul,STN_TUH -> STN_JNJ -> STN_NEU
+CR-UMD-YSI,UMD,USMANABAD,YSI,YEDESHI,STN_UMD,STN_YSI,directed,10.0,9.81,-0.19,1.9,2,Dharashiv -> Yedshi,STN_UMD -> STN_YSI
+CR-VADL-ADH,VDLR,Vadala Road,ADH,Andheri,OSM_STATION_1343435452,STN_ADH,directed,12.19,10.627,-1.563,12.82,8,Vadala Road -> King's Circle -> Mahim Junction -> Bandra -> Khar Road -> Santa Cruz -> Vile Parle -> Andheri,OSM_STATION_1343435452 -> STN_KCE -> STN_MM -> STN_BA -> STN_KHAR -> STN_STC -> STN_VLP -> STN_ADH
+KR-ADVI-NIV,ADVI,ADAVALI,NIV,NIVASAR,STN_ADVI,STN_NIV,directed,16.0,16.203,0.203,1.27,2,Adavali -> Nivasar,STN_ADVI -> STN_NIV
+KR-ADVI-RAJP,ADVI,ADAVALI,RAJP,RAJAPUR ROAD,STN_ADVI,STN_RAJP,directed,32.0,32.04,0.04,0.12,5,Adavali -> Veravali -> Vilavade -> Saundal -> Rajapur Road,STN_ADVI -> STN_VRLI -> STN_VID -> STN_SUAL -> STN_RAJP
+KR-ADVI-RN,ADVI,ADAVALI,RN,RATNAGIRI,STN_ADVI,STN_RN,directed,32.0,31.49,-0.51,1.59,3,Adavali -> Nivasar -> Ratnagiri,STN_ADVI -> STN_NIV -> STN_RN
+KR-ADVI-VID,ADVI,ADAVALI,VID,VILAVADE,STN_ADVI,STN_VID,directed,16.0,15.562,-0.438,2.74,3,Adavali -> Veravali -> Vilavade,STN_ADVI -> STN_VRLI -> STN_VID
+KR-ANO-CHI,ANO,ANJANI,CHI,CHIPLUN,STN_ANO,STN_CHI,directed,17.0,16.034,-0.966,5.68,2,Anjani -> Chiplun,STN_ANO -> STN_CHI
+KR-ANO-KHED,ANO,ANJANI,KHED,KHED,STN_ANO,STN_KHED,directed,13.0,13.282,0.282,2.17,2,Anjani -> Khed,STN_ANO -> STN_KHED
+KR-AVRD-SGR,AVRD,ARAVALI ROAD,SGR,SANGMESHWAR,STN_AVRD,STN_SGR,directed,14.0,13.734,-0.266,1.9,3,Aravali Road -> Kadavai -> Sangameshwar,STN_AVRD -> STN_KDVI -> STN_SGR
+KR-AVRD-SVX,AVRD,ARAVALI ROAD,SVX,SAVARDA,STN_AVRD,STN_SVX,directed,10.0,10.264,0.264,2.64,2,Aravali Road -> Sawarda,STN_AVRD -> STN_SVX
+KR-BOKE-RN,BOKE,BHOKE,RN,RATNAGIRI,STN_BOKE,STN_RN,directed,10.0,6.467,-3.533,35.33,2,Bhoke -> Ratnagiri,STN_BOKE -> STN_RN
+KR-BOKE-UKC,BOKE,BHOKE,UKC,UKSHI,STN_BOKE,STN_UKC,directed,13.0,12.352,-0.648,4.98,2,Bhoke -> Ukshi,STN_BOKE -> STN_UKC
+KR-CHI-KHED,CHI,CHIPLUN,KHED,KHED,STN_CHI,STN_KHED,directed,30.0,29.316,-0.684,2.28,3,Chiplun -> Anjani -> Khed,STN_CHI -> STN_ANO -> STN_KHED
+KR-CHI-KMAH,CHI,CHIPLUN,KMAH,KAMATHE,STN_CHI,STN_KMAH,directed,10.0,9.627,-0.373,3.73,2,Chiplun -> Kamathe,STN_CHI -> STN_KMAH
+KR-CHI-RN,CHI,CHIPLUN,RN,RATNAGIRI,STN_CHI,STN_RN,directed,79.0,74.652,-4.348,5.5,9,Chiplun -> Kamathe -> Sawarda -> Aravali Road -> Kadavai -> Sangameshwar -> Ukshi -> Bhoke -> Ratnagiri,STN_CHI -> STN_KMAH -> STN_SVX -> STN_AVRD -> STN_KDVI -> STN_SGR -> STN_UKC -> STN_BOKE -> STN_RN
+KR-CHI-SGR,CHI,CHIPLUN,SGR,SANGMESHWAR,STN_CHI,STN_SGR,directed,43.0,42.307,-0.693,1.61,6,Chiplun -> Kamathe -> Sawarda -> Aravali Road -> Kadavai -> Sangameshwar,STN_CHI -> STN_KMAH -> STN_SVX -> STN_AVRD -> STN_KDVI -> STN_SGR
+KR-CHI-SVX,CHI,CHIPLUN,SVX,SAVARDA,STN_CHI,STN_SVX,directed,19.0,18.309,-0.691,3.64,3,Chiplun -> Kamathe -> Sawarda,STN_CHI -> STN_KMAH -> STN_SVX
+KR-DWV-KHED,DWV,DIWANKHAVATI,KHED,KHED,STN_DWV,STN_KHED,directed,18.0,17.669,-0.331,1.84,3,Diwankhavati -> Kalambani Budruk -> Khed,STN_DWV -> STN_KLBN -> STN_KHED
+KR-DWV-VINH,DWV,DIWANKHAVATI,VINH,VINHERE,STN_DWV,STN_VINH,directed,8.0,7.936,-0.064,0.8,2,Diwankhavati -> Vinhere,STN_DWV -> STN_VINH
+KR-GNO-MNI,GNO,GOREGAON ROAD,MNI,MANGAON,STN_GNO,STN_MNI,directed,11.0,10.279,-0.721,6.55,2,Goregaon Road -> Mangaon,STN_GNO -> STN_MNI
+KR-GNO-VEER,GNO,GOREGAON ROAD,VEER,VEER,STN_GNO,STN_VEER,directed,9.0,6.185,-2.815,31.28,2,Goregaon Road -> Veer,STN_GNO -> STN_VEER
+KR-INP-KOL,INP,INDAPUR,KOL,KOLAD,STN_INP,STN_KOL,directed,11.0,10.823,-0.177,1.61,2,Indapur -> Kolad,STN_INP -> STN_KOL
+KR-INP-MNI,INP,INDAPUR,MNI,MANGAON,STN_INP,STN_MNI,directed,10.0,6.588,-3.412,34.12,2,Indapur -> Mangaon,STN_INP -> STN_MNI
+KR-KFD-VINH,KFD,KARANJADI,VINH,VINHERE,STN_KFD,STN_VINH,directed,10.0,10.142,0.142,1.42,2,Karanjadi -> Vinhere,STN_KFD -> STN_VINH
+KR-KHED-RN,KHED,KHED,RN,RATNAGIRI,STN_KHED,STN_RN,directed,108.0,103.968,-4.032,3.73,11,Khed -> Anjani -> Chiplun -> Kamathe -> Sawarda -> Aravali Road -> Kadavai -> Sangameshwar -> Ukshi -> Bhoke -> Ratnagiri,STN_KHED -> STN_ANO -> STN_CHI -> STN_KMAH -> STN_SVX -> STN_AVRD -> STN_KDVI -> STN_SGR -> STN_UKC -> STN_BOKE -> STN_RN
+KR-KKW-KUDL,KKW,KANKAVALI,KUDL,KUDAL,STN_KKW,STN_KUDL,directed,28.0,28.338,0.338,1.21,3,Kankavali -> Sindhudurg -> Kudal,STN_KKW -> STN_SNDD -> STN_KUDL
+KR-KKW-NAN,KKW,KANKAVALI,NAN,NANDGAON ROAD,STN_KKW,STN_NAN,directed,16.0,15.485,-0.515,3.22,2,Kankavali -> Nandgaon Road,STN_KKW -> STN_NAN
+KR-KKW-RN,KKW,KANKAVALI,RN,RATNAGIRI,STN_KKW,STN_RN,directed,124.0,111.078,-12.922,10.42,12,Kankavali -> Nandgaon Road -> Achirne -> Vaibhavwadi Road -> Kharepatan Road -> Rajapur Road -> Saundal -> Vilavade -> Veravali -> Adavali -> Nivasar -> Ratnagiri,STN_KKW -> STN_NAN -> STN_ACRN -> STN_VBW -> STN_KRPN -> STN_RAJP -> STN_SUAL -> STN_VID -> STN_VRLI -> STN_ADVI -> STN_NIV -> STN_RN
+KR-KKW-SNDD,KKW,KANKAVALI,SNDD,SINDHUDURG,STN_KKW,STN_SNDD,directed,18.0,17.757,-0.243,1.35,2,Kankavali -> Sindhudurg,STN_KKW -> STN_SNDD
+KR-KKW-VBW,KKW,KANKAVALI,VBW,VAIBHAVWADI RD,STN_KKW,STN_VBW,directed,31.0,30.989,-0.011,0.04,4,Kankavali -> Nandgaon Road -> Achirne -> Vaibhavwadi Road,STN_KKW -> STN_NAN -> STN_ACRN -> STN_VBW
+KR-KMAH-SVX,KMAH,KAMATHE,SVX,SAVARDA,STN_KMAH,STN_SVX,directed,9.0,8.682,-0.318,3.53,2,Kamathe -> Sawarda,STN_KMAH -> STN_SVX
+KR-KOL-ROHA,KOL,KOLAD,ROHA,ROHA,STN_KOL,STN_ROHA,directed,13.0,12.918,-0.082,0.63,2,Kolad -> Roha,STN_KOL -> STN_ROHA
+KR-KUDL-RN,KUDL,KUDAL,RN,RATNAGIRI,STN_KUDL,STN_RN,directed,152.0,139.416,-12.584,8.28,14,Kudal -> Sindhudurg -> Kankavali -> Nandgaon Road -> Achirne -> Vaibhavwadi Road -> Kharepatan Road -> Rajapur Road -> Saundal -> Vilavade -> Veravali -> Adavali -> Nivasar -> Ratnagiri,STN_KUDL -> STN_SNDD -> STN_KKW -> STN_NAN -> STN_ACRN -> STN_VBW -> STN_KRPN -> STN_RAJP -> STN_SUAL -> STN_VID -> STN_VRLI -> STN_ADVI -> STN_NIV -> STN_RN
+KR-KUDL-SNDD,KUDL,KUDAL,SNDD,SINDHUDURG,STN_KUDL,STN_SNDD,directed,11.0,10.581,-0.419,3.81,2,Kudal -> Sindhudurg,STN_KUDL -> STN_SNDD
+KR-KUDL-ZARP,KUDL,KUDAL,ZARP,ZARAP,STN_KUDL,STN_ZARP,directed,11.0,10.195,-0.805,7.32,2,Kudal -> Zarap,STN_KUDL -> STN_ZARP
+KR-MNI-PNVL,MNI,MANGAON,PNVL,PANVEL,STN_MNI,STN_PNVL,directed,108.0,103.748,-4.252,3.94,14,Mangaon -> Indapur -> Kolad -> Roha -> Nidi -> Nagothane -> Kasu -> Pen -> Hamarapur -> Jite -> Apta -> Rasayani -> Somatne -> Panvel,STN_MNI -> STN_INP -> STN_KOL -> STN_ROHA -> STN_NIDI -> STN_NGTN -> STN_KASU -> STN_PEN -> STN_HMRR -> STN_JITE -> STN_APTA -> STN_RSYI -> STN_SMNE -> STN_PNVL
+KR-MNI-ROHA,MNI,MANGAON,ROHA,ROHA,STN_MNI,STN_ROHA,directed,33.0,30.329,-2.671,8.09,4,Mangaon -> Indapur -> Kolad -> Roha,STN_MNI -> STN_INP -> STN_KOL -> STN_ROHA
+KR-MNI-VEER,MNI,MANGAON,VEER,VEER,STN_MNI,STN_VEER,directed,16.0,16.464,0.464,2.9,3,Mangaon -> Goregaon Road -> Veer,STN_MNI -> STN_GNO -> STN_VEER
+KR-NAN-VBW,NAN,NANDGAON ROAD,VBW,VAIBHAVWADI RD,STN_NAN,STN_VBW,directed,16.0,15.504,-0.496,3.1,3,Nandgaon Road -> Achirne -> Vaibhavwadi Road,STN_NAN -> STN_ACRN -> STN_VBW
+KR-NIV-RN,NIV,NIVASAR,RN,RATNAGIRI,STN_NIV,STN_RN,directed,16.0,15.287,-0.713,4.46,2,Nivasar -> Ratnagiri,STN_NIV -> STN_RN
+KR-RAJP-RN,RAJP,RAJAPUR ROAD,RN,RATNAGIRI,STN_RAJP,STN_RN,directed,65.0,63.53,-1.47,2.26,7,Rajapur Road -> Saundal -> Vilavade -> Veravali -> Adavali -> Nivasar -> Ratnagiri,STN_RAJP -> STN_SUAL -> STN_VID -> STN_VRLI -> STN_ADVI -> STN_NIV -> STN_RN
+KR-RAJP-VBW,RAJP,RAJAPUR ROAD,VBW,VAIBHAVWADI RD,STN_RAJP,STN_VBW,directed,17.0,16.559,-0.441,2.59,3,Rajapur Road -> Kharepatan Road -> Vaibhavwadi Road,STN_RAJP -> STN_KRPN -> STN_VBW
+KR-RAJP-VID,RAJP,RAJAPUR ROAD,VID,VILAVADE,STN_RAJP,STN_VID,directed,17.0,16.478,-0.522,3.07,3,Rajapur Road -> Saundal -> Vilavade,STN_RAJP -> STN_SUAL -> STN_VID
+KR-RN-SGR,RN,RATNAGIRI,SGR,SANGMESHWAR,STN_RN,STN_SGR,directed,37.0,32.345,-4.655,12.58,4,Ratnagiri -> Bhoke -> Ukshi -> Sangameshwar,STN_RN -> STN_BOKE -> STN_UKC -> STN_SGR
+KR-RN-SNDD,RN,RATNAGIRI,SNDD,SINDHUDURG,STN_RN,STN_SNDD,directed,129.0,128.835,-0.165,0.13,13,Ratnagiri -> Nivasar -> Adavali -> Veravali -> Vilavade -> Saundal -> Rajapur Road -> Kharepatan Road -> Vaibhavwadi Road -> Achirne -> Nandgaon Road -> Kankavali -> Sindhudurg,STN_RN -> STN_NIV -> STN_ADVI -> STN_VRLI -> STN_VID -> STN_SUAL -> STN_RAJP -> STN_KRPN -> STN_VBW -> STN_ACRN -> STN_NAN -> STN_KKW -> STN_SNDD
+KR-RN-VID,RN,RATNAGIRI,VID,VILAVADE,STN_RN,STN_VID,directed,47.0,47.052,0.052,0.11,5,Ratnagiri -> Nivasar -> Adavali -> Veravali -> Vilavade,STN_RN -> STN_NIV -> STN_ADVI -> STN_VRLI -> STN_VID
+KR-SAPE-VEER,SAPE,SAPE WAMNE,VEER,VEER,STN_SAPE,STN_VEER,directed,8.0,7.763,-0.237,2.96,2,Sape Wamane -> Veer,STN_SAPE -> STN_VEER
+KR-SGR-UKC,SGR,SANGMESHWAR,UKC,UKSHI,STN_SGR,STN_UKC,directed,14.0,13.526,-0.474,3.39,2,Sangameshwar -> Ukshi,STN_SGR -> STN_UKC
+SCR-ABX-KNVT,ABX,AMBARI,KNVT,KINWAT,STN_ABX,STN_KNVT,directed,8.0,8.004,0.004,0.05,2,Ambari(Deccan) -> Kinwat,STN_ABX -> STN_KNVT
+SCR-BLSA-KEK,BLSA,BOLSA,KEK,KARKHELI,STN_BLSA,STN_KEK,directed,8.0,7.358,-0.642,8.03,2,Bolsa -> Karkheli,STN_BLSA -> STN_KEK
+SCR-BLSA-UMRI,BLSA,BOLSA,UMRI,UMRI,STN_BLSA,STN_UMRI,directed,9.0,8.245,-0.755,8.39,2,Bolsa -> Umri,STN_BLSA -> STN_UMRI
+SCR-BMBE-BOKR,BMBE,BIMBARI,BOKR,BHOKAR,STN_BMBE,STN_BOKR,directed,7.0,7.176,0.176,2.51,2,Bimbari -> Bhokar,STN_BMBE -> STN_BOKR
+SCR-BMF-CWI,BMF,BASMAT,CWI,CHONDI,STN_BMF,STN_CWI,directed,11.0,10.798,-0.202,1.84,2,Basmat -> Chondi,STN_BMF -> STN_CWI
+SCR-BMF-HNL,BMF,BASMAT,HNL,HINGOLI DECCAN,STN_BMF,STN_HNL,directed,59.0,57.934,-1.066,1.81,5,Basmat -> Chondi -> Junona -> Bolda -> Hingoli Deccan,STN_BMF -> STN_CWI -> STN_JUNX -> STN_BLC -> STN_HNL
+SCR-BOKR-HDGR,BOKR,BHOKAR,HDGR,HADGAON ROAD,STN_BOKR,STN_HDGR,directed,18.0,17.792,-0.208,1.16,3,Bhokar -> Devthana -> Hadgaon Road,STN_BOKR -> STN_DVN -> STN_HDGR
+SCR-BOKR-HEM,BOKR,BHOKAR,HEM,HIMAYATNAGAR,STN_BOKR,STN_HEM,directed,44.0,36.085,-7.915,17.99,5,Bhokar -> Devthana -> Hadgaon Road -> Jawalgaon (Deccan) -> Himayatnagar,STN_BOKR -> STN_DVN -> STN_HDGR -> STN_JLG -> STN_HEM
+SCR-BOKR-MUE,BOKR,BHOKAR,MUE,MUDKHED,STN_BOKR,STN_MUE,directed,24.0,21.236,-2.764,11.52,3,Bhokar -> Bimbari -> Mudkhed Junction,STN_BOKR -> STN_BMBE -> STN_MUE
+SCR-CTH-KMV,CTH,CHIKALTHANA,KMV,KARMAD,STN_CTH,STN_KMV,directed,15.0,14.192,-0.808,5.39,2,Chikalthana -> Karmad,STN_CTH -> STN_KMV
+SCR-CTH-MKDD,CTH,CHIKALTHANA,MKDD,MUKUNDWADI HALT,STN_CTH,STN_MKDD,directed,4.0,3.569,-0.431,10.78,2,Chikalthana -> Mukundawadi,STN_CTH -> STN_MKDD
+SCR-DAB-KEK,DAB,DHARMABAD,KEK,KARKHELI,STN_DAB,STN_KEK,directed,14.0,13.372,-0.628,4.49,4,Dharmabad -> Samrala -> Chikna -> Karkheli,STN_DAB -> STN_SQE -> STN_CIKA -> STN_KEK
+SCR-DAB-MUE,DAB,DHARMABAD,MUE,MUDKHED,STN_DAB,STN_MUE,directed,50.0,48.366,-1.634,3.27,9,Dharmabad -> Samrala -> Chikna -> Karkheli -> Bolsa -> Umri -> Shelgaon -> Sivungaon -> Mudkhed Junction,STN_DAB -> STN_SQE -> STN_CIKA -> STN_KEK -> STN_BLSA -> STN_UMRI -> STN_SLGH -> STN_SVN -> STN_MUE
+SCR-DAB-SQE,DAB,DHARMABAD,SQE,SAMRLA,STN_DAB,STN_SQE,directed,7.0,6.24,-0.76,10.86,2,Dharmabad -> Samrala,STN_DAB -> STN_SQE
+SCR-DAB-UMRI,DAB,DHARMABAD,UMRI,UMRI,STN_DAB,STN_UMRI,directed,30.0,28.975,-1.025,3.42,6,Dharmabad -> Samrala -> Chikna -> Karkheli -> Bolsa -> Umri,STN_DAB -> STN_SQE -> STN_CIKA -> STN_KEK -> STN_BLSA -> STN_UMRI
+SCR-DAV-MVO,DAV,DEVALGAON AVCHAR,MVO,MANWATH ROAD,STN_DAV,STN_MVO,directed,9.0,9.163,0.163,1.81,2,Devalgaon Avchar -> Manwat Road,STN_DAV -> STN_MVO
+SCR-DGPP-MVO,DGPP,DHENGLI PP GOAN,MVO,MANWATH ROAD,STN_DGPP,STN_MVO,directed,6.0,5.516,-0.484,8.07,2,Dhengli Pimpalgaon -> Manwat Road,STN_DGPP -> STN_MVO
+SCR-DGPP-SELU,DGPP,DHENGLI PP GOAN,SELU,SELU,STN_DGPP,STN_SELU,directed,9.0,9.275,0.275,3.06,2,Dhengli Pimpalgaon -> Selu,STN_DGPP -> STN_SELU
+SCR-DLB-POZ,DLB,DAULATABAD,POZ,POTUL,STN_DLB,STN_POZ,directed,10.0,9.292,-0.708,7.08,2,Daulatabad -> Potul,STN_DLB -> STN_POZ
+SCR-DNDI-GNH,DNDI,DHONDI,GNH,GANGAKHER,STN_DNDI,STN_GNH,directed,13.0,13.173,0.173,1.33,2,Dhondi -> Gangakher,STN_DNDI -> STN_GNH
+SCR-DNDI-PKNS,DNDI,DHONDI,PKNS,POKHARNI NARASIMHA,STN_DNDI,STN_PKNS,directed,4.0,4.112,0.112,2.8,2,Dhondi -> Pokharni Narsimha,STN_DNDI -> STN_PKNS
+SCR-DVN-HDGR,DVN,DEVTHANA,HDGR,HADGAON ROAD,STN_DVN,STN_HDGR,directed,7.0,7.122,0.122,1.74,2,Devthana -> Hadgaon Road,STN_DVN -> STN_HDGR
+SCR-GNH-PBN,GNH,GANGAKHER,PBN,PARBHANI JN,STN_GNH,STN_PBN,directed,35.0,34.277,-0.723,2.07,5,Gangakher -> Dhondi -> Pokharni Narsimha -> Sangannapur -> Parbhani Junction,STN_GNH -> STN_DNDI -> STN_PKNS -> STN_SNGR -> STN_PBN
+SCR-HDGR-HEM,HDGR,HADGAON ROAD,HEM,HIMAYATNAGAR,STN_HDGR,STN_HEM,directed,18.0,18.293,0.293,1.63,3,Hadgaon Road -> Jawalgaon (Deccan) -> Himayatnagar,STN_HDGR -> STN_JLG -> STN_HEM
+SCR-HEM-KNVT,HEM,HIMAYATNAGAR,KNVT,KINWAT,STN_HEM,STN_KNVT,directed,60.0,59.559,-0.441,0.74,4,Himayatnagar -> Mahimba -> Madanapur -> Kinwat,STN_HEM -> STN_MHMB -> STN_MDPJ -> STN_KNVT
+SCR-HEM-MUE,HEM,HIMAYATNAGAR,MUE,MUDKHED,STN_HEM,STN_MUE,directed,57.0,57.321,0.321,0.56,7,Himayatnagar -> Jawalgaon (Deccan) -> Hadgaon Road -> Devthana -> Bhokar -> Bimbari -> Mudkhed Junction,STN_HEM -> STN_JLG -> STN_HDGR -> STN_DVN -> STN_BOKR -> STN_BMBE -> STN_MUE
+SCR-HEM-NED,HEM,HIMAYATNAGAR,NED,HUZUR SAHIB NANDED,STN_HEM,STN_NED,directed,80.0,79.599,-0.401,0.5,9,Himayatnagar -> Jawalgaon (Deccan) -> Hadgaon Road -> Devthana -> Bhokar -> Bimbari -> Mudkhed Junction -> Maltekd -> Hazur Sahib Nanded,STN_HEM -> STN_JLG -> STN_HDGR -> STN_DVN -> STN_BOKR -> STN_BMBE -> STN_MUE -> STN_MTDI -> STN_NED
+SCR-HNL-WHM,HNL,HINGOLI DECCAN,WHM,WASHIM,STN_HNL,STN_WHM,directed,48.0,47.75,-0.25,0.52,4,Hingoli Deccan -> Malsailu -> Kannargoan Naka -> Washim,STN_HNL -> STN_MLSU -> STN_KNRG -> STN_WHM
+SCR-KEK-SQE,KEK,KARKHELI,SQE,SAMRLA,STN_KEK,STN_SQE,directed,7.0,7.132,0.132,1.89,3,Karkheli -> Chikna -> Samrala,STN_KEK -> STN_CIKA -> STN_SQE
+SCR-KEK-UMRI,KEK,KARKHELI,UMRI,UMRI,STN_KEK,STN_UMRI,directed,16.0,15.603,-0.397,2.48,3,Karkheli -> Bolsa -> Umri,STN_KEK -> STN_BLSA -> STN_UMRI
+SCR-KNRG-MLSU,KNRG,KANHARGAON NAKA,MLSU,MALSAILU,STN_KNRG,STN_MLSU,directed,9.0,9.376,0.376,4.18,2,Kannargoan Naka -> Malsailu,STN_KNRG -> STN_MLSU
+SCR-KNVT-NED,KNVT,KINWAT,NED,HUZUR SAHIB NANDED,STN_KNVT,STN_NED,directed,140.0,139.158,-0.842,0.6,12,Kinwat -> Madanapur -> Mahimba -> Himayatnagar -> Jawalgaon (Deccan) -> Hadgaon Road -> Devthana -> Bhokar -> Bimbari -> Mudkhed Junction -> Maltekd -> Hazur Sahib Nanded,STN_KNVT -> STN_MDPJ -> STN_MHMB -> STN_HEM -> STN_JLG -> STN_HDGR -> STN_DVN -> STN_BOKR -> STN_BMBE -> STN_MUE -> STN_MTDI -> STN_NED
+SCR-KTKR-UDGR,KTKR,Kumtha Khurd,UDGR,Udgir,STN_KTKR,STN_UDGR,directed,13.0,12.267,-0.733,5.64,2,Kumthakhurd -> Udgir,STN_KTKR -> STN_UDGR
+SCR-LBG-NED,LBG,LIMBGAON,NED,HUZUR SAHIB NANDED,STN_LBG,STN_NED,directed,12.0,11.037,-0.963,8.03,3,Limbgaon -> Wanegaon -> Hazur Sahib Nanded,STN_LBG -> STN_WNG -> STN_NED
+SCR-LBG-WNG,LBG,LIMBGAON,WNG,WANEGAON,STN_LBG,STN_WNG,directed,5.0,4.726,-0.274,5.48,2,Limbgaon -> Wanegaon,STN_LBG -> STN_WNG
+SCR-MUE-NED,MUE,MUDKHED,NED,HUZUR SAHIB NANDED,STN_MUE,STN_NED,directed,23.0,22.278,-0.722,3.14,3,Mudkhed Junction -> Maltekd -> Hazur Sahib Nanded,STN_MUE -> STN_MTDI -> STN_NED
+SCR-MUE-SVN,MUE,MUDKHED,SVN,SIVUNGAON,STN_MUE,STN_SVN,directed,7.0,6.202,-0.798,11.4,2,Mudkhed Junction -> Sivungaon,STN_MUE -> STN_SVN
+SCR-MUE-UMRI,MUE,MUDKHED,UMRI,UMRI,STN_MUE,STN_UMRI,directed,20.0,19.391,-0.609,3.04,4,Mudkhed Junction -> Sivungaon -> Shelgaon -> Umri,STN_MUE -> STN_SVN -> STN_SLGH -> STN_UMRI
+SCR-MVO-PBN,MVO,MANWATH ROAD,PBN,PARBHANI JN,STN_MVO,STN_PBN,directed,28.0,27.417,-0.583,2.08,3,Manwat Road -> Devalgaon Avchar -> Parbhani Junction,STN_MVO -> STN_DAV -> STN_PBN
+SCR-MVO-SELU,MVO,MANWATH ROAD,SELU,SELU,STN_MVO,STN_SELU,directed,15.0,14.791,-0.209,1.39,3,Manwat Road -> Dhengli Pimpalgaon -> Selu,STN_MVO -> STN_DGPP -> STN_SELU
+SCR-NED-WNG,NED,HUZUR SAHIB NANDED,WNG,WANEGAON,STN_NED,STN_WNG,directed,7.0,6.311,-0.689,9.84,2,Hazur Sahib Nanded -> Wanegaon,STN_NED -> STN_WNG
+SCR-PBN-SELU,PBN,PARBHANI JN,SELU,SELU,STN_PBN,STN_SELU,directed,43.0,42.208,-0.792,1.84,5,Parbhani Junction -> Devalgaon Avchar -> Manwat Road -> Dhengli Pimpalgaon -> Selu,STN_PBN -> STN_DAV -> STN_MVO -> STN_DGPP -> STN_SELU
+SCR-PBN-SNGR,PBN,PARBHANI JN,SNGR,SANGANAPUR,STN_PBN,STN_SNGR,directed,11.0,10.563,-0.437,3.97,2,Parbhani Junction -> Sangannapur,STN_PBN -> STN_SNGR
+SCR-PKNS-SNGR,PKNS,POKHARNI NARASIMHA,SNGR,SANGANAPUR,STN_PKNS,STN_SNGR,directed,11.0,6.429,-4.571,41.55,2,Pokharni Narsimha -> Sangannapur,STN_PKNS -> STN_SNGR
+SCR-SLGH-SVN,SLGH,SHELGOAN H,SVN,SIVUNGAON,STN_SLGH,STN_SVN,directed,6.0,5.738,-0.262,4.37,2,Shelgaon -> Sivungaon,STN_SLGH -> STN_SVN
+SCR-SLGH-UMRI,SLGH,SHELGOAN H,UMRI,UMRI,STN_SLGH,STN_UMRI,directed,8.0,7.451,-0.549,6.86,2,Shelgaon -> Umri,STN_SLGH -> STN_UMRI
+SCR-SVN-UMRI,SVN,SIVUNGAON,UMRI,UMRI,STN_SVN,STN_UMRI,directed,14.0,13.189,-0.811,5.79,3,Sivungaon -> Shelgaon -> Umri,STN_SVN -> STN_SLGH -> STN_UMRI
+SECR-AJU-SNV,AJU,Arjuni,SNV,Sondad,STN_AJU,STN_SNV,directed,33.0,33.127,0.127,0.38,3,Arjuni -> Barabhati -> Sondad,STN_AJU -> STN_BFF -> STN_SNV
+SECR-AJU-WDG,AJU,Arjuni,WDG,Wadegaon,STN_AJU,STN_WDG,directed,8.0,7.603,-0.397,4.96,2,Arjuni -> Wadegaon,STN_AJU -> STN_WDG
+SECR-AWH-SYE,AWH,Alewahi,SYE,Sindewahi,STN_AWH,STN_SYE,directed,9.0,8.685,-0.315,3.5,2,Alewahi -> Sindewahi,STN_AWH -> STN_SYE
+SECR-CAF-MME,CAF,Chanda Fort,MME,Mul Marora,STN_CAF,STN_MME,directed,41.0,40.838,-0.162,0.4,2,Chanda Fort -> Mul Marora,STN_CAF -> STN_MME
+SECR-DGBZ-GBRI,DGBZ,Dongri Buzurg,GBRI,Gobarwahi,STN_DGBZ,STN_GBRI,directed,5.0,5.232,0.232,4.64,2,Dongri Buzurg -> Gobarwahi,STN_DGBZ -> STN_GBRI
+SECR-MME-NAB,MME,Mul Marora,NAB,Nagbhir Junction,STN_MME,STN_NAB,directed,66.0,65.798,-0.202,0.31,6,Mul Marora -> Rajoli -> Sindewahi -> Alewahi -> Mindala -> Nagbhir Junction,STN_MME -> STN_ROL -> STN_SYE -> STN_AWH -> STN_MWG -> STN_NAB
+SECR-MME-ROL,MME,Mul Marora,ROL,Rajuli,STN_MME,STN_ROL,directed,17.0,16.824,-0.176,1.04,2,Mul Marora -> Rajoli,STN_MME -> STN_ROL
+SECR-ROL-SYE,ROL,Rajuli,SYE,Sindewahi,STN_ROL,STN_SYE,directed,14.0,13.221,-0.779,5.56,2,Rajoli -> Sindewahi,STN_ROL -> STN_SYE
+WR-BVI-VR,BVI,BORIVALI,VR,VIRAR,STN_BVI,STN_VR,directed,23.0,24.692,1.692,7.36,8,Borivali -> Dahisar -> Mira Road -> Bhayandar -> Naigaon -> Vasai Road -> Nalla Sopara -> Virar,STN_BVI -> STN_DIC -> STN_MIRA -> STN_BYR -> STN_NIG -> STN_BSR -> STN_NSP -> STN_VR
+WR-CCG-BVI,CCG,Churchgate,BVI,BORIVALI,STN_CCG,STN_BVI,directed,59.98,39.664,-20.316,33.87,30,Churchgate -> Marine Lines -> Charni Road -> Grant Road -> Mumbai Central -> Mahalaxmi -> Lower Parel -> Prabhadevi -> Currey Road -> Chinchpokli -> Byculla -> Sandhurst Road -> Dockyard Road -> Reay Road -> Cotton Green -> Sewri -> Vadala Road -> King's Circle -> Mahim Junction -> Bandra -> Khar Road -> Santa Cruz -> Vile Parle -> Andheri -> Jogeshwari (Harbour Line) -> Ram Mandir -> Goregaon -> Malad -> Kandivali -> Borivali,STN_CCG -> STN_MEL -> STN_CYR -> STN_GTR -> STN_MMCT -> STN_MX -> STN_PL -> STN_PBHD -> STN_CRD -> STN_CHG -> STN_BY -> STN_SNRD -> STN_DKRD -> STN_RRD -> STN_CTGN -> STN_SVE -> OSM_STATION_1343435452 -> STN_KCE -> STN_MM -> STN_BA -> STN_KHAR -> STN_STC -> STN_VLP -> STN_ADH -> STN_JOS -> STN_RMAR -> STN_GMN -> STN_MDD -> STN_KILE -> STN_BVI
+WR-VR-DRD,VR,VIRAR,DRD,DAHANU ROAD,STN_VR,STN_DRD,directed,64.0,63.574,-0.426,0.67,7,Virar -> Vaitarna -> Saphale -> Kelve Road -> Umroli -> Vangaon -> Dahanu Road,STN_VR -> STN_VTN -> STN_SAH -> STN_KLV -> STN_UOI -> STN_VGN -> STN_DRD

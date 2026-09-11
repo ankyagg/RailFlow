@@ -250,7 +250,7 @@ export interface CorridorMeta {
   total_trains: number;
 }
 
-export async function getCorridors(): Promise<{ count: number; corridors: CorridorMeta[] }> {
+export async function getCorridors(): Promise<{ count: number; database_count?: number | null; catalogue_source?: string; corridors: CorridorMeta[] }> {
   const res = await authFetch(`${BASE}/corridors/`);
   if (!res.ok) throw new Error('Failed to fetch corridors');
   return res.json();
@@ -535,6 +535,8 @@ export async function getCorridorTrackDistribution(
     blocked_track?: string;
     block_start?: string;
     block_end?: string;
+    block_from_station?: string;
+    block_to_station?: string;
   }
 ) {
   const q = new URLSearchParams();
@@ -542,6 +544,8 @@ export async function getCorridorTrackDistribution(
   if (opts?.blocked_track) q.set('blocked_track', opts.blocked_track);
   if (opts?.block_start)   q.set('block_start', opts.block_start);
   if (opts?.block_end)     q.set('block_end', opts.block_end);
+  if (opts?.block_from_station) q.set('block_from_station', opts.block_from_station);
+  if (opts?.block_to_station) q.set('block_to_station', opts.block_to_station);
   const res = await authFetch(
     `${BASE}/traffic/corridors/${encodeURIComponent(corridorId)}/track-distribution?${q}`
   );
@@ -558,6 +562,8 @@ export async function simulateTrainDelay(payload: {
   blocked_track?: string;
   block_start_time?: string;
   block_end_time?: string;
+  block_from_station?: string;
+  block_to_station?: string;
   simulated_delays: Record<string, number>;
 }) {
   const res = await authFetch(`${BASE}/traffic/simulate-delay`, {

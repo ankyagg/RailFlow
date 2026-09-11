@@ -59,6 +59,18 @@ def test_coa_loader_generation():
     assert sample_mov.movement_id.startswith("MOV-PAT-")
 
 
+def test_thane_vashi_corridor_has_coa_traffic():
+    loader = COALoader()
+    base_d = date(2026, 9, 8)
+    trains, movements = loader.load_timetable_patterns_for_corridor(
+        corridor_id="CR-TNA-VSH", base_date=base_d, days=7
+    )
+
+    assert len(trains) > 0
+    assert len(movements) > 0
+    assert any(m.corridor_id == "CR-TNA-VSH" for m in movements)
+
+
 def test_timetable_generator_with_coa():
     base_d = date(2026, 9, 8)
     trains, movements = generate_timetable_and_movements(base_date=base_d, days=7, use_coa=True)

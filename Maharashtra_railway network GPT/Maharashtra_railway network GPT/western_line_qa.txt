@@ -1,0 +1,95 @@
+{
+  "Khar Road": [
+    [
+      "Bandra",
+      1.233
+    ],
+    [
+      "Santa Cruz",
+      1.218
+    ]
+  ],
+  "Santa Cruz": [
+    [
+      "Khar Road",
+      1.218
+    ],
+    [
+      "Vile Parle",
+      1.789
+    ]
+  ],
+  "Vile Parle": [
+    [
+      "Andheri",
+      2.025
+    ],
+    [
+      "Santa Cruz",
+      1.789
+    ]
+  ],
+  "Andheri": [
+    [
+      "Jogeshwari (Harbour Line)",
+      2.15
+    ],
+    [
+      "Vile Parle",
+      2.025
+    ]
+  ],
+  "Jogeshwari (Western Line)": [],
+  "Ram Mandir": [
+    [
+      "Goregaon",
+      1.403
+    ],
+    [
+      "Jogeshwari (Harbour Line)",
+      0.886
+    ]
+  ],
+  "Goregaon": [
+    [
+      "Malad",
+      2.18
+    ],
+    [
+      "Ram Mandir",
+      1.403
+    ]
+  ],
+  "Malad": [
+    [
+      "Goregaon",
+      2.18
+    ],
+    [
+      "Kandivali",
+      1.77
+    ]
+  ],
+  "Kandivali": [
+    [
+      "Borivali",
+      2.717
+    ],
+    [
+      "Malad",
+      1.77
+    ]
+  ],
+  "Borivali": [
+    [
+      "Dahisar",
+      2.042
+    ],
+    [
+      "Kandivali",
+      2.717
+    ]
+  ]
+}
+
+Invalid skipped pairs present: []

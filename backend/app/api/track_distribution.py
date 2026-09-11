@@ -19,6 +19,8 @@ class SimulateDelayRequest(BaseModel):
     blocked_track: str = Field("UP", description="Blocked track line (UP, DOWN, or SINGLE)")
     block_start_time: Optional[str] = Field("01:00", description="Block start time (HH:MM)")
     block_end_time: Optional[str] = Field("04:30", description="Block end time (HH:MM)")
+    block_from_station: Optional[str] = Field(None, description="Selected start station within corridor")
+    block_to_station: Optional[str] = Field(None, description="Selected end station within corridor")
     simulated_delays: Dict[str, int] = Field(default_factory=dict, description="Train number or ID -> delay minutes")
 
 
@@ -30,6 +32,8 @@ def get_track_distribution(
     blocked_track: str = Query("UP", description="Blocked track: UP, DOWN, or SINGLE"),
     block_start: Optional[str] = Query("01:00", description="Block start time (HH:MM)"),
     block_end: Optional[str] = Query("04:30", description="Block end time (HH:MM)"),
+    block_from_station: Optional[str] = Query(None, description="Block start station within selected corridor"),
+    block_to_station: Optional[str] = Query(None, description="Block end station within selected corridor"),
 ):
     """
     Returns the Track Topology Graph (nodes, edges, crossovers, station loops)
@@ -53,17 +57,19 @@ def get_track_distribution(
         block_start=dt_start,
         block_end=dt_end,
         blocked_track=blocked_track,
+        block_from_station=block_from_station,
+        block_to_station=block_to_station,
     )
     return result
 
 
 @router.post("/simulate-delay",
-             summary="Inject real-time train delay and re-evaluate dynamic track divergence")
+             summary="Inject a hypothetical delay and re-evaluate dynamic track divergence")
 def simulate_delay(req: SimulateDelayRequest):
     """
-    Simulates real-time schedule variations (e.g. Train 12952 delayed by 45 min)
+    Simulates a hypothetical schedule variation (e.g. Train 12952 delayed by 45 min)
     and dynamically re-computes whether the train diverts across the crossover
-    or stables in a crossing station loop line.
+    or is held before the blocked section. It is not a live train feed or authority.
     """
     t_date = req.target_date or date(2026, 9, 8)
 
@@ -83,5 +89,7 @@ def simulate_delay(req: SimulateDelayRequest):
         block_end=dt_end,
         blocked_track=req.blocked_track,
         simulated_delays=req.simulated_delays,
+        block_from_station=req.block_from_station,
+        block_to_station=req.block_to_station,
     )
     return result

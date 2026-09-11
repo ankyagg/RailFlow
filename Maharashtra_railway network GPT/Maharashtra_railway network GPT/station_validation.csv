@@ -1,0 +1,820 @@
+osm_id,station_name,station_code,latitude,longitude,node_type,deduplication_status,connected_to_physical_railway,notes
+1046273306,New Yavatmal Railway Station,,20.3689131,78.0873934,station,unique,False,raw_members=1; anchor_nodes=0
+10777422734,Sant Gadge Baba Yavatmal Railway Station,,20.3668358,78.0912786,station,unique,False,raw_members=1; anchor_nodes=0
+1163554453,Umred Colliery Siding,,20.8751253,79.2859801,station,unique,True,raw_members=1; anchor_nodes=1
+1168846572,Murtajapur (NG),,20.7370947,77.3545864,station,unique,True,raw_members=1; anchor_nodes=17
+11760955738,OSM_STATION_11760955738,,18.4806742,73.9435018,station,unique,True,raw_members=1; anchor_nodes=3
+12560876347,Palasdhari Station,,18.8531771,73.3508084,station,unique,True,raw_members=1; anchor_nodes=21
+1281101759,Amalner Railway Station,,21.0492844,75.0571786,station,unique,False,raw_members=1; anchor_nodes=0
+1330148427,OSM_STATION_1330148427,,19.1720980,72.9561794,station,unique,True,raw_members=1; anchor_nodes=10
+1343435452,Vadala Road,,19.0160774,72.8588493,station,unique,True,raw_members=1; anchor_nodes=19
+13629225866,Talegaon Railway Station,,18.7367437,73.6705457,station,unique,True,raw_members=1; anchor_nodes=4
+13644823988,Akurdi Railway Station,,18.6482198,73.7648994,station,unique,True,raw_members=1; anchor_nodes=2
+1472054415,OSM_STATION_1472054415,,18.9894945,73.1213257,station,unique,True,raw_members=1; anchor_nodes=7
+1517652198,Beed Central,,18.9721007,75.7341648,station,unique,False,raw_members=1; anchor_nodes=0
+427199220,Kurla,,19.0651306,72.8790346,station,unique,True,raw_members=1; anchor_nodes=20
+6177088497,OSM_STATION_6177088497,,21.1668641,73.8233399,station,unique,True,raw_members=1; anchor_nodes=2
+6207725231,Gondia Junction,,21.4611517,80.1931894,station,unique,True,raw_members=1; anchor_nodes=4
+632342238,Wadala Depot,,19.0388244,72.8740249,station,unique,False,raw_members=1; anchor_nodes=0
+732565263,Jalna,,19.8318228,75.8909339,station,unique,False,raw_members=1; anchor_nodes=0
+7944597693,Kalyani Nagar Station,,18.5492369,73.9058662,station,unique,False,raw_members=1; anchor_nodes=0
+977474998,"Talegaon Halt Station ,Yavatmal",,20.3691623,78.2121990,halt,unique,False,raw_members=1; anchor_nodes=0
+6161153167,Angar,AAG,17.9284359,75.6079316,station,unique,True,raw_members=1; anchor_nodes=6
+6171493784,Ankaikila,AAK,20.1828402,74.4377106,station,unique,True,raw_members=1; anchor_nodes=10
+276562803,Ambarnath,ABH,19.2100605,73.1846877,station,unique,True,raw_members=1; anchor_nodes=5
+2429803275,Ambale,ABLE,18.4137735,74.1870373,station,unique,True,raw_members=1; anchor_nodes=18
+2063677720,Ambari(Deccan),ABX,19.6886368,78.2160347,station,unique,True,raw_members=1; anchor_nodes=1
+276561422,Ambivli,ABY,19.2682913,73.1722459,station,unique,True,raw_members=1; anchor_nodes=10
+1596307350,Adgaon Buzurg,ABZ,21.1277952,76.9436680,station,unique,True,raw_members=1; anchor_nodes=1
+6630619052,Achegaon,ACG,20.9731697,75.9385540,station,unique,True,raw_members=1; anchor_nodes=5
+10251526307,Achirne,ACRN,16.4466840,73.7438935,station,unique,True,raw_members=1; anchor_nodes=2
+5696928866,Andheri,ADH,19.1196976,72.8464205,station,unique,True,raw_members=1; anchor_nodes=16
+4693475305,Adavali,ADVI,16.9215451,73.5928085,station,unique,True,raw_members=1; anchor_nodes=1
+2466522091,Agran Dhulgaon,AGDL,16.9551907,74.9216149,station,unique,True,raw_members=1; anchor_nodes=1
+6207725486,Amgaon,AGN,21.3614774,80.3741384,station,unique,True,raw_members=1; anchor_nodes=2
+6137397316,Aherwadi,AHD,17.5045546,75.9952597,halt,unique,True,raw_members=1; anchor_nodes=1
+6169202540,Ashti,AHI,17.8453478,75.4032647,station,unique,True,raw_members=1; anchor_nodes=1
+655146730,Airoli,AIRL,19.1585784,72.9994685,station,unique,True,raw_members=1; anchor_nodes=4
+297649087,Ajni,AJNI,21.1269226,79.0825751,station,unique,True,raw_members=1; anchor_nodes=7
+10255269130,Arjuni,AJU,20.8181861,80.0231121,station,unique,True,raw_members=1; anchor_nodes=1
+717322357,Akola,AK,20.7227763,77.0052993,station,unique,True,raw_members=1; anchor_nodes=1
+6163560603,Adarki,AKI,17.9222092,74.1927629,station,unique,True,raw_members=1; anchor_nodes=6
+1596307445,Akola Junction,AKLA,20.7241686,77.0056241,station,unique,False,raw_members=1; anchor_nodes=0
+5903695012,Akalkot Road,AKOR,17.4507852,76.1385307,station,unique,True,raw_members=1; anchor_nodes=1
+1596307351,Akot,AKOT,21.0956719,77.0467285,station,unique,True,raw_members=1; anchor_nodes=1
+6171411391,Akolner,AKR,18.9839331,74.6683185,station,unique,True,raw_members=1; anchor_nodes=1
+2432308802,Akurdi,AKRD,18.6486364,73.7647160,station,unique,True,raw_members=1; anchor_nodes=2
+2429759591,Alandi,ALN,18.4629033,74.0641899,station,unique,True,raw_members=1; anchor_nodes=4
+6595672307,Ambika Rohina,AMBR,18.4421955,76.9443929,halt,unique,True,raw_members=1; anchor_nodes=1
+8999711326,Amdi Halt,AMDI,21.3709669,79.2522875,halt,unique,True,raw_members=1; anchor_nodes=2
+4758155108,Amravati,AMI,20.9307137,77.7580715,station,unique,False,raw_members=1; anchor_nodes=0
+2494695350,Aman Lodge,AMNA,19.0013788,73.2817138,station,unique,True,raw_members=1; anchor_nodes=7
+12205185453,Amalner Bhandyache,AMNE,18.9325476,75.3306717,station,unique,False,raw_members=1; anchor_nodes=0
+6200665897,Amanwadi,AMW,20.3664418,77.0741838,station,unique,False,raw_members=1; anchor_nodes=0
+6177946164,Amalner,AN,21.0493189,75.0573385,station,unique,False,raw_members=1; anchor_nodes=0
+6171411112,Ahmadnagar,ANG,19.0743520,74.7219979,station,unique,True,raw_members=1; anchor_nodes=1
+2061738668,Anjangaon,ANJ,21.1632207,77.3187906,station,unique,True,raw_members=1; anchor_nodes=1
+5249341197,Ankai,ANK,20.1506014,74.4694640,station,unique,False,raw_members=1; anchor_nodes=0
+6166925906,Anjani,ANO,17.6210548,73.3997311,station,unique,True,raw_members=1; anchor_nodes=4
+6163726362,Amnapur,ANQ,17.0464083,74.4641905,station,unique,True,raw_members=1; anchor_nodes=1
+506820481,Apta,APTA,18.8637081,73.1532989,station,unique,True,raw_members=1; anchor_nodes=28
+919522061,Arag,ARAG,16.8225542,74.7882614,station,unique,True,raw_members=1; anchor_nodes=1
+8999711334,Arunnagar,ARNG,20.7084913,79.9789721,station,unique,False,raw_members=1; anchor_nodes=0
+6129230131,Arvi,ARVI,20.9928709,78.2232560,station,unique,True,raw_members=1; anchor_nodes=1
+823469588,Asangaon,ASO,19.4397472,73.3080116,station,unique,True,raw_members=1; anchor_nodes=5
+6634234346,Ashtegaon,ASTG,21.2973810,77.9346885,station,unique,False,raw_members=1; anchor_nodes=0
+823469603,Atgaon,ATG,19.5035419,73.3282574,station,unique,True,raw_members=1; anchor_nodes=6
+2520350321,Asvali,AV,19.8204504,73.7175906,station,unique,True,raw_members=1; anchor_nodes=3
+4255633326,Aravali Road,AVRD,17.3166570,73.5380915,station,unique,True,raw_members=1; anchor_nodes=4
+4337949741,Alewahi,AWH,20.3643454,79.7036229,station,unique,True,raw_members=1; anchor_nodes=1
+2630075000,Bandra,BA,19.0549792,72.8402203,station,unique,True,raw_members=1; anchor_nodes=18
+6161196783,Bale,BALE,17.6763069,75.8456129,station,unique,True,raw_members=1; anchor_nodes=2
+6593165036,Bhatangali,BANL,18.4459325,76.6785598,station,unique,True,raw_members=1; anchor_nodes=1
+3191103317,Belapur,BAP,19.6197639,74.6599008,station,unique,False,raw_members=1; anchor_nodes=0
+2061738673,Banosa,BASA,20.9221016,77.3261342,station,unique,True,raw_members=1; anchor_nodes=1
+6177088494,Bhadwad,BAWD,21.3248283,74.1036308,station,unique,True,raw_members=1; anchor_nodes=2
+6177088518,Bhadbhunja,BBAI,21.1627419,73.6649930,station,unique,True,raw_members=1; anchor_nodes=2
+6169202539,Babhulgaon,BBV,17.7626655,75.3749101,station,unique,True,raw_members=1; anchor_nodes=1
+298616683,Badnera Junction,BD,20.8570611,77.7321821,station,unique,True,raw_members=1; anchor_nodes=3
+6633984428,Bhandegaon,BDGN,20.3415872,77.6980539,station,unique,False,raw_members=1; anchor_nodes=0
+1119862177,Bhadli,BDI,21.0231855,75.6751728,station,unique,True,raw_members=1; anchor_nodes=1
+6592492106,Bedag,BDK,16.8227441,74.7280264,station,unique,True,raw_members=1; anchor_nodes=2
+6633760856,Bhadsivni,BDKE,20.5509746,77.4527028,station,unique,True,raw_members=1; anchor_nodes=1
+107303404,Bandra Terminus,BDTS,19.0628378,72.8412277,station,unique,False,raw_members=1; anchor_nodes=0
+6272414257,Badnapur,BDU,19.8748116,75.7230536,station,unique,False,raw_members=1; anchor_nodes=0
+2126142358,Bodwad,BDWD,20.9034659,76.0174431,station,unique,True,raw_members=1; anchor_nodes=5
+11335491946,CBD Belapur,BEPR,19.0190075,73.0391304,station,unique,True,raw_members=1; anchor_nodes=12
+6177946178,Betawad,BEW,21.1499947,74.8864174,halt,unique,True,raw_members=1; anchor_nodes=2
+10255269129,Barabhati,BFF,20.8621310,80.0610704,station,unique,True,raw_members=1; anchor_nodes=1
+6173569363,Bhoras Budrukh,BFJ,20.5209159,75.0131382,station,unique,True,raw_members=1; anchor_nodes=1
+3783072954,Borgaon,BGN,20.7283562,77.1812942,station,unique,True,raw_members=1; anchor_nodes=4
+6177052315,Bhagdara,BGR,20.7367289,75.7506113,station,unique,True,raw_members=1; anchor_nodes=2
+6161155805,Bhigwan,BGVN,18.3173026,74.7745532,station,unique,True,raw_members=1; anchor_nodes=4
+5764400556,Begdewadi,BGWI,18.7009452,73.7080003,station,unique,True,raw_members=1; anchor_nodes=7
+6285934687,Bodhadi Bujrug,BHBK,19.4958204,78.1947172,station,unique,False,raw_members=1; anchor_nodes=0
+6169202536,Bohali,BHLI,17.5888791,75.2744818,station,unique,False,raw_members=1; anchor_nodes=0
+6177946162,Bhone,BHNE,21.0181460,75.2232137,halt,unique,False,raw_members=1; anchor_nodes=0
+2907527638,Bhuyar,BHRH,20.7141484,79.5790723,halt,unique,True,raw_members=1; anchor_nodes=2
+6633019224,Bhujvad,BHWD,20.8598799,77.3546472,station,unique,False,raw_members=1; anchor_nodes=0
+213017960,Bhivandi Road,BIRD,19.2688735,73.0463121,station,unique,True,raw_members=1; anchor_nodes=2
+2138009505,Biswa Bridge,BIS,20.8853576,76.3389785,station,unique,True,raw_members=1; anchor_nodes=4
+6200760904,Bolda,BLC,19.5517469,77.2731456,station,unique,True,raw_members=1; anchor_nodes=1
+6161155926,Bhalwani,BLNI,18.2106663,75.2072310,station,unique,True,raw_members=1; anchor_nodes=2
+3006843624,Belanki,BLNK,16.8519380,74.8703246,station,unique,True,raw_members=1; anchor_nodes=2
+6282675013,Bolsa,BLSA,19.0018130,77.7035092,station,unique,True,raw_members=1; anchor_nodes=3
+6169222404,Bolwad,BLWD,16.8165586,74.6849581,station,unique,True,raw_members=1; anchor_nodes=2
+6285814592,Bimbari,BMBE,19.1641179,77.6316142,station,unique,True,raw_members=1; anchor_nodes=1
+648982741,Baman-Dongri,BMDR,18.9751963,73.0244011,station,unique,True,raw_members=1; anchor_nodes=2
+2128772835,Basmat,BMF,19.3328602,77.1515752,station,unique,True,raw_members=1; anchor_nodes=1
+3105002146,Bamani,BMNI,17.5107362,75.2365447,station,unique,False,raw_members=1; anchor_nodes=0
+3922068373,Bramhapuri,BMP,20.6037148,79.8672200,station,unique,True,raw_members=1; anchor_nodes=8
+10255269127,Bamhni,BMW,20.9226780,79.3646285,station,unique,False,raw_members=1; anchor_nodes=0
+3248305759,Bhandup,BND,19.1427570,72.9376543,station,unique,True,raw_members=1; anchor_nodes=10
+6634264681,Benoda,BNOD,21.4499046,78.1804352,station,unique,False,raw_members=1; anchor_nodes=0
+2907529361,Bhandewadi Halt,BNWD,21.1412704,79.1593175,halt,unique,True,raw_members=1; anchor_nodes=3
+2100206551,Borkhedi,BOK,20.8604733,78.9744835,station,unique,False,raw_members=1; anchor_nodes=0
+6166956998,Bhoke,BOKE,17.0489169,73.3810736,station,unique,True,raw_members=1; anchor_nodes=3
+1802916846,Bhokar,BOKR,19.2139735,77.6671095,station,unique,True,raw_members=1; anchor_nodes=1
+1149274608,Boisar,BOR,19.7984865,72.7614520,station,unique,True,raw_members=1; anchor_nodes=1
+6161287682,Boroti,BOT,17.3949879,76.2552690,station,unique,True,raw_members=1; anchor_nodes=2
+6635167817,Bhugaon,BPK,20.6735769,78.6697872,station,unique,True,raw_members=1; anchor_nodes=2
+1177103612,Balharshah,BPQ,19.8499139,79.3478101,station,unique,True,raw_members=1; anchor_nodes=2
+10255315777,Birsola,BRA,21.5991121,80.2073386,station,unique,True,raw_members=1; anchor_nodes=1
+6161155824,Boribial,BRB,18.4079309,74.6490189,station,unique,True,raw_members=1; anchor_nodes=2
+963656628,Bhandara Road,BRD,21.2386511,79.6478839,station,unique,True,raw_members=1; anchor_nodes=1
+1423283112,Baramati,BRMT,18.1537178,74.5782004,station,unique,True,raw_members=1; anchor_nodes=4
+5569668223,Bordi Road,BRRD,20.1211863,72.7652184,halt,unique,True,raw_members=1; anchor_nodes=1
+6177946165,Bhortex,BRTK,21.0989095,75.0037265,station,unique,False,raw_members=1; anchor_nodes=0
+1224895634,Borvihir,BRVR,20.7838258,74.8413191,station,unique,True,raw_members=1; anchor_nodes=1
+2669107246,Bhusaval Junction,BSL,21.0472554,75.7880594,station,unique,True,raw_members=1; anchor_nodes=2
+6200650509,Barsitakli,BSQ,20.5760223,77.0612091,station,unique,True,raw_members=1; anchor_nodes=1
+30518283,Vasai Road,BSR,19.3826676,72.8320245,station,unique,True,raw_members=1; anchor_nodes=19
+2100207021,Buti Bori,BTBR,20.9184870,79.0132806,station,unique,False,raw_members=1; anchor_nodes=0
+6593068304,Barsi Town,BTW,18.2409900,75.7181307,station,unique,True,raw_members=1; anchor_nodes=3
+276563224,Badlapur,BUD,19.1666237,73.2389064,station,unique,True,raw_members=1; anchor_nodes=14
+5202768770,Babupeth,BUPH,19.9208216,79.3130539,station,unique,True,raw_members=1; anchor_nodes=9
+1114899934,Bhandak,BUX,20.0847310,79.1133185,station,unique,True,raw_members=1; anchor_nodes=2
+3347009325,Borivali,BVI,19.2290680,72.8573628,station,unique,True,raw_members=1; anchor_nodes=6
+654163114,Bhavani Nagar,BVNR,17.1569206,74.3133283,station,unique,False,raw_members=1; anchor_nodes=0
+6164312804,Bhilawadi,BVQ,17.0080619,74.5155173,station,unique,True,raw_members=1; anchor_nodes=3
+1078211630,Bhivpuri Road,BVS,18.9705491,73.3314374,station,unique,True,raw_members=1; anchor_nodes=14
+6171412045,Belvandi,BWD,18.7107590,74.6225824,station,unique,True,raw_members=1; anchor_nodes=2
+6203678999,Bharatwada,BWRA,21.2314215,79.0167127,station,unique,True,raw_members=1; anchor_nodes=3
+2907527637,Bhiwapur,BWV,20.7697169,79.5116593,station,unique,True,raw_members=1; anchor_nodes=5
+2630075001,Byculla,BY,18.9766219,72.8327936,station,unique,True,raw_members=1; anchor_nodes=9
+30518297,Bhayandar,BYR,19.3101847,72.8526988,station,unique,True,raw_members=1; anchor_nodes=14
+1177114540,Chanda Fort,CAF,19.9402881,79.3126355,station,unique,True,raw_members=1; anchor_nodes=10
+8999711324,Chicholi Buzurg,CCBG,20.6128318,79.9202417,station,unique,False,raw_members=1; anchor_nodes=0
+4260136290,Churchgate,CCG,18.9354797,72.8271741,station,unique,True,raw_members=1; anchor_nodes=25
+2432308544,Chinchwad,CCH,18.6403548,73.7917128,station,unique,True,raw_members=1; anchor_nodes=17
+8999711335,Chicholi,CCO,21.4663051,79.7063101,station,unique,False,raw_members=1; anchor_nodes=0
+1625720093,Chandrapur,CD,19.9603283,79.3001343,station,unique,True,raw_members=1; anchor_nodes=1
+6207177684,Chacher,CHCR,21.2418625,79.3553585,station,unique,True,raw_members=1; anchor_nodes=4
+2663219988,Chuna Bhatti,CHF,19.0517703,72.8690974,station,unique,True,raw_members=1; anchor_nodes=15
+3501418211,Chinchpokli,CHG,18.9871984,72.8326716,station,unique,True,raw_members=1; anchor_nodes=10
+506820143,Chiplun,CHI,17.5423529,73.5222330,station,unique,True,raw_members=1; anchor_nodes=2
+6634954024,Chitoda,CHJC,20.7140511,78.6255657,station,unique,True,raw_members=1; anchor_nodes=3
+6177947615,Chavalkhede,CHLK,21.0244898,75.3510780,station,unique,True,raw_members=1; anchor_nodes=5
+960296252,Chowk,CHOK,18.9025964,73.2402500,station,unique,True,raw_members=1; anchor_nodes=3
+6282696385,Chikna,CIKA,18.9291802,77.7566207,halt,unique,True,raw_members=1; anchor_nodes=1
+6171442658,Chitali,CIT,19.6911040,74.6236509,station,unique,True,raw_members=1; anchor_nodes=1
+386483233,Chikhale,CKHS,18.9737547,73.1519410,station,unique,False,raw_members=1; anchor_nodes=0
+6635353252,Chikni Road,CKNI,20.3250966,78.9602771,station,unique,True,raw_members=1; anchor_nodes=1
+6595680614,Chakur,CKX,18.4877908,76.8844374,station,unique,False,raw_members=1; anchor_nodes=0
+2663447640,Kurla,CLA,19.0652797,72.8793805,station,unique,True,raw_members=1; anchor_nodes=22
+2454571178,Chembur,CMBR,19.0626319,72.9011399,station,unique,True,raw_members=1; anchor_nodes=6
+6633118452,Chamak,CMK,21.2188691,77.4714898,station,unique,False,raw_members=1; anchor_nodes=0
+2097662437,Chandur,CND,20.8037661,77.9829210,station,unique,False,raw_members=1; anchor_nodes=0
+1168841123,Chandur Bazar,CNDB,21.2196804,77.7420844,station,unique,True,raw_members=1; anchor_nodes=1
+6593073809,Chinkhill,CNHL,18.0998897,75.4578241,station,unique,False,raw_members=1; anchor_nodes=0
+5055628531,Chinchpada,CPD,21.1910192,73.9202535,station,unique,False,raw_members=1; anchor_nodes=0
+3306484869,Chhatrapati Sambhajinagar,CPSN,19.8597998,75.3114008,station,unique,False,raw_members=1; anchor_nodes=0
+6635688696,Choti Padoli,CPW,20.0017743,79.2498156,station,unique,False,raw_members=1; anchor_nodes=0
+2444001671,Currey Road,CRD,18.9937486,72.8328556,station,unique,True,raw_members=1; anchor_nodes=8
+6282553614,Chudawa,CRU,19.1797966,77.1164523,station,unique,False,raw_members=1; anchor_nodes=0
+12176277888,Mumbai CSMT,CSMT,18.9404925,72.8357856,station,unique,True,raw_members=1; anchor_nodes=25
+737678769,Chalisgaon Junction,CSN,20.4640201,74.9990707,station,unique,True,raw_members=1; anchor_nodes=3
+700886403,Cotton Green,CTGN,18.9871866,72.8438965,station,unique,True,raw_members=1; anchor_nodes=13
+3233856274,Chikalthana,CTH,19.8596828,75.4024016,station,unique,True,raw_members=1; anchor_nodes=1
+6177947544,Chaupale,CUE,21.3754968,74.2938866,station,unique,True,raw_members=1; anchor_nodes=2
+6200774711,Chondi,CWI,19.4307588,77.1557383,station,unique,True,raw_members=1; anchor_nodes=1
+2630075002,Charni Road,CYR,18.9518437,72.8182401,station,unique,True,raw_members=1; anchor_nodes=4
+6282699677,Dharmabad,DAB,18.8884881,77.8494751,station,unique,True,raw_members=1; anchor_nodes=6
+2100205664,Dahegaon,DAE,20.7294147,78.4634161,station,unique,True,raw_members=1; anchor_nodes=5
+6591558939,Dehare,DAH,19.2436005,74.6748259,station,unique,True,raw_members=1; anchor_nodes=1
+6272414271,Devalgaon Avchar,DAV,19.3199371,76.6117955,station,unique,True,raw_members=1; anchor_nodes=1
+1596323919,Dabka,DBKA,21.3615594,76.7209850,halt,unique,True,raw_members=1; anchor_nodes=2
+6161155828,Daund Junction,DD,18.4639145,74.5793013,station,unique,True,raw_members=1; anchor_nodes=7
+13360802101,Daund Junction Chord Line,DDCC,18.4667083,74.5526912,station,unique,True,raw_members=1; anchor_nodes=3
+2923560302,Dondaicha,DDE,21.3312641,74.5628682,station,unique,True,raw_members=1; anchor_nodes=2
+6203583056,Darimeta,DDMT,21.5367966,78.5404953,station,unique,True,raw_members=1; anchor_nodes=8
+2630075004,Dadar,DDR,19.0192269,72.8428479,station,unique,True,raw_members=1; anchor_nodes=21
+6633842704,Dadgaon,DDZ,20.4519773,77.5326532,station,unique,True,raw_members=1; anchor_nodes=1
+5764399442,Dehu Road,DEHR,18.6800470,73.7343306,station,unique,True,raw_members=1; anchor_nodes=2
+10255434428,Dewalgaon,DEW,20.9114930,80.0873836,station,unique,False,raw_members=1; anchor_nodes=0
+8999711338,Dongri Buzurg,DGBZ,21.5502377,79.6939813,station,unique,True,raw_members=1; anchor_nodes=2
+6272414269,Dhengli Pimpalgaon,DGPP,19.3935806,76.4976538,station,unique,True,raw_members=1; anchor_nodes=2
+6200205191,Dhulghat,DGT,21.2958057,76.7499408,station,unique,True,raw_members=1; anchor_nodes=1
+2081283867,Dighori Buzurg,DGY,21.1090118,79.2307301,station,unique,True,raw_members=1; anchor_nodes=1
+1224887450,Dhule,DHI,20.8878255,74.7682128,station,unique,True,raw_members=1; anchor_nodes=1
+2857059983,Dhanora(Deccan),DHNR,19.4653598,78.1327248,station,unique,False,raw_members=1; anchor_nodes=0
+6161155891,Dhavlas,DHS,18.1295488,75.3343677,station,unique,False,raw_members=1; anchor_nodes=0
+4548420708,Dombivli,DI,19.2180493,73.0861355,station,unique,True,raw_members=1; anchor_nodes=20
+213030669,Dahisar,DIC,19.2493572,72.8596302,station,unique,True,raw_members=1; anchor_nodes=17
+900607248,Digha Gaon,DIGH,19.1805002,72.9943172,station,unique,True,raw_members=1; anchor_nodes=6
+6632253788,Dipore,DIP,20.7928409,78.0410596,station,unique,False,raw_members=1; anchor_nodes=0
+6272414258,Dingaon,DIQ,19.8534678,75.8217352,halt,unique,True,raw_members=1; anchor_nodes=1
+630743879,Diva Junction,DIVA,19.1887564,73.0414169,station,unique,True,raw_members=1; anchor_nodes=29
+2443092123,Dockyard Road,DKRD,18.9674767,72.8445477,station,unique,True,raw_members=1; anchor_nodes=16
+6207725083,Darekasa,DKS,21.2707992,80.5806017,station,unique,True,raw_members=1; anchor_nodes=2
+6593097562,Dhoki,DKY,18.3537447,76.1030889,station,unique,False,raw_members=1; anchor_nodes=0
+3243668649,Daulatabad,DLB,19.9168755,75.2097419,station,unique,True,raw_members=1; anchor_nodes=1
+3104989201,Dhalgaon,DLGN,17.1224210,74.9909900,station,unique,True,raw_members=1; anchor_nodes=2
+960296024,Dolavli,DLV,18.8331631,73.3203444,station,unique,True,raw_members=1; anchor_nodes=6
+2144250126,Dhamangaon,DMN,20.7843461,78.1389821,station,unique,False,raw_members=1; anchor_nodes=0
+6595706069,Dhondi,DNDI,19.0866654,76.7438054,halt,unique,True,raw_members=1; anchor_nodes=1
+6200739082,Dhamni,DNE,19.6490289,77.1783399,station,unique,False,raw_members=1; anchor_nodes=0
+3785964205,Daundaj,DNJ,18.2297610,74.1773903,station,unique,True,raw_members=1; anchor_nodes=1
+6207725485,Dhanoli,DNL,21.3216142,80.4272031,halt,unique,True,raw_members=1; anchor_nodes=3
+6634332197,Dhanori,DNZ,20.8793208,78.2908544,station,unique,True,raw_members=1; anchor_nodes=1
+2630075003,Dadar,DR,19.0173761,72.8430265,station,unique,True,raw_members=1; anchor_nodes=16
+1316209330,Dahanu Road,DRD,19.9915236,72.7434083,station,unique,True,raw_members=1; anchor_nodes=1
+7555912827,Dronagiri,DRNGR,18.8813327,72.9647315,station,unique,True,raw_members=1; anchor_nodes=5
+6173661616,Duskheda,DSK,21.0735982,75.8392346,station,unique,True,raw_members=1; anchor_nodes=8
+1369352793,Dativali,DTVL,19.1871047,73.0591806,station,unique,True,raw_members=1; anchor_nodes=5
+1074981853,Dudhani,DUD,17.3626389,76.3802855,station,unique,True,raw_members=1; anchor_nodes=2
+6171526043,Devlali,DVL,19.8965492,73.8367402,station,unique,True,raw_members=1; anchor_nodes=1
+6285859737,Devthana,DVN,19.2804887,77.7113469,halt,unique,True,raw_members=1; anchor_nodes=3
+6177088493,Dhekvad,DWD,21.3535790,74.1622424,station,unique,True,raw_members=1; anchor_nodes=2
+2061738677,Darwha Motibag,DWM,20.3212584,77.7683971,station,unique,True,raw_members=1; anchor_nodes=1
+6166925934,Diwankhavati,DWV,17.8551345,73.4181212,station,unique,True,raw_members=1; anchor_nodes=1
+6177052122,Dharangaon,DXG,21.0061881,75.2863345,station,unique,False,raw_members=1; anchor_nodes=0
+1802916843,Achalpur,ELP,21.2777391,77.5192051,station,unique,True,raw_members=1; anchor_nodes=6
+2429344218,Phursungi,FSG,18.4572003,74.0021566,station,unique,True,raw_members=1; anchor_nodes=7
+6173569359,Galan,GAA,20.6092120,75.2768934,station,unique,True,raw_members=1; anchor_nodes=1
+6593176910,Gharni,GANI,18.4792862,76.7640413,station,unique,False,raw_members=1; anchor_nodes=0
+2138008024,Gaigaon,GAO,20.7208979,76.8902499,station,unique,True,raw_members=1; anchor_nodes=10
+1678603004,Gobarwahi,GBRI,21.5145756,79.7230923,station,unique,True,raw_members=1; anchor_nodes=2
+4264539430,Ghatkopar,GC,19.0856928,72.9083668,station,unique,True,raw_members=1; anchor_nodes=14
+6232957690,Gadchandur,GDCR,19.7396744,79.1752205,station,unique,False,raw_members=1; anchor_nodes=0
+6207725487,Gudma,GDM,21.4145294,80.2889496,station,unique,True,raw_members=1; anchor_nodes=2
+6207725695,Gangajhari,GJ,21.4429196,80.0588134,station,unique,True,raw_members=1; anchor_nodes=3
+6169202411,Gulvanchi,GLV,17.1727580,75.0561784,station,unique,True,raw_members=1; anchor_nodes=3
+1114895741,Gumgaon,GMG,20.9939251,79.0301263,station,unique,False,raw_members=1; anchor_nodes=0
+7414439999,Gond Umari,GMI,21.0224712,80.0902869,station,unique,False,raw_members=1; anchor_nodes=0
+3347034961,Goregaon,GMN,19.1648688,72.8495492,station,unique,True,raw_members=1; anchor_nodes=19
+736531381,Gangakher,GNH,18.9738670,76.7556002,station,unique,True,raw_members=1; anchor_nodes=1
+8999711323,Gongle,GNL,21.2221960,80.1478854,station,unique,True,raw_members=1; anchor_nodes=1
+6166893592,Goregaon Road,GNO,18.1626135,73.3030008,station,unique,True,raw_members=1; anchor_nodes=2
+6203685513,Godhani,GNQ,21.2115803,79.0686347,station,unique,True,raw_members=1; anchor_nodes=4
+655530297,Ghansoli,GNSL,19.1164602,73.0070260,station,unique,True,raw_members=1; anchor_nodes=4
+6635751447,Gondwana Visapur,GNVR,19.8824704,79.3283695,station,unique,True,raw_members=1; anchor_nodes=7
+2081254499,Ghoti,GO,19.7237490,73.6363065,station,unique,True,raw_members=1; anchor_nodes=4
+6272414256,Gevarai,GOI,19.8747238,75.6475222,halt,unique,True,raw_members=1; anchor_nodes=1
+2257797308,Ghorpuri,GPR,18.5281480,73.8939317,station,unique,True,raw_members=1; anchor_nodes=8
+10255315779,Gatra,GRJ,21.5580352,80.2053294,halt,unique,True,raw_members=1; anchor_nodes=3
+6164522999,Gur Market,GRMT,16.7019115,74.2689450,halt,unique,True,raw_members=1; anchor_nodes=8
+6586492676,Ghorawadi,GRWD,18.7213273,73.6962042,station,unique,True,raw_members=1; anchor_nodes=8
+6200296288,Gandhi Smrak Road,GSX,20.8727322,77.0178789,halt,unique,False,raw_members=1; anchor_nodes=0
+4264841906,Guru Tegh Bahadur Nagar,GTBN,19.0380048,72.8643455,station,unique,True,raw_members=1; anchor_nodes=5
+631579580,Grant Road,GTR,18.9633549,72.8158261,station,unique,True,raw_members=1; anchor_nodes=14
+6595702388,Ghatnandur,GTU,18.7235959,76.5633424,station,unique,False,raw_members=1; anchor_nodes=0
+3205733664,Govandi,GV,19.0553688,72.9150702,station,unique,True,raw_members=1; anchor_nodes=4
+5564777400,Gholvad,GVD,20.0868248,72.7377410,station,unique,True,raw_members=1; anchor_nodes=8
+6285876753,Hadgaon Road,HDGR,19.3326267,77.7232760,station,unique,True,raw_members=1; anchor_nodes=1
+6207725694,Hirdamali,HDM,21.3430313,80.1976794,station,unique,True,raw_members=1; anchor_nodes=2
+2539975310,Hadapsar Railway Station,HDP,18.5269670,73.9278252,station,unique,True,raw_members=1; anchor_nodes=2
+2063676912,Himayatnagar,HEM,19.4170820,77.8690450,station,unique,True,raw_members=1; anchor_nodes=1
+6595681769,Her,HER,18.4267194,76.9712715,station,unique,False,raw_members=1; anchor_nodes=0
+4388968398,Hotgi Junction,HG,17.5652835,75.9895751,station,unique,True,raw_members=1; anchor_nodes=2
+2123418615,Harangul,HGL,18.3904640,76.4958724,station,unique,True,raw_members=1; anchor_nodes=2
+774645274,Hinganghat,HGT,20.5426110,78.8331636,station,unique,True,raw_members=1; anchor_nodes=2
+6634289472,Hiwarkhed,HKNT,21.4055985,78.0677937,station,unique,False,raw_members=1; anchor_nodes=0
+6200221058,Hiwarkhed,HKR,21.1867477,76.8747642,halt,unique,True,raw_members=1; anchor_nodes=4
+6166805005,Hamarapur,HMRR,18.7839356,73.0792002,station,unique,True,raw_members=1; anchor_nodes=2
+736554864,Hingoli Deccan,HNL,19.7267119,77.1477651,station,unique,True,raw_members=1; anchor_nodes=1
+6177947520,Hol,HOL,21.1981520,74.7856395,halt,unique,True,raw_members=1; anchor_nodes=4
+6173569373,Hirapur,HPR,20.4245194,74.9366176,station,unique,True,raw_members=1; anchor_nodes=2
+6173578593,Hisvahal,HSL,20.2811784,74.5603090,station,unique,True,raw_members=1; anchor_nodes=2
+6594375584,Hatkanangale,HTK,16.7477491,74.4211932,station,unique,True,raw_members=1; anchor_nodes=1
+4763212767,Igatpuri,IGP,19.6944394,73.5638878,station,unique,True,raw_members=1; anchor_nodes=30
+6166893593,Indapur,INP,18.2990452,73.2446587,station,unique,True,raw_members=1; anchor_nodes=2
+5580577005,Juichandra,JCNR,19.3604641,72.8723218,station,unique,True,raw_members=1; anchor_nodes=3
+4510277594,Jeur,JEUR,18.2611852,75.1622878,station,unique,True,raw_members=1; anchor_nodes=1
+6164590560,Jite,JITE,18.8200931,73.0868155,station,unique,True,raw_members=1; anchor_nodes=2
+2429803156,Jejuri,JJR,18.2871679,74.1716695,station,unique,True,raw_members=1; anchor_nodes=1
+606355995,Jalgaon Junction,JL,21.0179798,75.5632539,station,unique,True,raw_members=1; anchor_nodes=12
+2063676941,Jawalgaon (Deccan),JLG,19.3866520,77.7934988,halt,unique,True,raw_members=1; anchor_nodes=1
+1069082312,Jalamb Junction,JM,20.8127812,76.5729835,station,unique,True,raw_members=1; anchor_nodes=21
+6285810875,Jambhali,JMBL,19.1666571,77.5927734,halt,unique,False,raw_members=1; anchor_nodes=0
+1224895630,Jamdha,JMD,20.5735883,74.9862812,station,unique,False,raw_members=1; anchor_nodes=0
+2668344198,Jamner,JMNR,20.8064403,75.7749092,station,unique,True,raw_members=1; anchor_nodes=2
+642845770,Juinagar,JNJ,19.0559875,73.0182099,station,unique,True,raw_members=1; anchor_nodes=8
+2165172713,Jinti Road,JNTR,18.3249731,74.8779412,station,unique,False,raw_members=1; anchor_nodes=0
+6595686054,Janwal,JOA,18.5594126,76.7555391,station,unique,False,raw_members=1; anchor_nodes=0
+12189351698,Jogeshwari (Harbour Line),JOS,19.1411537,72.8494209,station,deduplicated,True,raw_members=2; anchor_nodes=11
+1405229913,Jayasingpur,JSP,16.7907328,74.5509846,station,unique,True,raw_members=1; anchor_nodes=1
+6163684696,Jarandeswar,JSV,17.7505703,74.0771042,station,unique,True,raw_members=1; anchor_nodes=2
+3104989292,Jath Road,JTRD,17.2182545,75.1116573,station,unique,True,raw_members=1; anchor_nodes=1
+2095914625,Jumma Patti,JTT,19.0017458,73.3026246,station,unique,True,raw_members=1; anchor_nodes=10
+6200669877,Jaulka,JUK,20.2848376,77.0752782,station,unique,False,raw_members=1; anchor_nodes=0
+6200768826,Junona,JUNX,19.4760895,77.1618382,halt,unique,True,raw_members=1; anchor_nodes=3
+6169201078,Javale,JVA,17.2994419,75.1586388,station,unique,True,raw_members=1; anchor_nodes=4
+6285913318,Jirona,JXN,19.4081592,77.9503383,halt,unique,False,raw_members=1; anchor_nodes=0
+533754608,Khandala,KAD,18.7548469,73.3767092,station,unique,True,raw_members=1; anchor_nodes=15
+6272179060,Karanjgaon,KAJG,19.9496748,74.9247952,station,unique,True,raw_members=1; anchor_nodes=1
+298620871,Kaotha,KAOT,20.7373659,78.3773822,station,unique,True,raw_members=1; anchor_nodes=3
+5580577254,Kaman Road,KARD,19.3366555,72.9190837,station,unique,True,raw_members=1; anchor_nodes=4
+648982743,Kharkopar,KARP,18.9599344,73.0142082,station,unique,True,raw_members=1; anchor_nodes=4
+6166853068,Kasu,KASU,18.6413721,73.0793081,station,unique,True,raw_members=1; anchor_nodes=7
+1114895745,Katol,KATL,21.2634169,78.5904789,station,unique,True,raw_members=1; anchor_nodes=3
+2100210203,Kalamna,KAV,21.1678546,79.1409074,station,unique,True,raw_members=1; anchor_nodes=15
+6286458881,Kayar,KAYR,19.9066859,78.9073026,station,unique,True,raw_members=1; anchor_nodes=1
+6634358838,Khubagaon,KBGN,20.9630295,78.2393150,station,unique,True,raw_members=1; anchor_nodes=4
+3195291021,Khandbara,KBH,21.3047756,74.0450599,station,unique,True,raw_members=1; anchor_nodes=2
+1316208848,Kasbe Sukene,KBSN,20.0743449,74.0313112,station,unique,True,raw_members=1; anchor_nodes=2
+6593108997,Kuslamb,KCB,18.2790647,75.7817420,station,unique,True,raw_members=1; anchor_nodes=1
+1650694464,King's Circle,KCE,19.0316822,72.8577375,station,unique,True,raw_members=1; anchor_nodes=14
+6285904170,Khadki Bazar,KDBR,19.4084179,77.8360154,halt,unique,False,raw_members=1; anchor_nodes=0
+2552632312,Kedgaon,KDG,18.4820871,74.3767149,station,unique,True,raw_members=1; anchor_nodes=2
+6161092133,Kadethan,KDTN,18.4779352,74.4224221,station,unique,False,raw_members=1; anchor_nodes=0
+276561755,Khadavli,KDV,19.3567240,73.2190375,station,unique,True,raw_members=1; anchor_nodes=16
+10251610509,Kadavai,KDVI,17.2652928,73.5521906,station,unique,True,raw_members=1; anchor_nodes=1
+823469674,Khardi,KE,19.5802161,73.3938248,station,unique,True,raw_members=1; anchor_nodes=10
+6282677696,Karkheli,KEK,18.9440184,77.7393411,station,unique,True,raw_members=1; anchor_nodes=5
+2515169718,Kem,KEM,18.1768096,75.2743674,station,unique,True,raw_members=1; anchor_nodes=10
+4337976426,Kelzar,KEZ,19.9840778,79.5671047,station,unique,False,raw_members=1; anchor_nodes=0
+4692486463,Karanjadi,KFD,17.9992354,73.4042369,station,unique,True,raw_members=1; anchor_nodes=1
+6177088496,Kolde,KFF,21.1613562,73.8679880,station,unique,True,raw_members=1; anchor_nodes=4
+5149306800,Katphal,KFH,18.2330554,74.5958191,station,unique,True,raw_members=1; anchor_nodes=1
+12189351682,Kharghar,KHAG,19.0258415,73.0593001,station,deduplicated,True,raw_members=2; anchor_nodes=4
+347138797,Khar Road,KHAR,19.0682411,72.8400412,station,unique,True,raw_members=1; anchor_nodes=40
+4791859889,Khat,KHAT,21.2426382,79.5505683,station,unique,True,raw_members=1; anchor_nodes=4
+30518361,Kharbhav,KHBV,19.2983210,72.9844677,station,unique,True,raw_members=1; anchor_nodes=2
+506820192,Khed,KHED,17.7125696,73.4106638,station,unique,True,raw_members=1; anchor_nodes=1
+968816750,Khopoli,KHPI,18.7884730,73.3460712,station,unique,True,raw_members=1; anchor_nodes=7
+6177088495,Khatgaon,KHTG,21.2527320,73.9842081,station,unique,True,raw_members=1; anchor_nodes=2
+3347023609,Kandivali,KILE,19.2041136,72.8517376,station,unique,True,raw_members=1; anchor_nodes=8
+6173569361,Kajgaon,KJ,20.5736247,75.1406860,station,unique,True,raw_members=1; anchor_nodes=3
+2138009452,Kumgaon Burti,KJL,20.8696393,76.3962235,station,unique,True,raw_members=1; anchor_nodes=6
+619992025,Kanjur Marg,KJRD,19.1286526,72.9280394,station,unique,True,raw_members=1; anchor_nodes=32
+632358105,Karjat,KJT,18.9099653,73.3209629,station,unique,True,raw_members=1; anchor_nodes=13
+6200705447,Kekatumar,KKG,20.0256651,77.1033457,station,unique,False,raw_members=1; anchor_nodes=0
+4693475304,Kankavali,KKW,16.2594268,73.7199483,station,unique,True,raw_members=1; anchor_nodes=1
+6634273922,Kolvihir,KLAT,21.2555112,77.8363158,station,unique,False,raw_members=1; anchor_nodes=0
+1114895751,Kalambha,KLBA,21.3443792,78.5588001,station,unique,True,raw_members=1; anchor_nodes=3
+6580407097,Kalambani Budruk,KLBN,17.7660925,73.4206896,station,unique,True,raw_members=1; anchor_nodes=1
+2515514045,Kolhadi,KLHD,20.9005178,76.0640541,station,unique,True,raw_members=1; anchor_nodes=1
+5936230491,Kalamboli,KLMC,19.0344708,73.1149672,station,unique,True,raw_members=1; anchor_nodes=4
+1149274800,Kelve Road,KLV,19.6240526,72.7911751,station,unique,True,raw_members=1; anchor_nodes=8
+619119023,Kalva,KLVA,19.1952243,72.9963331,station,unique,True,raw_members=1; anchor_nodes=11
+6589829332,Kelavli,KLY,18.8445449,73.3189117,station,unique,True,raw_members=1; anchor_nodes=2
+6166925252,Kamathe,KMAH,17.4778541,73.5159247,station,unique,True,raw_members=1; anchor_nodes=2
+2138009700,Khamkhed,KMKD,20.9030636,76.1204255,station,unique,True,raw_members=1; anchor_nodes=2
+10255434429,Kirmiti Mendha,KMMD,20.5926981,79.7697164,halt,unique,False,raw_members=1; anchor_nodes=0
+1069082556,Khamgaon,KMN,20.7080814,76.5708677,station,unique,True,raw_members=1; anchor_nodes=21
+6593131314,Kalamb Road,KMRD,18.3720019,76.0492730,station,unique,False,raw_members=1; anchor_nodes=0
+5764400632,Kamshet,KMST,18.7669374,73.5524324,station,unique,True,raw_members=1; anchor_nodes=6
+6272414255,Karmad,KMV,19.8728917,75.5379525,station,unique,True,raw_members=1; anchor_nodes=1
+1645802025,Khandeshwar,KNDS,19.0073498,73.0952827,station,unique,True,raw_members=1; anchor_nodes=6
+6171459535,Kanhegaon,KNGN,19.8168117,74.5715374,station,unique,True,raw_members=1; anchor_nodes=1
+5764400645,Kanhe,KNHE,18.7620969,73.5940460,station,unique,True,raw_members=1; anchor_nodes=12
+298665222,Kanhan Junction,KNHN,21.2248850,79.2368087,station,unique,True,raw_members=1; anchor_nodes=26
+6200748054,Kannjara,KNJJ,19.6038619,77.2104503,halt,unique,False,raw_members=1; anchor_nodes=0
+6200713281,Kannargoan Naka,KNRG,19.9437114,77.1470660,station,unique,True,raw_members=1; anchor_nodes=1
+2063677234,Kinwat,KNVT,19.6187820,78.2027909,station,unique,True,raw_members=1; anchor_nodes=1
+2952258989,Kodi,KODI,19.7026623,76.0154454,station,unique,False,raw_members=1; anchor_nodes=0
+6203648685,Kohli,KOHL,21.2735481,78.8078808,station,unique,True,raw_members=1; anchor_nodes=4
+6207725954,Koka,KOKA,21.2591455,79.7115532,station,unique,True,raw_members=1; anchor_nodes=3
+4255635419,Kolad,KOL,18.3920231,73.2234248,station,unique,True,raw_members=1; anchor_nodes=4
+713156473,Shri Chatrapati Shahu Maharaj Terminus,KOP,16.7027362,74.2376798,station,unique,True,raw_members=1; anchor_nodes=1
+4548421106,Kopar,KOPR,19.2124230,73.0788650,station,unique,True,raw_members=1; anchor_nodes=15
+6164422416,Kirloskarvadi,KOV,17.0832291,74.4172371,station,unique,True,raw_members=1; anchor_nodes=1
+3962824635,Kamptee,KP,21.2108564,79.1959787,station,unique,True,raw_members=1; anchor_nodes=3
+998667261,Kopargaon Railway Station,KPG,19.9036372,74.5033171,station,unique,True,raw_members=1; anchor_nodes=3
+655530301,Koparkhairne,KPHN,19.1034010,73.0113259,station,unique,True,raw_members=1; anchor_nodes=7
+6658598602,Kapri Kheda,KPKD,21.2687954,79.1184683,station,unique,True,raw_members=1; anchor_nodes=1
+6633699798,Kinkhed,KQV,20.6527592,77.4086683,station,unique,False,raw_members=1; anchor_nodes=0
+654165911,Karad,KRD,17.3096343,74.2168653,station,unique,True,raw_members=1; anchor_nodes=2
+6163685947,Koregaon,KRG,17.6919946,74.1490683,station,unique,True,raw_members=1; anchor_nodes=9
+2100207442,Khapri,KRI,21.0493697,79.0476798,station,unique,True,raw_members=1; anchor_nodes=5
+1809954056,Karanja,KRJA,20.4919745,77.4812476,station,unique,True,raw_members=1; anchor_nodes=1
+6633802624,Karanja Town,KRJT,20.4863063,77.4916974,station,unique,True,raw_members=1; anchor_nodes=1
+6581482631,Kharepatan Road,KRPN,16.5689786,73.6607503,station,unique,True,raw_members=1; anchor_nodes=1
+6595686055,Karepur,KRPR,18.5870446,76.6833877,halt,unique,True,raw_members=1; anchor_nodes=1
+6633133094,Khusta Buxarg,KSBG,21.1996673,77.4496823,station,unique,False,raw_members=1; anchor_nodes=0
+823469291,Kasara,KSRA,19.6482325,73.4735887,station,unique,True,raw_members=1; anchor_nodes=12
+6171411917,Kashti,KSTH,18.5242967,74.5987795,station,unique,True,raw_members=1; anchor_nodes=2
+691259390,Kasarwadi,KSWD,18.6080927,73.8208678,station,unique,True,raw_members=1; anchor_nodes=6
+6203647088,Kalmeshwar,KSWR,21.2295891,78.9152033,station,unique,True,raw_members=1; anchor_nodes=2
+1177106733,Kotgaon,KTGO,20.6276196,79.6747619,halt,unique,True,raw_members=1; anchor_nodes=3
+6595637978,Kumthakhurd,KTKR,18.4211994,77.0086039,halt,unique,True,raw_members=1; anchor_nodes=1
+6633078557,Kapustalni,KTNI,21.0935679,77.3420829,station,unique,False,raw_members=1; anchor_nodes=0
+6632022237,Katepurna,KTP,20.7247331,77.2594262,station,unique,True,raw_members=1; anchor_nodes=1
+2552632321,Khutbav,KTT,18.4860042,74.3156554,station,unique,True,raw_members=1; anchor_nodes=6
+1705551313,Kudal,KUDL,16.0172348,73.6780522,station,unique,True,raw_members=1; anchor_nodes=1
+2907527639,Kuhi,KUHI,21.0071063,79.3503025,station,unique,True,raw_members=1; anchor_nodes=2
+6632029075,Kuram,KUM,20.8081222,77.5867723,station,unique,True,raw_members=1; anchor_nodes=2
+6169221301,Kawathe Mahankal,KVK,16.9933838,74.9364636,station,unique,True,raw_members=1; anchor_nodes=2
+6171506349,Kherwadi,KW,20.0468553,73.9739184,station,unique,False,raw_members=1; anchor_nodes=0
+6207726096,Kachewani,KWN,21.4299404,79.9813270,station,unique,True,raw_members=1; anchor_nodes=3
+4762073063,Kurduvadi Junction,KWV,18.0918477,75.4170412,station,unique,True,raw_members=1; anchor_nodes=2
+6633095854,Kokalda,KXD,21.0354588,77.3354847,station,unique,False,raw_members=1; anchor_nodes=0
+6200698449,Kata Road,KXX,20.1855922,77.1120410,station,unique,False,raw_members=1; anchor_nodes=0
+4548442653,Kalyan Junction,KYN,19.2358216,73.1308101,station,unique,True,raw_members=1; anchor_nodes=9
+6169202645,Laul,LAUL,18.0339145,75.3953489,station,unique,True,raw_members=1; anchor_nodes=3
+6282560782,Limbgaon,LBG,19.1762926,77.2049336,station,unique,True,raw_members=1; anchor_nodes=2
+6634156126,Ladkhed,LDD,20.3413615,77.9202165,station,unique,True,raw_members=1; anchor_nodes=2
+6633066415,Lehgaon,LGN,20.9825950,77.3294215,station,unique,False,raw_members=1; anchor_nodes=0
+6200655484,Lohagad,LHD,20.4680386,77.0790219,station,unique,False,raw_members=1; anchor_nodes=0
+6634151922,Ling,LING,20.3619223,77.9615547,station,unique,True,raw_members=1; anchor_nodes=1
+6177088519,Lakkadkot,LKKD,21.1614312,73.6182421,station,unique,True,raw_members=1; anchor_nodes=2
+276569986,Lonavala,LNL,18.7503694,73.4069436,station,unique,True,raw_members=1; anchor_nodes=19
+1604806182,Lonand,LNN,18.0406799,74.1902209,station,unique,False,raw_members=1; anchor_nodes=0
+6169202396,Langarpeth,LNP,17.0839794,74.9666635,station,unique,True,raw_members=1; anchor_nodes=2
+6286438968,Lingti,LNT,19.7965256,78.7521369,station,unique,False,raw_members=1; anchor_nodes=0
+2539975321,Loni,LONI,18.4908467,74.0208082,station,unique,True,raw_members=1; anchor_nodes=46
+6632992692,Lakhpuri,LPU,20.8408079,77.3562139,station,unique,True,raw_members=1; anchor_nodes=1
+3655333654,Lasalgaon,LS,20.1546054,74.2258438,station,unique,True,raw_members=1; anchor_nodes=3
+6634155543,Lasina,LSN,20.4000078,78.0158139,station,unique,True,raw_members=1; anchor_nodes=2
+6272414250,Lasur,LSR,19.9263446,75.0118617,station,unique,False,raw_members=1; anchor_nodes=0
+1476156589,Lahavit,LT,19.8228796,73.7848604,station,unique,True,raw_members=1; anchor_nodes=4
+736529371,Latur Road,LTRR,18.5064442,76.8451251,station,unique,False,raw_members=1; anchor_nodes=0
+6175360983,Lokmanya Tilak Terminus,LTT,19.0694658,72.8919779,station,unique,False,raw_members=1; anchor_nodes=0
+660147566,Latur Railway Station,LUR,18.4294563,76.5557973,station,unique,True,raw_members=1; anchor_nodes=1
+2629004879,Lowjee,LWJ,18.8095710,73.3351848,station,unique,True,raw_members=1; anchor_nodes=2
+6161153169,Madha,MA,18.0301719,75.5464219,station,unique,False,raw_members=1; anchor_nodes=0
+6167910047,Madure,MADR,15.8038314,73.8128600,halt,unique,True,raw_members=1; anchor_nodes=1
+2095901533,Matheran,MAE,18.9902250,73.2709590,station,unique,True,raw_members=1; anchor_nodes=6
+1177095943,Manikgarh Junction,MAGH,19.7876948,79.3986002,station,unique,True,raw_members=1; anchor_nodes=19
+6632008453,Mana,MANA,20.7616169,77.4690683,station,unique,True,raw_members=1; anchor_nodes=3
+1435294693,Mansarovar,MANR,19.0164338,73.0806552,station,unique,True,raw_members=1; anchor_nodes=5
+1369351423,Mumbra,MBQ,19.1899425,73.0230752,station,unique,True,raw_members=1; anchor_nodes=34
+3347034598,Malad,MDD,19.1867193,72.8485884,station,unique,True,raw_members=1; anchor_nodes=16
+1423283672,Maladgaon,MDDG,18.3734810,74.5925184,station,unique,True,raw_members=1; anchor_nodes=6
+6285938127,Madanapur,MDPJ,19.5652517,78.1982772,halt,unique,True,raw_members=1; anchor_nodes=1
+6164314686,Madhavnagar,MDVR,16.8864591,74.5755071,station,unique,True,raw_members=1; anchor_nodes=1
+2630075006,Marine Lines,MEL,18.9457640,72.8237193,station,unique,True,raw_members=1; anchor_nodes=9
+6203639364,Metpanjra,MER,21.2729792,78.6755625,station,unique,True,raw_members=1; anchor_nodes=2
+4021042858,Mugat,MGC,19.1748436,77.4269106,station,unique,False,raw_members=1; anchor_nodes=0
+1177107526,Mangli,MGLI,20.6509360,79.6597854,halt,unique,True,raw_members=1; anchor_nodes=2
+6593054447,Mahisgaon,MGO,18.1095783,75.4954864,station,unique,False,raw_members=1; anchor_nodes=0
+1224895637,Mohadi Pragane Laling,MHAD,20.8628856,74.7794457,station,unique,False,raw_members=1; anchor_nodes=0
+6285922709,Mahimba,MHMB,19.4193950,78.0745567,halt,unique,True,raw_members=1; anchor_nodes=1
+4769702080,Mohope,MHPE,18.9437607,73.1949958,station,unique,True,raw_members=1; anchor_nodes=1
+5122858908,Mira Road,MIRA,19.2816975,72.8560676,station,unique,True,raw_members=1; anchor_nodes=13
+2539975328,Manjari Budruk,MJBK,18.5122093,73.9719339,station,unique,True,raw_members=1; anchor_nodes=2
+2062714217,Majri Khadan,MJKN,20.1187451,79.0271935,station,unique,True,raw_members=1; anchor_nodes=2
+6286547345,Majri Junction,MJRI,20.1393347,79.0429621,station,unique,True,raw_members=1; anchor_nodes=4
+6286454486,Mukutban,MKBN,19.8066946,78.8579082,station,unique,False,raw_members=1; anchor_nodes=0
+1347698966,Mukundawadi,MKDD,19.8594624,75.3675550,halt,unique,True,raw_members=1; anchor_nodes=4
+2063677040,Makudi,MKDI,19.5374036,79.4788344,station,unique,True,raw_members=1; anchor_nodes=2
+6161153166,Malikpeth,MKPT,17.8763222,75.6350326,station,unique,False,raw_members=1; anchor_nodes=0
+2138009590,Malkapur,MKU,20.8919580,76.2040353,station,unique,True,raw_members=1; anchor_nodes=4
+3105009645,Modlimb,MLB,17.9168601,75.4053029,station,unique,True,raw_members=1; anchor_nodes=1
+6161155817,Malthan,MLM,18.3690510,74.7242940,station,unique,True,raw_members=1; anchor_nodes=4
+1643351703,Mulund,MLND,19.1721366,72.9566971,station,unique,True,raw_members=1; anchor_nodes=16
+2097662681,Malkhed,MLR,20.8222351,77.8650132,station,unique,True,raw_members=1; anchor_nodes=1
+6200717256,Malsailu,MLSU,19.8676894,77.1228625,station,unique,True,raw_members=1; anchor_nodes=1
+2630075005,Mahim Junction,MM,19.0406634,72.8466038,station,unique,True,raw_members=1; anchor_nodes=26
+2630075008,Mumbai Central,MMCT,18.9695855,72.8193152,station,unique,True,raw_members=1; anchor_nodes=21
+1177107808,Mul Marora,MME,20.0538719,79.6588768,station,unique,True,raw_members=1; anchor_nodes=3
+6171493086,Manmad Junction,MMR,20.2501817,74.4393950,station,unique,True,raw_members=1; anchor_nodes=3
+6632022588,Mandura,MNDA,20.7799231,77.5230213,station,unique,True,raw_members=1; anchor_nodes=3
+4854000230,Mangaon,MNI,18.2474480,73.2754420,station,unique,True,raw_members=1; anchor_nodes=4
+2629720841,Mankhurd,MNKD,19.0482086,72.9317136,station,unique,True,raw_members=1; anchor_nodes=17
+6207726163,Mundikota,MNU,21.3730178,79.8351520,station,unique,True,raw_members=1; anchor_nodes=5
+6161200723,Mohol,MO,17.8045662,75.6761992,station,unique,True,raw_members=1; anchor_nodes=4
+6282279083,Mirkhal,MQL,19.2037892,76.9157481,station,unique,False,raw_members=1; anchor_nodes=0
+654162249,Miraj Junction,MRJ,16.8186596,74.6397627,station,unique,True,raw_members=1; anchor_nodes=13
+6634269912,Morshi,MRSH,21.3265968,77.9962827,station,unique,True,raw_members=1; anchor_nodes=1
+6595671458,Murti,MRTY,18.6905692,76.5861519,halt,unique,False,raw_members=1; anchor_nodes=0
+4264462833,Matunga Road,MRU,19.0278149,72.8466813,station,unique,True,raw_members=1; anchor_nodes=14
+6200768542,Marsul,MRV,19.2342816,77.0990820,station,unique,False,raw_members=1; anchor_nodes=0
+6593149761,Murud,MRX,18.3803611,76.2510946,station,unique,False,raw_members=1; anchor_nodes=0
+12171122260,Masjid,MSD,18.9522949,72.8381771,station,unique,True,raw_members=1; anchor_nodes=22
+6169202416,Masoba Dongargaon,MSDG,17.2698256,75.1386510,station,unique,True,raw_members=1; anchor_nodes=2
+6163684512,Masur,MSR,17.4051415,74.1447937,station,unique,True,raw_members=1; anchor_nodes=2
+4021042848,Maltekd,MTDI,19.1683867,77.3352461,station,unique,True,raw_members=1; anchor_nodes=1
+4264457295,Matunga,MTN,19.0274356,72.8501467,station,unique,True,raw_members=1; anchor_nodes=7
+5243852353,Mitewani,MTWN,21.4222392,79.7138062,station,unique,False,raw_members=1; anchor_nodes=0
+735163197,Mudkhed Junction,MUE,19.1480047,77.5097482,station,unique,True,raw_members=1; anchor_nodes=2
+6161200235,Mundhewadi,MVE,17.7419957,75.7062882,station,unique,True,raw_members=1; anchor_nodes=2
+506280911,Malavli,MVL,18.7442145,73.4801637,station,unique,True,raw_members=1; anchor_nodes=4
+6272414270,Manwat Road,MVO,19.3587472,76.5349843,station,unique,True,raw_members=1; anchor_nodes=1
+6634297700,Mowad,MWAD,21.4562154,78.4519821,station,unique,False,raw_members=1; anchor_nodes=0
+6173597911,Mhasavad,MWD,20.8706567,75.4586828,station,unique,True,raw_members=1; anchor_nodes=2
+3955196693,Mindala,MWG,20.5380990,79.7148663,station,unique,True,raw_members=1; anchor_nodes=3
+1224895633,Mordad Tanda,MWK,20.6798780,74.9158303,station,unique,False,raw_members=1; anchor_nodes=0
+4264478427,Mahalaxmi,MX,18.9825203,72.8242196,station,unique,True,raw_members=1; anchor_nodes=25
+6173597912,Maheji,MYJ,20.7691355,75.4244792,station,unique,False,raw_members=1; anchor_nodes=0
+1168846584,Murtajapur,MZR,20.7364495,77.3552754,station,unique,True,raw_members=1; anchor_nodes=13
+6633681513,Murtajapur Town,MZRT,20.7270957,77.3668909,station,unique,True,raw_members=1; anchor_nodes=2
+13495988512,Nagbhir Junction,NAB,20.5800541,79.7001967,station,unique,True,raw_members=1; anchor_nodes=5
+1177090602,Nagbhir (NG),NABN,20.5802171,79.7001776,station,unique,True,raw_members=1; anchor_nodes=5
+10251526308,Nandgaon Road,NAN,16.3876268,73.7308816,station,unique,True,raw_members=1; anchor_nodes=1
+1168841672,New Amravati,NAVI,20.9030406,77.7329016,station,unique,True,raw_members=1; anchor_nodes=2
+6173661615,Nimbhora,NB,21.1605208,75.9746700,station,unique,False,raw_members=1; anchor_nodes=0
+6633150184,Nowbagh,NBGH,21.2524283,77.4934693,station,unique,False,raw_members=1; anchor_nodes=0
+1149293681,Nandurbar,NDB,21.3737635,74.2445558,station,unique,True,raw_members=1; anchor_nodes=8
+6164314706,Nandre,NDE,16.9634543,74.5585564,station,unique,True,raw_members=1; anchor_nodes=1
+6177947519,Nardana,NDN,21.1780424,74.8284356,station,unique,False,raw_members=1; anchor_nodes=0
+6200758388,Nandapur,NDPR,19.5943428,77.2372812,station,unique,False,raw_members=1; anchor_nodes=0
+732565041,Hazur Sahib Nanded,NED,19.1601795,77.3098821,station,unique,True,raw_members=1; anchor_nodes=4
+6593154999,Neoli,NEI,18.3874677,76.3109615,station,unique,True,raw_members=1; anchor_nodes=1
+572630813,Nerul,NEU,19.0335596,73.0181297,station,unique,True,raw_members=1; anchor_nodes=18
+6173569360,Nagardevla,NGD,20.6033221,75.1984334,station,unique,True,raw_members=1; anchor_nodes=1
+10255315780,Nagradham P.H.,NGDM,21.5006125,80.1993451,station,unique,True,raw_members=1; anchor_nodes=2
+6595592771,Nageshwadi,NGHW,18.4606606,76.9163236,halt,unique,True,raw_members=1; anchor_nodes=1
+6635330975,Nagri,NGI,20.4068695,78.8900569,station,unique,True,raw_members=1; anchor_nodes=2
+1119932242,Nandgaon,NGN,20.3094018,74.6597622,station,unique,True,raw_members=1; anchor_nodes=4
+13360738966,Nagpur Junction railway station,NGP,21.1523731,79.0882365,station,unique,True,raw_members=1; anchor_nodes=25
+6161287683,Nagansur,NGS,17.4287931,76.1831927,station,unique,True,raw_members=1; anchor_nodes=1
+1164802362,Nagothane,NGTN,18.5402585,73.1406283,station,unique,True,raw_members=1; anchor_nodes=2
+6631912844,Shri Kshetra Nagjhari,NGZ,20.7620209,76.7538789,station,unique,True,raw_members=1; anchor_nodes=3
+9694819646,Ashti,NHAT,18.8378043,75.1818962,station,unique,True,raw_members=1; anchor_nodes=1
+2629791007,Nahur,NHU,19.1546402,72.9466525,station,unique,True,raw_members=1; anchor_nodes=23
+7555912828,Nhava Sheva,NHVSV,18.8980610,72.9877967,station,unique,True,raw_members=1; anchor_nodes=4
+6173579390,Naydongri,NI,20.3492845,74.8374188,station,unique,True,raw_members=1; anchor_nodes=3
+6166890387,Nidi,NIDI,18.4741031,73.1073063,station,unique,True,raw_members=1; anchor_nodes=2
+30518292,Naigaon,NIG,19.3510925,72.8465229,station,unique,True,raw_members=1; anchor_nodes=14
+6568083089,Nilaje,NIIJ,19.1544274,73.0803599,station,unique,True,raw_members=1; anchor_nodes=3
+1604806183,Nira,NIRA,18.1054456,74.2080780,station,unique,True,raw_members=1; anchor_nodes=1
+305221832,Itwari Junction,NITR,21.1575034,79.1188261,station,unique,True,raw_members=1; anchor_nodes=16
+6166956993,Nivasar,NIV,16.9472452,73.4548250,station,unique,True,raw_members=1; anchor_nodes=3
+794350354,Nashik Road,NK,19.9480582,73.8420837,station,unique,True,raw_members=1; anchor_nodes=2
+6591850967,New Loni,NLNI,18.9465424,74.8657586,station,unique,True,raw_members=1; anchor_nodes=1
+6164497617,Nimshirgaon Tamdalge,NMGT,16.7630161,74.4717820,station,unique,False,raw_members=1; anchor_nodes=0
+2138009171,Nandura,NN,20.8385687,76.4603069,station,unique,True,raw_members=1; anchor_nodes=2
+2328858842,Nimblak,NNB,19.1189052,74.6890926,station,unique,True,raw_members=1; anchor_nodes=5
+6638744265,New Pandarpawani,NPHR,19.7597047,79.3022424,station,unique,False,raw_members=1; anchor_nodes=0
+6171437402,Nipani Vadgaon,NPW,19.5879874,74.7045333,station,unique,True,raw_members=1; anchor_nodes=2
+2885258930,Niphad,NR,20.0972017,74.0800142,station,unique,True,raw_members=1; anchor_nodes=5
+1114895767,Narkher,NRKR,21.4696773,78.5253131,station,unique,True,raw_members=1; anchor_nodes=12
+658495933,Neral Junction,NRL,19.0274308,73.3184369,station,unique,True,raw_members=1; anchor_nodes=17
+4769538488,Neral NG,NRLN,19.0267961,73.3184141,station,unique,True,raw_members=1; anchor_nodes=15
+2883204674,Nagarsol,NSL,20.1012655,74.5431539,station,unique,True,raw_members=1; anchor_nodes=1
+4306437059,Nalla Sopara,NSP,19.4178997,72.8185693,station,unique,True,raw_members=1; anchor_nodes=4
+6200725691,Navalgaon,NVLN,19.7985458,77.1231050,station,unique,False,raw_members=1; anchor_nodes=0
+6577361084,Navade Road,NVRD,19.0538460,73.1030296,halt,unique,True,raw_members=1; anchor_nodes=2
+6177088516,Navapur,NWU,21.1666239,73.7725174,station,unique,False,raw_members=1; anchor_nodes=0
+6171411218,Narayandoh,NYDO,19.0214680,74.8010877,station,unique,False,raw_members=1; anchor_nodes=0
+794350278,Odha,ODHA,20.0177954,73.9132370,station,unique,True,raw_members=1; anchor_nodes=2
+3956215626,Umbermali,OMB,19.6283669,73.4229527,station,unique,True,raw_members=1; anchor_nodes=8
+6593133348,Ausa Road,OSA,18.3783912,76.4076991,station,unique,True,raw_members=1; anchor_nodes=1
+6161092134,Patas,PAA,18.4734171,74.4710129,station,unique,True,raw_members=1; anchor_nodes=2
+6634289055,Pala,PAAL,21.3760987,78.0184304,station,unique,True,raw_members=1; anchor_nodes=1
+6282569599,Pathrad,PARD,19.1840415,77.3976159,halt,unique,False,raw_members=1; anchor_nodes=0
+196112364,Purna Junction,PAU,19.1806808,77.0258757,station,unique,False,raw_members=1; anchor_nodes=0
+794374999,Puntamba Junction,PB,19.7614450,74.6219664,station,unique,False,raw_members=1; anchor_nodes=0
+3462327239,Prabhadevi,PBHD,19.0074717,72.8358965,station,unique,True,raw_members=1; anchor_nodes=32
+732565114,Parbhani Junction,PBN,19.2577028,76.7737511,station,unique,True,raw_members=1; anchor_nodes=2
+2668344200,Pachora Junction,PC,20.6696319,75.3492048,station,unique,True,raw_members=1; anchor_nodes=7
+6634343306,Pachegaon,PCGN,20.9417056,78.2518014,station,unique,True,raw_members=1; anchor_nodes=1
+6593149119,Palsap,PCP,18.3584390,76.1933077,station,unique,True,raw_members=1; anchor_nodes=1
+6272414262,Paradgaon,PDG,19.6213915,76.1572551,station,unique,False,raw_members=1; anchor_nodes=0
+794526617,Padhegaon,PDGN,19.5373029,74.6923237,station,unique,True,raw_members=1; anchor_nodes=1
+678727741,Palasdhari,PDI,18.8843540,73.3208133,station,unique,True,raw_members=1; anchor_nodes=24
+6137357104,Padanura,PDNR,17.3218479,75.9843044,halt,unique,True,raw_members=1; anchor_nodes=1
+6177946166,Padse,PDP,21.1277494,74.9343538,station,unique,True,raw_members=1; anchor_nodes=2
+6166805034,Pen,PEN,18.7353850,73.0868161,station,unique,True,raw_members=1; anchor_nodes=3
+6272414272,Pergaon,PG,19.2991026,76.6647216,station,unique,False,raw_members=1; anchor_nodes=0
+6200708840,Penganga,PGG,19.9671932,77.1197366,station,unique,False,raw_members=1; anchor_nodes=0
+6173597913,Pardhade,PHQ,20.7298415,75.3771919,station,unique,True,raw_members=1; anchor_nodes=3
+1810038982,Pahur,PHU,20.7154391,75.6836894,station,unique,True,raw_members=1; anchor_nodes=2
+2520350322,Padli,PI,19.7981986,73.6721291,station,unique,True,raw_members=1; anchor_nodes=6
+6206019464,Pingli,PIZ,19.2180366,76.8583169,station,unique,False,raw_members=1; anchor_nodes=0
+6173578592,Panjhan,PJN,20.2750721,74.6109867,station,unique,True,raw_members=1; anchor_nodes=11
+6593068309,Pangri,PJR,18.2840056,75.8671221,station,unique,False,raw_members=1; anchor_nodes=0
+6161200234,Pakni,PK,17.7253954,75.7790029,station,unique,True,raw_members=1; anchor_nodes=7
+6173579391,Pimpar Khed,PKE,20.3074740,74.7563516,station,unique,True,raw_members=1; anchor_nodes=1
+6595725866,Pokharni Narsimha,PKNS,19.1187625,76.7322719,station,unique,True,raw_members=1; anchor_nodes=1
+621911847,Lower Parel,PL,18.9956800,72.8302756,station,unique,True,raw_members=1; anchor_nodes=11
+6177052053,Paldhi,PLD,21.0223316,75.4607319,station,unique,True,raw_members=1; anchor_nodes=2
+30520640,Palghar,PLG,19.6978882,72.7718888,station,unique,True,raw_members=1; anchor_nodes=2
+1604806184,Phaltan,PLLD,18.0086089,74.4154334,station,unique,False,raw_members=1; anchor_nodes=0
+1775307131,Pulgaon Junction,PLO,20.7262581,78.3175529,station,unique,True,raw_members=1; anchor_nodes=18
+2068743611,Pulgaon Jn. (NG),PLON,20.7268652,78.3187759,station,unique,True,raw_members=1; anchor_nodes=20
+775174481,Palsi,PLV,17.8120622,74.1114504,station,unique,True,raw_members=1; anchor_nodes=1
+6177052313,Pimpalgaon,PMGN,20.6278802,75.5162536,station,unique,True,raw_members=1; anchor_nodes=1
+2063678247,Pimpalkutti,PMKT,19.8303055,78.5807635,station,unique,True,raw_members=1; anchor_nodes=1
+2432308277,Pimpri,PMP,18.6229526,73.8025117,station,unique,True,raw_members=1; anchor_nodes=2
+6595693927,Pangaon,PNF,18.6347244,76.6353436,station,unique,False,raw_members=1; anchor_nodes=0
+6200766339,Pangara Shinde,PNSD,19.5264205,77.2403349,halt,unique,False,raw_members=1; anchor_nodes=0
+6173578594,Panevadi,PNV,20.2625105,74.4835264,station,unique,True,raw_members=1; anchor_nodes=2
+2630075009,Panvel,PNVL,18.9894239,73.1226950,station,deduplicated,True,raw_members=2; anchor_nodes=6
+1810036845,Pohe,POHE,20.5294587,77.4694960,station,unique,True,raw_members=1; anchor_nodes=4
+5305487225,Potul,POZ,19.9181206,75.1224724,station,unique,True,raw_members=1; anchor_nodes=1
+6161155954,Pophlaj,PPJ,18.2914811,75.0979954,station,unique,True,raw_members=1; anchor_nodes=2
+6200780801,Pimplachaure,PPLC,19.2858842,77.1328306,halt,unique,False,raw_members=1; anchor_nodes=0
+10255315782,Pipla,PQA,21.3122025,79.0685795,halt,unique,True,raw_members=1; anchor_nodes=1
+3501418212,Parel,PR,19.0094817,72.8376614,station,unique,True,raw_members=1; anchor_nodes=32
+6634337613,Pargothan,PRGT,20.9041239,78.2877732,station,unique,True,raw_members=1; anchor_nodes=1
+736529198,Parli-Vaijnath,PRLI,18.8527263,76.5248259,station,unique,False,raw_members=1; anchor_nodes=0
+1177117897,Pandar Pawani,PRPI,19.7573853,79.2792453,station,unique,True,raw_members=1; anchor_nodes=1
+6285890153,Parwakhurd,PRWA,19.3700172,77.7713997,halt,unique,False,raw_members=1; anchor_nodes=0
+6161155964,Parewadi,PRWD,18.2900591,74.9525163,station,unique,True,raw_members=1; anchor_nodes=12
+2138008298,Paras,PS,20.7251105,76.8166399,station,unique,True,raw_members=1; anchor_nodes=11
+6272143775,Parsoda,PSD,19.9537923,74.8753490,station,unique,False,raw_members=1; anchor_nodes=0
+6592289824,Padsali,PSS,18.0019703,75.3895919,station,unique,False,raw_members=1; anchor_nodes=0
+10255315783,Patansaongi Town Halt,PSX,21.3367206,79.0251768,halt,unique,True,raw_members=1; anchor_nodes=1
+6633136388,Pathrot,PTRT,21.1857408,77.3980124,station,unique,False,raw_members=1; anchor_nodes=0
+10255315784,Patansaongi,PTS,21.3453155,79.0099028,station,unique,True,raw_members=1; anchor_nodes=1
+6272414263,Partur,PTU,19.5764850,76.2130772,station,unique,False,raw_members=1; anchor_nodes=0
+6200275524,Patsul,PTZ,21.0036967,77.0384763,station,unique,True,raw_members=1; anchor_nodes=2
+343304315,Pune Junction,PUNE,18.5288773,73.8744146,station,unique,True,raw_members=1; anchor_nodes=34
+6634292525,Pusla,PUSA,21.4927670,78.3545213,station,unique,False,raw_members=1; anchor_nodes=0
+3105034829,Pandharpur,PVR,17.6696359,75.3208411,station,unique,False,raw_members=1; anchor_nodes=0
+655530295,Rabale,RABE,19.1368622,73.0026897,station,unique,True,raw_members=1; anchor_nodes=4
+6166954074,Rajapur Road,RAJP,16.6356340,73.6267989,station,unique,True,raw_members=1; anchor_nodes=1
+6287546984,Rajur,RAJR,20.1061060,78.9098030,station,unique,False,raw_members=1; anchor_nodes=0
+6266520452,Rotegaon,RGO,19.9554395,74.7583238,station,unique,False,raw_members=1; anchor_nodes=0
+6173579389,Rohini,RHNE,20.3711316,74.8746800,station,unique,True,raw_members=1; anchor_nodes=2
+6129230176,Rohna,RHO,20.8489629,78.3292273,station,unique,True,raw_members=1; anchor_nodes=1
+6634325072,Rohna Town,RHOT,20.8542587,78.3239505,station,unique,True,raw_members=1; anchor_nodes=2
+7555912829,Ranjanpada,RJNPD,18.9092584,73.0158486,station,unique,True,raw_members=1; anchor_nodes=4
+2063678023,Rajura,RJUA,19.7712068,79.3696347,station,unique,True,raw_members=1; anchor_nodes=1
+2429803227,Rajevadi,RJW,18.3843334,74.1555240,station,unique,True,raw_members=1; anchor_nodes=3
+6164523219,Rukadi,RKD,16.7254247,74.3585898,station,unique,True,raw_members=1; anchor_nodes=1
+1224895635,Rajmane,RM,20.6414333,74.9425626,station,unique,True,raw_members=1; anchor_nodes=2
+5909533857,Ram Mandir,RMAR,19.1510230,72.8501467,station,unique,True,raw_members=1; anchor_nodes=15
+6163684571,Rahimatpur,RMP,17.6122762,74.1725510,station,unique,False,raw_members=1; anchor_nodes=0
+2555396673,Ratnagiri,RN,17.0028514,73.3583394,station,unique,True,raw_members=1; anchor_nodes=1
+6272414261,Ranjani,RNE,19.6487415,76.1042332,station,unique,False,raw_members=1; anchor_nodes=0
+30519796,Ranjangaon Road,RNJD,18.8781663,74.6067124,station,unique,True,raw_members=1; anchor_nodes=3
+6177947542,Ranala,RNL,21.3781131,74.4586802,station,unique,False,raw_members=1; anchor_nodes=0
+571749457,Roha,ROHA,18.4465800,73.1238722,station,unique,True,raw_members=1; anchor_nodes=2
+1177114444,Rajoli,ROL,20.1891203,79.6885035,station,unique,True,raw_members=1; anchor_nodes=1
+2443096202,Reay Road,RRD,18.9775506,72.8441011,station,unique,True,raw_members=1; anchor_nodes=6
+794526508,Rahuri,RRI,19.4135394,74.6773913,station,unique,True,raw_members=1; anchor_nodes=1
+4791859887,Rewral,RRL,21.2608836,79.4679735,station,unique,True,raw_members=1; anchor_nodes=7
+5764017129,Rasayani,RSYI,18.8940449,73.1516427,halt,unique,True,raw_members=1; anchor_nodes=1
+3962824636,Ramtek,RTK,21.3935847,79.2999141,station,unique,False,raw_members=1; anchor_nodes=0
+6173661614,Raver,RV,21.2222313,76.0444182,station,unique,True,raw_members=1; anchor_nodes=2
+529961821,Saphale,SAH,19.5771316,72.8218812,station,unique,True,raw_members=1; anchor_nodes=7
+2913390278,Salwa,SAL,21.2362496,79.2929081,station,unique,True,raw_members=1; anchor_nodes=3
+6166925966,Sape Wamane,SAPE,18.0581106,73.3715683,halt,unique,True,raw_members=1; anchor_nodes=2
+2130357384,Savda,SAV,21.1106964,75.9102475,station,unique,True,raw_members=1; anchor_nodes=3
+6272414265,Satuna,SCO,19.4910539,76.3563606,station,unique,False,raw_members=1; anchor_nodes=0
+6177052314,Shendurni,SDRN,20.6574319,75.5974594,station,unique,True,raw_members=1; anchor_nodes=2
+6105020726,Shedbal,SED,16.7202607,74.7524628,station,unique,False,raw_members=1; anchor_nodes=0
+2138009880,Shegaon,SEG,20.8007513,76.6905257,station,unique,True,raw_members=1; anchor_nodes=4
+4004113007,Sevagram,SEGM,20.7391912,78.6185535,station,unique,False,raw_members=1; anchor_nodes=0
+6593086279,Shendri,SEI,18.1494063,75.5902361,station,unique,False,raw_members=1; anchor_nodes=0
+1416331544,Selu,SELU,19.4483756,76.4334183,station,unique,True,raw_members=1; anchor_nodes=1
+1203951189,Sangola,SGLA,17.4367422,75.1880487,station,unique,True,raw_members=1; anchor_nodes=4
+6171412075,Shrigonda Road,SGND,18.5987916,74.6419377,station,unique,True,raw_members=1; anchor_nodes=2
+2555396674,Sangameshwar,SGR,17.2015922,73.5463963,station,unique,True,raw_members=1; anchor_nodes=2
+919522120,Sulgare,SGRE,16.8930410,74.9039016,station,unique,True,raw_members=1; anchor_nodes=1
+2143751910,Shahad,SHAD,19.2435838,73.1580746,station,unique,True,raw_members=1; anchor_nodes=8
+1224895631,Shirud,SHF,20.7340410,74.8780701,station,unique,True,raw_members=1; anchor_nodes=1
+2429759339,Shindawane,SHIV,18.4258426,74.1181556,station,unique,True,raw_members=1; anchor_nodes=18
+1078212032,Shelu,SHLU,19.0635160,73.3179261,station,unique,True,raw_members=1; anchor_nodes=7
+2471245662,Sahasrakund,SHSK,19.4033270,78.0083586,station,unique,False,raw_members=1; anchor_nodes=0
+6200767883,Sirli,SIF,19.5087310,77.2125472,station,unique,False,raw_members=1; anchor_nodes=0
+2663263713,Sion,SIN,19.0465213,72.8632834,station,unique,True,raw_members=1; anchor_nodes=10
+6634250527,Shirala,SIRL,21.1259658,77.7248061,station,unique,False,raw_members=1; anchor_nodes=0
+654165845,Shirvade,SIW,17.3608896,74.1577118,station,unique,True,raw_members=1; anchor_nodes=2
+2682274360,Sanjan,SJN,20.1922347,72.8210847,station,unique,True,raw_members=1; anchor_nodes=6
+6207725084,Salekasa,SKS,21.3014146,80.4932460,station,unique,True,raw_members=1; anchor_nodes=3
+6137384200,Sulerjavalge,SLGE,17.4591640,75.9747958,halt,unique,True,raw_members=1; anchor_nodes=1
+6282654626,Shelgaon,SLGH,19.0804007,77.5889316,halt,unique,True,raw_members=1; anchor_nodes=3
+1404484021,Sangli,SLI,16.8584407,74.5880836,station,unique,True,raw_members=1; anchor_nodes=3
+1114895742,Seloo Road,SLOR,20.7770798,78.7157668,station,unique,True,raw_members=1; anchor_nodes=1
+6163560438,Salpa,SLP,17.9630225,74.1712824,station,unique,True,raw_members=1; anchor_nodes=20
+6568083299,Somatne,SMNE,18.9506460,73.1454800,station,unique,True,raw_members=1; anchor_nodes=2
+6633896420,Somthan,SMTN,20.4387926,77.5767860,station,unique,True,raw_members=1; anchor_nodes=5
+151769149,Sanpada,SNCR,19.0660123,73.0096295,station,unique,True,raw_members=1; anchor_nodes=8
+6166996097,Sindhudurg,SNDD,16.1121887,73.6798546,station,unique,True,raw_members=1; anchor_nodes=1
+6163683875,Shenoli,SNE,17.2011706,74.2520559,station,unique,True,raw_members=1; anchor_nodes=36
+6595747754,Sangannapur,SNGR,19.1775874,76.7369068,halt,unique,True,raw_members=1; anchor_nodes=1
+2100206428,Sindi,SNI,20.8156785,78.8832426,station,unique,False,raw_members=1; anchor_nodes=0
+6177947521,Sindkheda,SNK,21.2443624,74.7239720,station,unique,True,raw_members=1; anchor_nodes=2
+6203643222,Sonkhamb,SNKB,21.2764003,78.7365593,station,unique,True,raw_members=1; anchor_nodes=1
+2524989604,Sonegaon,SNN,20.6288500,78.7093145,station,unique,True,raw_members=1; anchor_nodes=3
+2178163576,Sandhurst Road,SNRD,18.9609243,72.8393719,station,unique,True,raw_members=1; anchor_nodes=63
+794375040,Sainagar Shirdi,SNSI,19.7805998,74.4806623,station,unique,True,raw_members=1; anchor_nodes=1
+6177947522,Sonshelu,SNSL,21.2674150,74.6722484,halt,unique,True,raw_members=1; anchor_nodes=2
+1860345007,Sondad,SNV,21.0852739,80.0957777,station,unique,True,raw_members=1; anchor_nodes=1
+6171459521,Sanvatsar,SNVR,19.8837511,74.5605457,station,unique,True,raw_members=1; anchor_nodes=2
+1471841717,Saoner Junction,SONR,21.3877213,78.9264484,station,unique,True,raw_members=1; anchor_nodes=1
+6591853884,Solapurwadi,SPWI,18.9117721,74.9322830,station,unique,True,raw_members=1; anchor_nodes=1
+6282699678,Samrala,SQE,18.9189683,77.7968552,station,unique,True,raw_members=1; anchor_nodes=1
+6181308432,Sakegaon,SQV,21.0297537,75.7449644,station,unique,False,raw_members=1; anchor_nodes=0
+6162865340,Surawadi,SRD,18.0200616,74.3349458,station,unique,True,raw_members=1; anchor_nodes=2
+2512780551,Sarola,SRL,18.9390791,74.6478682,station,unique,True,raw_members=1; anchor_nodes=2
+6634321884,Sorta,SRTA,20.7692725,78.3386829,station,unique,True,raw_members=1; anchor_nodes=1
+6173612342,Shirsoli,SS,20.9346269,75.5088615,station,unique,True,raw_members=1; anchor_nodes=4
+6590375051,Sirsuphal,SSF,18.3067959,74.5735880,station,unique,True,raw_members=1; anchor_nodes=2
+6164531181,Shirsai,SSI,18.3147616,74.5783322,station,unique,True,raw_members=1; anchor_nodes=2
+2429344304,Sasvad Road,SSV,18.4728180,73.9545184,station,unique,True,raw_members=1; anchor_nodes=32
+213030714,Santa Cruz,STC,19.0815223,72.8417565,station,unique,True,raw_members=1; anchor_nodes=24
+654165958,Satara,STR,17.6883359,74.0631835,station,unique,True,raw_members=1; anchor_nodes=9
+6166954075,Saundal,SUAL,16.7017062,73.6198869,halt,unique,True,raw_members=1; anchor_nodes=4
+6171506365,Summit,SUM,20.2115322,74.3439352,station,unique,True,raw_members=1; anchor_nodes=1
+672647191,Solapur,SUR,17.6645286,75.8934941,station,unique,True,raw_members=1; anchor_nodes=8
+6272414260,Sarwari,SVD,19.7619563,75.9434926,station,unique,False,raw_members=1; anchor_nodes=0
+700886180,Sewri,SVE,18.9987796,72.8544218,station,unique,True,raw_members=1; anchor_nodes=9
+763549837,Shivajinagar,SVJR,18.5325915,73.8513115,station,unique,True,raw_members=1; anchor_nodes=14
+6282648695,Sivungaon,SVN,19.1082684,77.5444986,station,unique,True,raw_members=1; anchor_nodes=1
+6200641744,Shivni Shivapur,SVW,20.6757461,77.0481375,station,unique,False,raw_members=1; anchor_nodes=0
+2555396675,Sawarda,SVX,17.4046532,73.5151946,station,unique,True,raw_members=1; anchor_nodes=2
+12189351683,Seawoods,SWDV,19.0218192,73.0191588,station,unique,True,raw_members=1; anchor_nodes=4
+6633918493,Sangvi,SWQ,20.4190288,77.6018744,station,unique,False,raw_members=1; anchor_nodes=0
+1705551315,Sawantwadi Road,SWV,15.8664634,73.7850830,station,unique,False,raw_members=1; anchor_nodes=0
+1177092560,Sindewahi,SYE,20.2966832,79.6698255,station,unique,True,raw_members=1; anchor_nodes=1
+2524987076,Tadali Junction,TAE,20.0347418,79.1879255,station,unique,True,raw_members=1; anchor_nodes=3
+6207176475,Tharsa,TAR,21.2563431,79.4147925,station,unique,True,raw_members=1; anchor_nodes=1
+654165893,Targaon,TAZ,17.5143166,74.1562096,station,unique,True,raw_members=1; anchor_nodes=1
+6285859736,Therban,TBU,19.2740365,77.6897885,station,unique,False,raw_members=1; anchor_nodes=0
+6162865373,Taradgaon,TDG,18.0364462,74.2540182,station,unique,True,raw_members=1; anchor_nodes=1
+2907529364,Tempa,TEP,20.6783019,79.6054185,halt,unique,True,raw_members=1; anchor_nodes=1
+6593140339,Thair,TER,18.3526653,76.1501455,station,unique,True,raw_members=1; anchor_nodes=1
+5764400577,Talegaon,TGN,18.7351057,73.6720899,station,unique,True,raw_members=1; anchor_nodes=2
+2100206400,Tuljapur,TGP,20.8002764,78.8076452,station,unique,False,raw_members=1; anchor_nodes=0
+2441333898,Thakurli,THK,19.2262813,73.0980174,station,unique,True,raw_members=1; anchor_nodes=26
+3956337841,Thansit,THS,19.5503368,73.3522404,station,unique,True,raw_members=1; anchor_nodes=6
+6177947543,Tisi,TISI,21.3828536,74.3681073,station,unique,True,raw_members=1; anchor_nodes=2
+6177946163,Takarkhede,TKHE,21.0358058,75.1644337,station,unique,False,raw_members=1; anchor_nodes=0
+6632034095,Takli,TKI,20.8324369,77.6569327,station,unique,True,raw_members=1; anchor_nodes=1
+10255315785,Takli Bansali P.H.,TKLB,21.3559993,78.9914647,station,unique,False,raw_members=1; anchor_nodes=0
+794526614,Taklimiya,TKMY,19.4577987,74.6791353,station,unique,True,raw_members=1; anchor_nodes=1
+3530903066,Tilak Nagar,TKNG,19.0657855,72.8904702,station,unique,True,raw_members=1; anchor_nodes=4
+654163137,Takari,TKR,17.1330025,74.3582285,station,unique,False,raw_members=1; anchor_nodes=0
+5903261398,Tikekarwadi,TKWD,17.6155017,75.9336805,station,unique,False,raw_members=1; anchor_nodes=0
+276561622,Titwala,TLA,19.2963827,73.2030656,station,unique,True,raw_members=1; anchor_nodes=15
+6632259218,Talni,TLN,20.7542936,78.2302038,station,unique,False,raw_members=1; anchor_nodes=0
+6161233769,Tilati,TLT,17.5289715,76.0359505,station,unique,False,raw_members=1; anchor_nodes=0
+305232115,Tumsar Road Junction,TMR,21.3421773,79.7511434,station,unique,True,raw_members=1; anchor_nodes=10
+1730967302,Tumsar Town,TMS,21.3833661,79.7413897,station,unique,True,raw_members=1; anchor_nodes=1
+2097662494,Timtala,TMT,20.8124899,77.7953999,station,unique,True,raw_members=1; anchor_nodes=5
+246582717,Thane,TNA,19.1864830,72.9757664,station,unique,True,raw_members=1; anchor_nodes=19
+6203603735,Tinkheda,TNH,21.4077016,78.5234967,station,unique,True,raw_members=1; anchor_nodes=3
+2061739125,Tapona,TPN,20.3420054,77.8644588,station,unique,True,raw_members=1; anchor_nodes=2
+6568083144,Taloje Panchanand,TPND,19.0791480,73.0878581,station,unique,True,raw_members=1; anchor_nodes=3
+6266508758,Tarur,TR,20.0244059,74.6478899,station,unique,False,raw_members=1; anchor_nodes=0
+648990356,Targhar,TRGHR,18.9898927,73.0341543,station,unique,True,raw_members=1; anchor_nodes=5
+6207726162,Tirora,TRO,21.4140125,79.9166108,station,unique,True,raw_members=1; anchor_nodes=3
+6181246328,Tarsod,TRW,21.0252090,75.6093290,halt,unique,True,raw_members=1; anchor_nodes=4
+4337934315,Talodhi Road,TUD,20.4539097,79.7365689,station,unique,False,raw_members=1; anchor_nodes=0
+655144828,Turbhe,TUH,19.0761541,73.0176671,station,unique,True,raw_members=1; anchor_nodes=8
+6137375845,Tadwal,TVL,17.3930300,75.9760337,station,unique,False,raw_members=1; anchor_nodes=0
+4337973068,Tolewahi,TWI,20.0166304,79.6046475,station,unique,False,raw_members=1; anchor_nodes=0
+2681839863,Umbergaon Road,UBR,20.1537655,72.7905804,station,unique,True,raw_members=1; anchor_nodes=9
+2663794146,Udgir,UDGR,18.3908529,77.1098789,station,unique,True,raw_members=1; anchor_nodes=1
+6171506358,Ugaon,UGN,20.1234702,74.1396874,station,unique,True,raw_members=1; anchor_nodes=4
+1596307536,Ugwe,UGWE,20.8058687,77.0092342,station,unique,True,raw_members=1; anchor_nodes=1
+6123882592,Ukshi,UKC,17.1301992,73.4568767,station,unique,True,raw_members=1; anchor_nodes=4
+6595698229,Ukhali,UKH,18.9105508,76.6038558,halt,unique,True,raw_members=1; anchor_nodes=2
+5764394234,Ulhasnagar,ULNR,19.2178804,73.1630778,station,unique,True,raw_members=1; anchor_nodes=8
+2062209006,Dharashiv,UMD,18.2478435,76.0229299,station,unique,True,raw_members=1; anchor_nodes=8
+2303140386,Umri,UMRI,19.0419847,77.6433503,station,unique,True,raw_members=1; anchor_nodes=2
+5442005137,Uran City,UNCT,18.8784186,72.9525001,station,unique,True,raw_members=1; anchor_nodes=3
+1149274390,Umroli,UOI,19.7557614,72.7604506,station,unique,True,raw_members=1; anchor_nodes=2
+6593092637,Uplai,UPI,18.1796168,75.6349950,station,unique,False,raw_members=1; anchor_nodes=0
+6272414264,Usmanpur,UPR,19.5280482,76.2814782,station,unique,False,raw_members=1; anchor_nodes=0
+6587909738,Uruli,URI,18.4937197,74.1369658,station,unique,True,raw_members=1; anchor_nodes=5
+1803113015,Umred,URR,20.8512333,79.3312153,station,unique,False,raw_members=1; anchor_nodes=0
+2100206271,Warud,VADR,20.7467722,78.6512665,station,unique,True,raw_members=1; anchor_nodes=4
+4647056689,Vambori,VBR,19.2984759,74.6850072,station,unique,True,raw_members=1; anchor_nodes=2
+6166954073,Vaibhavwadi Road,VBW,16.5123066,73.7079427,station,unique,True,raw_members=1; anchor_nodes=1
+5764400593,Vadgaon,VDN,18.7425866,73.6366603,station,unique,True,raw_members=1; anchor_nodes=6
+4518506289,Veer,VEER,18.1137454,73.3305792,station,unique,True,raw_members=1; anchor_nodes=5
+5764392819,Vangani,VGI,19.0943323,73.3008946,station,unique,True,raw_members=1; anchor_nodes=4
+6173569362,Vaghli,VGL,20.5178506,75.0684267,station,unique,True,raw_members=1; anchor_nodes=3
+5498811103,Vangaon,VGN,19.8829908,72.7631658,station,unique,True,raw_members=1; anchor_nodes=2
+774646160,Wihirgaon,VHGN,19.7255962,79.4414518,station,unique,True,raw_members=1; anchor_nodes=7
+6166954076,Vilavade,VID,16.7856781,73.6191607,station,unique,True,raw_members=1; anchor_nodes=2
+6166925965,Vinhere,VINH,17.9148403,73.3836239,station,unique,True,raw_members=1; anchor_nodes=1
+6105036203,Vijayanagar,VJR,16.7781090,74.6968655,station,unique,False,raw_members=1; anchor_nodes=0
+4258411797,Vikhroli,VK,19.1114795,72.9280210,station,unique,True,raw_members=1; anchor_nodes=23
+6177947523,Vikhran Road,VKH,21.2953523,74.6296978,station,unique,False,raw_members=1; anchor_nodes=0
+6171437423,Vilad,VL,19.1985481,74.6746704,station,unique,True,raw_members=1; anchor_nodes=1
+276562459,Vithalwadi,VLDI,19.2284195,73.1491076,station,unique,True,raw_members=1; anchor_nodes=7
+6633734923,Vilegaon,VLN,20.5920366,77.4361752,station,unique,False,raw_members=1; anchor_nodes=0
+2630075010,Vile Parle,VLP,19.0999098,72.8440038,station,unique,True,raw_members=1; anchor_nodes=19
+2126142427,Varangaon,VNA,21.0104777,75.9013224,station,unique,True,raw_members=1; anchor_nodes=14
+2515085468,Visapur,VPR,18.8247617,74.5994799,station,unique,True,raw_members=1; anchor_nodes=3
+2630768140,Virar,VR,19.4553059,72.8118160,station,unique,True,raw_members=1; anchor_nodes=8
+6593646583,Vishrambag,VRB,16.8509965,74.6028035,station,unique,False,raw_members=1; anchor_nodes=0
+6177052311,Varkhedi,VRKD,20.6575236,75.4439170,station,unique,True,raw_members=1; anchor_nodes=1
+6166956986,Veravali,VRLI,16.8338265,73.6152546,halt,unique,True,raw_members=1; anchor_nodes=1
+823469932,Vasind,VSD,19.4065089,73.2674683,station,unique,True,raw_members=1; anchor_nodes=5
+151768155,Vashi,VSH,19.0632722,72.9985369,station,unique,True,raw_members=1; anchor_nodes=20
+529961817,Vaitarna,VTN,19.5186517,72.8499772,station,unique,True,raw_members=1; anchor_nodes=4
+6634314392,Virul,VUL,20.8035599,78.3387161,station,unique,True,raw_members=1; anchor_nodes=2
+6164523212,Valivade,VV,16.7041544,74.2994847,station,unique,True,raw_members=1; anchor_nodes=1
+620013256,Vidyavihar,VVH,19.0795422,72.8971169,station,unique,True,raw_members=1; anchor_nodes=21
+6635682990,Vivekanand Nagar,VVKN,19.9823658,79.2793413,station,unique,True,raw_members=1; anchor_nodes=1
+2138009531,Wadoda,WADO,20.8883948,76.2798519,station,unique,True,raw_members=1; anchor_nodes=4
+2858525505,Wani,WANI,20.0665702,78.9606252,station,unique,True,raw_members=1; anchor_nodes=1
+10255269131,Wadegaon,WDG,20.7644093,79.9818666,station,unique,True,raw_members=1; anchor_nodes=2
+6595684560,Wadwal Nagnath,WDLN,18.5346244,76.8115866,halt,unique,True,raw_members=1; anchor_nodes=1
+6595720543,Vadgaon Nila,WDN,18.9295718,76.6405766,station,unique,True,raw_members=1; anchor_nodes=4
+6161153170,Wadsinge,WDS,18.0665657,75.4889488,station,unique,False,raw_members=1; anchor_nodes=0
+1114895738,Wagholi,WG,20.5820092,78.7721220,station,unique,False,raw_members=1; anchor_nodes=0
+6173661613,Waghoda,WGA,21.2793798,76.1206225,station,unique,True,raw_members=1; anchor_nodes=4
+736554952,Washim,WHM,20.1028999,77.1480619,station,unique,True,raw_members=1; anchor_nodes=1
+2063677320,Wirur,WIRR,19.6412938,79.4312790,station,unique,True,raw_members=1; anchor_nodes=3
+6161153168,Vakav,WKA,17.9800648,75.5885499,station,unique,True,raw_members=1; anchor_nodes=4
+6634219895,Walgaon,WLGN,21.0202682,77.7107218,station,unique,False,raw_members=1; anchor_nodes=0
+6162853057,Valha,WLH,18.1832830,74.1604193,station,unique,True,raw_members=1; anchor_nodes=1
+6200214134,Wan Road,WND,21.2149203,76.8207056,station,unique,True,raw_members=1; anchor_nodes=1
+6282564761,Wanegaon,WNG,19.1669470,77.2500854,halt,unique,True,raw_members=1; anchor_nodes=2
+6129231745,Warud Orange City,WOC,21.4586119,78.2758253,station,unique,True,raw_members=1; anchor_nodes=1
+774646420,Wardha Junction,WR,20.7329564,78.5952610,station,unique,True,raw_members=1; anchor_nodes=6
+2061739241,Warudkhed,WRD,20.3883851,77.6196656,station,unique,False,raw_members=1; anchor_nodes=0
+774646460,Warora,WRR,20.2441514,79.0100588,station,unique,True,raw_members=1; anchor_nodes=2
+8999711330,Wadsa,WSA,20.6239972,79.9630517,station,unique,False,raw_members=1; anchor_nodes=0
+6161155955,Washimbe,WSB,18.2803212,75.0162578,station,unique,False,raw_members=1; anchor_nodes=0
+6169202490,Wasud,WSD,17.3777783,75.1480747,station,unique,True,raw_members=1; anchor_nodes=2
+2095985538,Water Pipe,WTP,19.0089325,73.2897487,station,unique,True,raw_members=1; anchor_nodes=31
+6163559239,Wathar,WTR,17.8913345,74.1365984,station,unique,True,raw_members=1; anchor_nodes=1
+12205185452,Wetalwadi,WTWI,18.9033252,75.1972693,station,unique,False,raw_members=1; anchor_nodes=0
+3783072924,Yeulkhed,YAD,20.7248936,77.0752679,station,unique,False,raw_members=1; anchor_nodes=0
+6171459495,Yeola,YL,20.0226326,74.4962262,station,unique,True,raw_members=1; anchor_nodes=1
+6635215825,Yenor,YNA,20.4940971,78.8409380,station,unique,True,raw_members=1; anchor_nodes=4
+736529997,Yedshi,YSI,18.3175299,75.9768534,station,unique,True,raw_members=1; anchor_nodes=3
+2552632327,Yavat,YT,18.4890124,74.2566509,station,unique,True,raw_members=1; anchor_nodes=6
+1802916847,Yavatmal 1,YTL,20.3874675,78.1198836,station,unique,True,raw_members=1; anchor_nodes=1
+2555396676,Zarap,ZARP,15.9483572,73.7341532,station,unique,True,raw_members=1; anchor_nodes=1

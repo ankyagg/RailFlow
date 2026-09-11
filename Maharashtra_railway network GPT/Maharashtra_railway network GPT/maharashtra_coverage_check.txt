@@ -1,0 +1,7 @@
+Latitude range: 15.803831 to 21.599112
+Longitude range: 72.737741 to 80.580602
+Stations: 819
+Edges: 854
+Physical nodes: 58757
+Physical edges: 59498
+Invalid skipped pairs present: []

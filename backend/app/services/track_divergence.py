@@ -1,238 +1,186 @@
-"""
-Track Divergence Service — Dynamic Traffic Routing & Stabling Engine.
+"""Station-to-station traffic impact assessment for the existing COA flow.
 
-Applies the Track Topology Graph to calculate real-time traffic diversion:
-- On Double Track: Temporary Single Line Working (TSLW) via crossover turnouts.
-- On Single Track: Loop line regulation and stabling at crossing stations.
+This remains decision support: COA timetable movements are simulated, never live
+movement authority. The supplied OSM-derived Maharashtra graph is used only when
+its station pair can be matched to the selected corridor.
 """
+from __future__ import annotations
 
+import csv
+import heapq
+import re
 from datetime import date, datetime, timedelta
-from typing import Any, Dict, List, Optional
+from functools import lru_cache
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
 
 from app.api.data import ensure_coa_traffic_for_corridor, get_data_store
 from app.db.database import SessionLocal
 from app.db.models import CorridorModel
-from app.domain.track_graph import (
-    TrackDirection,
-    TrackTopologyGraph,
-    TrackType,
-    build_corridor_topology,
-)
+from app.domain.track_graph import build_corridor_topology
 from app.schemas.train import TrainMovement
 
 
-def get_corridor_track_distribution(
-    corridor_id: str,
-    target_date: Optional[date] = None,
-    block_start: Optional[datetime] = None,
-    block_end: Optional[datetime] = None,
-    blocked_track: str = "UP",
-    simulated_delays: Optional[Dict[str, int]] = None,
-) -> Dict[str, Any]:
-    """
-    Computes dynamic traffic distribution and graph state for any corridor.
-    """
-    db = SessionLocal()
-    corridor = None
-    try:
-        corridor = db.query(CorridorModel).filter_by(corridor_id=corridor_id).first()
-    finally:
-        db.close()
+def _station_key(value: str) -> str:
+    return re.sub(r"[^a-z0-9]", "", re.sub(r"\b(jn|junction|station|road)\b", "", (value or "").lower()))
 
-    if not corridor:
-        # Fallback values
-        from_name = "Origin Station"
-        to_name = "Destination Station"
-        n_tracks = 2
-        length_km = 30.0
-    else:
-        from_name = corridor.from_name or "Origin"
-        to_name = corridor.to_name or "Destination"
-        n_tracks = int(corridor.number_of_tracks or 1)
-        length_km = float(corridor.length_km or 30.0)
 
-    # 1. Build Physical Graph Topology
-    graph = build_corridor_topology(corridor_id, from_name, to_name, n_tracks, length_km)
+@lru_cache(maxsize=1)
+def _maharashtra_network() -> Dict[str, Any]:
+    root = Path(__file__).resolve().parents[3]
+    folder = root / "Maharashtra_railway network GPT" / "Maharashtra_railway network GPT"
+    nodes_file, edges_file = folder / "railway_nodes.csv", folder / "railway_edges.csv"
+    if not nodes_file.exists() or not edges_file.exists():
+        return {"available": False, "by_name": {}, "nodes": {}, "edges": [], "adjacency": {}}
+    nodes: Dict[str, Dict[str, str]] = {}
+    by_name: Dict[str, List[str]] = {}
+    with nodes_file.open(encoding="utf-8-sig", newline="") as handle:
+        for row in csv.DictReader(handle):
+            station_id = row.get("station_id", "")
+            if not station_id:
+                continue
+            nodes[station_id] = row
+            for name in (row.get("station_name", ""), row.get("station_code", "")):
+                if key := _station_key(name):
+                    by_name.setdefault(key, []).append(station_id)
+    edges: List[Dict[str, str]] = []
+    adjacency: Dict[str, List[Tuple[str, float, int]]] = {}
+    with edges_file.open(encoding="utf-8-sig", newline="") as handle:
+        for index, row in enumerate(csv.DictReader(handle)):
+            source, target = row.get("source_station_id", ""), row.get("target_station_id", "")
+            if source not in nodes or target not in nodes or source == target:
+                continue
+            try: distance = float(row.get("distance_km") or 0)
+            except ValueError: distance = 0.0
+            edges.append(row)
+            adjacency.setdefault(source, []).append((target, max(distance, .1), index))
+            adjacency.setdefault(target, []).append((source, max(distance, .1), index))
+    return {"available": True, "by_name": by_name, "nodes": nodes, "edges": edges, "adjacency": adjacency}
 
-    # 2. Determine Planning Date & Block Window
-    if not target_date:
-        target_date = date(2026, 9, 8)
 
-    # Default synthetic maintenance possession window if none specified (01:00 - 04:30)
-    day_start = datetime.combine(target_date, datetime.min.time())
-    if not block_start:
-        block_start = day_start + timedelta(hours=1)
-    if not block_end:
-        block_end = day_start + timedelta(hours=4, minutes=30)
-
-    # Mark graph blocked segment
-    if n_tracks >= 2:
-        blocked_edge_id = "UP_MID_BLOCK" if blocked_track.upper() == "UP" else "DN_MID"
-        graph.set_block(blocked_edge_id, True)
-    else:
-        blocked_edge_id = "SINGLE_MAIN_UP"
-        graph.set_block("SINGLE_MAIN_UP", True)
-        graph.set_block("SINGLE_MAIN_DN", True)
-
-    # 3. Load COA Train Movements
-    ensure_coa_traffic_for_corridor(corridor_id)
-    store = get_data_store()
-    raw_movements = store.get("movements", [])
-
-    sim_delays = simulated_delays or {}
-
-    corridor_movements: List[TrainMovement] = [
-        m for m in raw_movements
-        if m.corridor_id == corridor_id
-        and (m.service_date == target_date or m.entry_time.date() == target_date)
-    ]
-
-    # Sort chronologically by entry time
-    corridor_movements.sort(key=lambda m: m.entry_time)
-
-    # 4. Compute Dynamic Path Assignment for Each Train
-    train_assignments: List[Dict[str, Any]] = []
-    diverted_count = 0
-    regulated_count = 0
-    total_delay_minutes = 0.0
-
-    for m in corridor_movements:
-        # Apply simulated delay if present
-        delay_min = sim_delays.get(m.train_id, sim_delays.get(str(getattr(m, "train_no", "")), 0))
-        adj_entry = m.entry_time + timedelta(minutes=delay_min)
-        adj_exit = m.exit_time + timedelta(minutes=delay_min)
-
-        # Check overlap with maintenance block
-        overlaps = max(adj_entry, block_start) < min(adj_exit, block_end)
-
-        is_up = m.direction == "UP"
-        priority_class = getattr(m, "priority_class", "MEDIUM")
-        is_premium = priority_class in ("HIGHEST", "HIGH")
-        train_name = getattr(m, "train_name", f"Train {m.train_id}")
-        train_no = str(getattr(m, "train_no", m.train_id))
-
-        if n_tracks >= 2:
-            # ── Multi-Track Divergence (TSLW Crossover) ─────────────────────
-            scheduled_track = "UP Line" if is_up else "DOWN Line"
-
-            if overlaps and (is_up if blocked_track.upper() == "UP" else not is_up):
-                # Traffic diverted via Crossover onto adjacent track
-                actual_track = "DOWN Line (TSLW)" if is_up else "UP Line (TSLW)"
-                action = "DIVERTED_TSLW"
-                crossover_delay = 7.5  # standard turnout speed restriction delay (30 km/h)
-                total_delay = delay_min + crossover_delay
-                location = "Crossover Turnouts X-1 (Facing) & X-2 (Trailing)"
-                diverted_count += 1
-                total_delay_minutes += total_delay
-                path_edges = ["UP_ENTRY", "CROSSOVER_X1", "DN_MID_REV", "CROSSOVER_X2", "UP_EXIT"] if is_up else ["DN_ENTRY", "CROSSOVER_X2", "UP_MID_BLOCK", "CROSSOVER_X1", "DN_EXIT"]
-                status_desc = f"Diverted to adjacent track via Crossover switches. Turnout speed restricted to 30 km/h (+{crossover_delay}m)."
-            else:
-                actual_track = scheduled_track
-                action = "NORMAL"
-                total_delay = float(delay_min)
-                location = "Direct Running Line"
-                path_edges = ["UP_ENTRY", "UP_MID_BLOCK", "UP_EXIT"] if is_up else ["DN_ENTRY", "DN_MID", "DN_EXIT"]
-                status_desc = "Normal scheduled route on clear line."
-
-            train_assignments.append({
-                "train_id": m.train_id,
-                "train_number": train_no,
-                "train_name": train_name,
-                "direction": m.direction,
-                "priority_class": priority_class,
-                "scheduled_entry": m.entry_time.strftime("%H:%M"),
-                "scheduled_exit": m.exit_time.strftime("%H:%M"),
-                "scheduled_track": scheduled_track,
-                "actual_track": actual_track,
-                "action": action,
-                "delay_minutes": round(total_delay, 1),
-                "simulated_delay": delay_min,
-                "location": location,
-                "status_description": status_desc,
-                "path_edges": path_edges,
-                "overlaps_block": overlaps,
-            })
-
+def _network_context(from_name: str, to_name: str) -> Dict[str, Any]:
+    """Evidence-backed physical segment and bypass candidate from supplied OSM data."""
+    data = _maharashtra_network()
+    source_ids, target_ids = data["by_name"].get(_station_key(from_name), []), data["by_name"].get(_station_key(to_name), [])
+    if not data["available"] or not source_ids or not target_ids:
+        return {"network_matched": False, "source": "corridor CSV + COA"}
+    # The OSM extraction can retain a raw station node alongside the canonical
+    # STN_* node. Prefer the pair that has an explicit railway edge; otherwise
+    # the first name match may look isolated and hide a valid diversion.
+    source, target = source_ids[0], target_ids[0]
+    for candidate_source in source_ids:
+        for candidate_target in target_ids:
+            if any({edge.get("source_station_id"), edge.get("target_station_id")} == {candidate_source, candidate_target} for edge in data["edges"]):
+                source, target = candidate_source, candidate_target
+                break
         else:
-            # ── Single-Track Corridor (Loop Line Stabling & BR-02) ──────────
-            scheduled_track = "Single Main Line"
+            continue
+        break
+    direct = {i for i, edge in enumerate(data["edges"]) if {edge.get("source_station_id"), edge.get("target_station_id")} == {source, target}}
+    direct_edge = data["edges"][next(iter(direct))] if direct else None
+    def find_path(excluded: set[int]) -> Optional[List[str]]:
+        queue: List[Tuple[float, str, List[str]]] = [(0.0, source, [source])]
+        seen = {source: 0.0}
+        while queue:
+            cost, current, path = heapq.heappop(queue)
+            if current == target: return path
+            for neighbour, distance, index in data["adjacency"].get(current, []):
+                if index in excluded or neighbour in path: continue
+                next_cost = cost + distance
+                if next_cost < seen.get(neighbour, float("inf")):
+                    seen[neighbour] = next_cost
+                    heapq.heappush(queue, (next_cost, neighbour, path + [neighbour]))
+        return None
+    normal_path, bypass = find_path(set()), find_path(direct)
+    names = [data["nodes"].get(node, {}).get("station_name") or node for node in (bypass or [])]
+    def serialize_nodes(path: List[str]) -> List[Dict[str, Any]]:
+        return [{"station_id": node, "station_name": data["nodes"][node].get("station_name") or node,
+                    "station_code": data["nodes"][node].get("station_code") or None,
+                    "latitude": float(data["nodes"][node].get("latitude") or 0),
+                    "longitude": float(data["nodes"][node].get("longitude") or 0)} for node in path]
+    route_nodes, bypass_nodes = serialize_nodes(normal_path or []), serialize_nodes(bypass or [])
+    return {"network_matched": True, "source": "Supplied Maharashtra OSM-derived station/edge network",
+            "segment": {"from_station_id": source, "to_station_id": target,
+                        "distance_km": float((direct_edge or {}).get("distance_km") or 0),
+                        "osm_track_count": (direct_edge or {}).get("number_of_tracks") or None},
+            # A route is a bypass only when the blocked station pair is itself an
+            # explicit physical edge. Otherwise the path may simply describe the
+            # normal intermediate-station route and must not be promoted.
+            "bypass_station_names": names, "bypass_nodes": bypass_nodes, "has_physical_bypass": bool(direct and bypass and len(bypass) > 2),
+            "route_station_names": [node["station_name"] for node in route_nodes], "route_nodes": route_nodes}
 
-            if overlaps:
-                if is_premium:
-                    # Rule BR-02: Premium services must not be regulated
-                    actual_track = "Single Main Line (Clear Gap)"
-                    action = "RULE_BR02_PROTECTED"
-                    total_delay = float(delay_min)
-                    location = f"{from_name} – {to_name} Main Line"
-                    status_desc = "Protected by Rule BR-02: High-priority train given through passage; maintenance block shifted."
-                    path_edges = ["SINGLE_MAIN_UP"] if is_up else ["SINGLE_MAIN_DN"]
-                else:
-                    # Regular or Goods train: Stabled in crossing station loop line
-                    loop_name = f"{from_name} Loop Line 1" if is_up else f"{to_name} Loop Line 1"
-                    actual_track = f"Station Loop ({loop_name})"
-                    action = "REGULATED_IN_LOOP"
-                    # Wait duration until block clearance
-                    wait_minutes = round(max(10.0, (block_end - adj_entry).total_seconds() / 60.0), 1)
-                    total_delay = delay_min + wait_minutes
-                    location = f"{loop_name} (CSR: 686m)"
-                    regulated_count += 1
-                    total_delay_minutes += total_delay
-                    path_edges = ["LOOP_STA_A"] if is_up else ["LOOP_STA_B"]
-                    status_desc = f"Regulated in {loop_name}. Waiting {wait_minutes} min for block clearance (G&SR 15.08)."
 
-            else:
-                actual_track = scheduled_track
-                action = "NORMAL"
-                total_delay = float(delay_min)
-                location = "Single Main Line"
-                path_edges = ["SINGLE_MAIN_UP"] if is_up else ["SINGLE_MAIN_DN"]
-                status_desc = "Clear running line outside maintenance window."
+def _has_conflict(start: datetime, end: datetime, assigned: List[Tuple[datetime, datetime]]) -> bool:
+    clearance = timedelta(minutes=5)
+    return any(max(start, other_start-clearance) < min(end, other_end+clearance) for other_start, other_end in assigned)
 
-            train_assignments.append({
-                "train_id": m.train_id,
-                "train_number": train_no,
-                "train_name": train_name,
-                "direction": m.direction,
-                "priority_class": priority_class,
-                "scheduled_entry": m.entry_time.strftime("%H:%M"),
-                "scheduled_exit": m.exit_time.strftime("%H:%M"),
-                "scheduled_track": scheduled_track,
-                "actual_track": actual_track,
-                "action": action,
-                "delay_minutes": round(total_delay, 1),
-                "simulated_delay": delay_min,
-                "location": location,
-                "status_description": status_desc,
-                "path_edges": path_edges,
-                "overlaps_block": overlaps,
-            })
 
-    total_trains = len(train_assignments)
-    avg_delay = round(total_delay_minutes / max(1, total_trains), 1)
-
-    return {
-        "corridor_id": corridor_id,
-        "corridor_name": f"{from_name} – {to_name}",
-        "from_station": from_name,
-        "to_station": to_name,
-        "number_of_tracks": n_tracks,
-        "is_single_track": n_tracks == 1,
-        "length_km": length_km,
-        "planning_date": target_date.isoformat(),
-        "active_block": {
-            "start_time": block_start.strftime("%H:%M"),
-            "end_time": block_end.strftime("%H:%M"),
-            "duration_minutes": int((block_end - block_start).total_seconds() / 60),
-            "blocked_track": blocked_track,
-            "blocked_edge_id": blocked_edge_id,
-        },
-        "topology": graph.to_dict(),
-        "train_assignments": train_assignments,
-        "metrics": {
-            "total_trains": total_trains,
-            "diverted_tslw_count": diverted_count,
-            "regulated_loop_count": regulated_count,
-            "avg_delay_minutes": avg_delay,
-            "throughput_efficiency_pct": 94 if n_tracks >= 2 else 72,
-        },
-    }
+def get_corridor_track_distribution(corridor_id: str, target_date: Optional[date] = None,
+    block_start: Optional[datetime] = None, block_end: Optional[datetime] = None,
+    blocked_track: str = "UP", simulated_delays: Optional[Dict[str, int]] = None,
+    block_from_station: Optional[str] = None, block_to_station: Optional[str] = None) -> Dict[str, Any]:
+    """Extend the current COA/track-graph flow with constrained route decisions."""
+    db = SessionLocal()
+    try: corridor = db.query(CorridorModel).filter_by(corridor_id=corridor_id).first()
+    finally: db.close()
+    from_name = (corridor.from_name if corridor else None) or "Origin Station"
+    to_name = (corridor.to_name if corridor else None) or "Destination Station"
+    n_tracks = int((corridor.number_of_tracks if corridor else None) or 1)
+    length_km = float((corridor.length_km if corridor else None) or 30.0)
+    graph = build_corridor_topology(corridor_id, from_name, to_name, n_tracks, length_km)
+    network = _network_context(from_name, to_name)
+    block_from = block_from_station or from_name
+    block_to = block_to_station or to_name
+    block_network = _network_context(block_from, block_to)
+    network["selected_block"] = {"from_station": block_from, "to_station": block_to,
+                                 "network_matched": block_network.get("network_matched", False),
+                                 "has_physical_bypass": block_network.get("has_physical_bypass", False),
+                                 "bypass_station_names": block_network.get("bypass_station_names", []),
+                                 "bypass_nodes": block_network.get("bypass_nodes", [])}
+    target_date = target_date or date(2026, 9, 8)
+    day_start = datetime.combine(target_date, datetime.min.time())
+    block_start, block_end = block_start or day_start + timedelta(hours=1), block_end or day_start + timedelta(hours=4, minutes=30)
+    if block_end <= block_start: block_end += timedelta(days=1)
+    if n_tracks >= 2:
+        blocked_edge_id = "UP_MID_BLOCK" if blocked_track.upper() == "UP" else "DN_MID"; graph.set_block(blocked_edge_id, True)
+    else:
+        blocked_edge_id = "SINGLE_MAIN_UP"; graph.set_block("SINGLE_MAIN_UP", True); graph.set_block("SINGLE_MAIN_DN", True)
+    ensure_coa_traffic_for_corridor(corridor_id)
+    movements: List[TrainMovement] = [m for m in get_data_store().get("movements", []) if m.corridor_id == corridor_id and (m.service_date == target_date or m.entry_time.date() == target_date)]
+    movements.sort(key=lambda movement: movement.entry_time)
+    simulated_delays, alternate_intervals, assignments, recommendations = simulated_delays or {}, [], [], []
+    for movement in movements:
+        injected = int(simulated_delays.get(movement.train_id, simulated_delays.get(str(getattr(movement, "train_no", "")), 0)))
+        entry, exit_time = movement.entry_time + timedelta(minutes=injected), movement.exit_time + timedelta(minutes=injected)
+        overlaps = max(entry, block_start) < min(exit_time, block_end)
+        is_up, affected = movement.direction == "UP", False
+        affected = is_up and blocked_track.upper() == "UP" or not is_up and blocked_track.upper() == "DOWN"
+        scheduled = "UP Line" if is_up and n_tracks >= 2 else "DOWN Line" if n_tracks >= 2 else "Single Main Line"
+        normal_path = ["UP_ENTRY", "UP_MID_BLOCK", "UP_EXIT"] if is_up and n_tracks >= 2 else ["DN_ENTRY", "DN_MID", "DN_EXIT"] if n_tracks >= 2 else ["SINGLE_MAIN_UP" if is_up else "SINGLE_MAIN_DN"]
+        reasons: List[str] = []; rejected: List[str] = []
+        if not overlaps or (n_tracks >= 2 and not affected):
+            action, actual, delay, path, location, status = "NORMAL", scheduled, float(injected), normal_path, "Scheduled station-to-station section", "No overlap with the blocked track section."
+        elif n_tracks >= 2 and not _has_conflict(entry, exit_time, alternate_intervals):
+            alternate_intervals.append((entry, exit_time)); action, actual, delay = "DIVERTED_TSLW", ("DOWN Line (TSLW)" if is_up else "UP Line (TSLW)"), round(injected + 7.5, 1)
+            path = ["UP_ENTRY", "CROSSOVER_X1", "DN_MID_REV", "CROSSOVER_X2", "UP_EXIT"] if is_up else ["DN_ENTRY", "CROSSOVER_X2", "UP_MID_BLOCK", "CROSSOVER_X1", "DN_EXIT"]
+            location, status = "Existing crossover topology; route setting required", "Candidate TSLW diversion; controller must verify route setting and opposing traffic."
+            reasons = ["Blocked running line avoided", "Adjacent track has a free simulated capacity interval", "Existing track graph has crossover connectivity", "Turnout restriction included (+7.5 min)"]
+        elif block_network.get("has_physical_bypass") and not _has_conflict(entry, exit_time, alternate_intervals):
+            alternate_intervals.append((entry, exit_time)); action, actual, delay, path = "DIVERTED_NETWORK", "OSM-network bypass (simulation)", round(injected + 12.0, 1), []
+            location, status = " → ".join(block_network["bypass_station_names"]), "Network diversion is a simulation candidate; route, signalling and capacity require human validation."
+            reasons = ["Blocked station pair avoided", "Connected bypass found in supplied OSM-derived network", "No simulated capacity conflict on the candidate path"]
+        else:
+            action, actual, delay = "HOLD_FOR_BLOCK", "Hold / regulate before blocked section", round(injected + max(0.0, (block_end-entry).total_seconds()/60), 1)
+            path, location = (["LOOP_STA_A" if is_up else "LOOP_STA_B"] if n_tracks == 1 else []), f"{from_name if is_up else to_name} approach / available loop"
+            status = "No safe diversion is proposed; regulate until block release or reschedule."
+            if n_tracks == 1:
+                rejected += ["No safe alternate route: the affected station-to-station section is single-track.", "Station loop is a holding location, not a bypass around the possession."]
+            else: rejected.append("Adjacent-track TSLW rejected: simulated route capacity/conflict clearance is unavailable.")
+            if not block_network.get("has_physical_bypass"): rejected.append("No connected physical bypass was found for this station pair in the supplied network.")
+            reasons = ["Maintain the possession safety boundary", f"Next release time: {block_end.strftime('%H:%M')}", "Recommend hold, queue or reschedule for controller approval"]
+        assignment = {"train_id": movement.train_id, "train_number": str(getattr(movement, "train_no", movement.train_id)), "train_name": getattr(movement, "train_name", f"Train {movement.train_id}"), "direction": movement.direction, "priority_class": getattr(movement, "priority_class", "MEDIUM"), "scheduled_entry": movement.entry_time.strftime("%H:%M"), "scheduled_exit": movement.exit_time.strftime("%H:%M"), "scheduled_track": scheduled, "actual_track": actual, "action": action, "delay_minutes": delay, "simulated_delay": injected, "location": location, "status_description": status, "path_edges": path, "overlaps_block": overlaps, "decision_reasons": reasons, "rejected_alternatives": rejected}
+        assignments.append(assignment)
+        if action != "NORMAL": recommendations.append({"train_number": assignment["train_number"], "action": action, "recommended": action in {"DIVERTED_TSLW", "DIVERTED_NETWORK"}, "expected_delay_minutes": delay, "reasons": reasons, "rejected_alternatives": rejected, "fallback": "HOLD / QUEUE / RESCHEDULE until block release" if action == "HOLD_FOR_BLOCK" else "HOLD if controller cannot authorise diversion"})
+    diverted, held = sum(a["action"] in {"DIVERTED_TSLW", "DIVERTED_NETWORK"} for a in assignments), sum(a["action"] == "HOLD_FOR_BLOCK" for a in assignments)
+    total_delay = sum(a["delay_minutes"] for a in assignments)
+    return {"corridor_id": corridor_id, "corridor_name": f"{from_name} – {to_name}", "from_station": from_name, "to_station": to_name, "number_of_tracks": n_tracks, "is_single_track": n_tracks == 1, "length_km": length_km, "planning_date": target_date.isoformat(), "data_mode": "SIMULATION — timetable-derived movement; not live train telemetry", "network_context": network, "active_block": {"start_time": block_start.strftime("%H:%M"), "end_time": block_end.strftime("%H:%M"), "duration_minutes": int((block_end-block_start).total_seconds()/60), "blocked_track": blocked_track, "blocked_edge_id": blocked_edge_id, "from_station": block_from, "to_station": block_to}, "topology": graph.to_dict(), "train_assignments": assignments, "recommendations": recommendations, "metrics": {"total_trains": len(assignments), "diverted_tslw_count": diverted, "regulated_loop_count": held, "held_count": held, "avg_delay_minutes": round(total_delay/max(1,len(assignments)),1), "throughput_efficiency_pct": round(100*(len(assignments)-held)/max(1,len(assignments)),1)}}

@@ -111,10 +111,10 @@ def test_single_track_loop_speed_limit():
             )
 
 
-def test_rule_br02_premium_train_protection():
+def test_single_track_premium_train_is_held_not_given_fake_passage():
     """
-    BR-02: On a single-track corridor under block, a HIGH-priority train
-    must receive action=RULE_BR02_PROTECTED instead of REGULATED_IN_LOOP.
+    A single-track possession cannot manufacture a through path for a HIGH train.
+    It must produce an explicit hold/regulate recommendation for controller review.
     Uses mocked COA data to isolate the logic.
     """
     from unittest.mock import patch, MagicMock
@@ -156,10 +156,9 @@ def test_rule_br02_premium_train_protection():
     assignments = result["train_assignments"]
     assert len(assignments) == 1
     a = assignments[0]
-    assert a["action"] == "RULE_BR02_PROTECTED", (
-        f"HIGH train should be BR-02 protected; got action='{a['action']}'"
-    )
-    assert a["delay_minutes"] == 0, "BR-02 train must have 0 additional delay"
+    assert a["action"] == "HOLD_FOR_BLOCK"
+    assert a["delay_minutes"] > 0
+    assert any("single-track" in reason for reason in a["rejected_alternatives"])
 
 
 def test_regular_goods_train_regulated_in_loop():
@@ -203,8 +202,8 @@ def test_regular_goods_train_regulated_in_loop():
                 )
 
     a = result["train_assignments"][0]
-    assert a["action"] == "REGULATED_IN_LOOP", (
-        f"MEDIUM goods train must be loop-regulated; got '{a['action']}'"
+    assert a["action"] == "HOLD_FOR_BLOCK", (
+        f"Single-track goods train must be held; got '{a['action']}'"
     )
     assert a["delay_minutes"] > 0, "Regulated train must have positive delay"
 
@@ -246,3 +245,25 @@ def test_divergence_response_shape():
     for mk in ("total_trains", "diverted_tslw_count", "regulated_loop_count",
                "avg_delay_minutes", "throughput_efficiency_pct"):
         assert mk in res["metrics"], f"metrics missing key: '{mk}'"
+
+
+def test_double_track_capacity_conflict_holds_second_train():
+    """A second overlapping TSLW request cannot be silently placed on one track."""
+    from unittest.mock import MagicMock, patch
+    block_date = date(2026, 9, 8)
+    def movement(train_id):
+        item = MagicMock()
+        item.corridor_id, item.service_date = "TEST-DOUBLE", block_date
+        item.entry_time, item.exit_time = datetime(2026, 9, 8, 2, 0), datetime(2026, 9, 8, 3, 0)
+        item.direction, item.priority_class = "UP", "MEDIUM"
+        item.train_id, item.train_no, item.train_name = train_id, train_id, f"Train {train_id}"
+        return item
+    corridor = MagicMock(); corridor.from_name, corridor.to_name = "A", "B"
+    corridor.number_of_tracks, corridor.length_km = 2, 12.0
+    with patch("app.services.track_divergence.ensure_coa_traffic_for_corridor"), \
+         patch("app.services.track_divergence.get_data_store", return_value={"movements": [movement("1"), movement("2")]}), \
+         patch("app.services.track_divergence.SessionLocal") as database:
+        database.return_value.query.return_value.filter_by.return_value.first.return_value = corridor
+        result = get_corridor_track_distribution("TEST-DOUBLE", target_date=block_date)
+    assert [item["action"] for item in result["train_assignments"]] == ["DIVERTED_TSLW", "HOLD_FOR_BLOCK"]
+    assert result["recommendations"][1]["rejected_alternatives"]
