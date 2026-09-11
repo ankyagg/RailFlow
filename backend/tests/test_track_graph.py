@@ -5,7 +5,22 @@ Unit Tests for Track Topology Graph and Dynamic Traffic Divergence.
 import pytest
 from datetime import date, datetime
 from app.domain.track_graph import build_corridor_topology, TrackType
-from app.services.track_divergence import get_corridor_track_distribution
+from app.services.track_divergence import _maharashtra_network, _network_context, get_corridor_track_distribution
+
+
+def test_repaired_graphml_is_preferred_for_osm_network_context():
+    """The supplied repaired GraphML is the topology source, not a synthetic graph."""
+    _maharashtra_network.cache_clear()
+    network = _maharashtra_network()
+
+    assert network["available"] is True
+    assert network["source_label"] == "Repaired RailFlow GraphML (OSM-derived topology)"
+    assert len(network["nodes"]) == 813
+    assert len(network["edges"]) == 903
+
+    context = _network_context("Mumbai Central", "Dadar")
+    assert context["network_matched"] is True
+    assert context["openrailwaymap_url"].startswith("https://www.openrailwaymap.org/")
 
 
 def test_double_track_topology_and_crossovers():

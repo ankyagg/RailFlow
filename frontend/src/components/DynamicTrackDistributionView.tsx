@@ -82,6 +82,7 @@ interface TrackDistributionData {
   network_context?: {
     network_matched: boolean;
     source: string;
+    openrailwaymap_url?: string;
     has_physical_bypass?: boolean;
     bypass_station_names?: string[];
     route_station_names?: string[];
@@ -805,6 +806,7 @@ function TrafficDecisionPanel({ data }: { data: TrackDistributionData }) {
           <p className="text-slate-400 mt-1">{data.number_of_tracks} track{data.number_of_tracks === 1 ? '' : 's'} from corridor data</p>
           <p className={`mt-2 ${network?.network_matched ? 'text-emerald-400' : 'text-amber-400'}`}>{network?.network_matched ? 'OSM station/edge network matched' : 'No OSM pair match — existing corridor graph retained'}</p>
           {network?.has_physical_bypass && <p className="text-teal-300 mt-1">Physical bypass candidate: {network.bypass_station_names?.join(' → ')}</p>}
+          {network?.openrailwaymap_url && <a href={network.openrailwaymap_url} target="_blank" rel="noreferrer" className="inline-block mt-2 text-cyan-300 hover:text-cyan-100 underline underline-offset-2">Open in OpenRailwayMap (OSM reference)</a>}
         </div>
         <div className="lg:col-span-2 space-y-2">
           {decisions.length === 0 ? <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/5 p-4 text-xs text-emerald-300 font-mono">No timetable movement overlaps this possession window.</div> : decisions.slice(0, 3).map((decision) => (

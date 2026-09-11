@@ -53,6 +53,12 @@ export async function getDataStore() {
   return res.json();
 }
 
+export async function getRailwayNetwork() {
+  const res = await authFetch(`${BASE}/corridors/network`);
+  if (!res.ok) throw new Error('Failed to fetch railway network topology');
+  return res.json();
+}
+
 // ── Maintenance tasks ──────────────────────────────────────────────────────
 
 export async function getTasks(params?: {

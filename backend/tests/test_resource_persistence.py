@@ -106,7 +106,24 @@ def test_upgrades_the_exact_original_seeded_crew_pool(monkeypatch):
     save_generated_data_to_db(session, {"crews": seeded["crews"][:18]})
     repaired = backfill_legacy_synthetic_resource_availability(session)
 
-    assert repaired["crews_added"] == 24
+    assert repaired["crews_added"] == len(seeded["crews"]) - 18
     assert repaired["crew_availability_restored"] == len(seeded["crew_availability"])
     assert session.query(CrewModel).count() == len(seeded["crews"])
     assert session.query(CrewAvailabilityModel).count() == len(seeded["crew_availability"])
+
+
+def test_upgrades_pre_relief_synthetic_pool_with_large_and_trc_crews(monkeypatch):
+    engine = create_engine("sqlite:///:memory:")
+    Base.metadata.create_all(engine)
+    session = sessionmaker(bind=engine)()
+    monkeypatch.setattr("app.db.sync.init_db", lambda: None)
+    seeded = SeedGenerator(seed=42).generate_all()
+
+    save_generated_data_to_db(session, {"crews": seeded["crews"][:42]})
+    repaired = backfill_legacy_synthetic_resource_availability(session)
+
+    assert repaired["crews_added"] == 21
+    crews = session.query(CrewModel).all()
+    assert any(crew.crew_type == "TRC Operator" and crew.crew_size >= 3 for crew in crews)
+    assert any(crew.crew_type == "S&T Technician" and crew.crew_size >= 12 for crew in crews)
+    assert any(crew.crew_type == "OHE Lineman" and crew.crew_size >= 12 for crew in crews)

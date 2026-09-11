@@ -300,13 +300,14 @@ def backfill_legacy_synthetic_resource_availability(db: Session) -> dict:
     seeded_equipment_ids = {equipment.equipment_id for equipment in seeded["equipment"]}
     legacy_crew_ids = {f"CRW-{index:03d}" for index in range(1, 19)}
     day_expanded_crew_ids = {f"CRW-{index:03d}" for index in range(1, 31)}
+    pre_relief_crew_ids = {f"CRW-{index:03d}" for index in range(1, 43)}
 
     restored_crews = 0
     restored_equipment = 0
     added_crews = 0
     # The original deterministic crew ID sets are stable and have no overlap
     # with imported resource IDs. Add only known new synthetic crews.
-    if existing_crew_ids in (legacy_crew_ids, day_expanded_crew_ids):
+    if existing_crew_ids in (legacy_crew_ids, day_expanded_crew_ids, pre_relief_crew_ids):
         new_crews = [crew for crew in seeded["crews"] if crew.crew_id not in existing_crew_ids]
         db.add_all([
             CrewModel(

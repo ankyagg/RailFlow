@@ -337,6 +337,46 @@ class SeedGenerator:
                             status="AVAILABLE",
                         ))
                     idx += 1
+
+        # Capacity expansion for the deterministic demonstration dataset.
+        # These are explicitly synthetic relief crews; they ensure high-demand
+        # tasks (up to 12 people) can be evaluated by the solver without
+        # relaxing resource constraints.  The original CRW-001..042 IDs remain
+        # unchanged so existing plans and source references stay reproducible.
+        relief_templates = [
+            (Department.S_AND_T, "S&T Technician", ["signalling", "interlocking", "relay_testing"], 14),
+            (Department.TRACTION, "OHE Lineman", ["ohe_maintenance", "contact_wire", "isolator"], 14),
+            (Department.ENGINEERING, "TRC Operator", ["track_recording", "ultrasonic_testing"], 6),
+        ]
+        for depot_pool, is_night_shift in (
+            (legacy_depots, False),
+            (expansion_depots, False),
+            (night_shift_depots, True),
+        ):
+            for dept, crew_type, skills, size in relief_templates:
+                for depot in depot_pool:
+                    crew_id = f"CRW-{idx:03d}"
+                    crews.append(Crew(
+                        crew_id=crew_id,
+                        department=dept,
+                        crew_type=crew_type,
+                        skill_tags=skills,
+                        crew_size=size,
+                        home_location=depot,
+                    ))
+                    day_offsets = range(-1, 7) if is_night_shift else range(7)
+                    for day_offset in day_offsets:
+                        d = self.base_date + timedelta(days=day_offset)
+                        avail.append(CrewAvailability(
+                            crew_id=crew_id,
+                            available_from=datetime.combine(d, datetime.min.time().replace(hour=18 if is_night_shift else 6)),
+                            available_to=datetime.combine(
+                                d + timedelta(days=1) if is_night_shift else d,
+                                datetime.min.time().replace(hour=6 if is_night_shift else 18),
+                            ),
+                            status="AVAILABLE",
+                        ))
+                    idx += 1
         return crews, avail
 
     # ------------------------------------------------------------------

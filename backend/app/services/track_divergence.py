@@ -9,6 +9,7 @@ from __future__ import annotations
 import csv
 import heapq
 import re
+import xml.etree.ElementTree as ET
 from datetime import date, datetime, timedelta
 from functools import lru_cache
 from pathlib import Path
@@ -25,37 +26,93 @@ def _station_key(value: str) -> str:
     return re.sub(r"[^a-z0-9]", "", re.sub(r"\b(jn|junction|station|road)\b", "", (value or "").lower()))
 
 
+def _openrailwaymap_url(nodes: Dict[str, Dict[str, str]], source: str, target: str) -> Optional[str]:
+    """Return an OpenRailwayMap reference URL centred on a matched segment."""
+    try:
+        source_lat, source_lon = float(nodes[source]["latitude"]), float(nodes[source]["longitude"])
+        target_lat, target_lon = float(nodes[target]["latitude"]), float(nodes[target]["longitude"])
+    except (KeyError, TypeError, ValueError):
+        return None
+    return ("https://www.openrailwaymap.org/?style=standard"
+            f"&lat={(source_lat + target_lat) / 2:.6f}"
+            f"&lon={(source_lon + target_lon) / 2:.6f}&zoom=12")
+
+
 @lru_cache(maxsize=1)
 def _maharashtra_network() -> Dict[str, Any]:
     root = Path(__file__).resolve().parents[3]
     folder = root / "Maharashtra_railway network GPT" / "Maharashtra_railway network GPT"
+    graphml_file = folder / "railway_graph_railflow_corridor_repaired.graphml"
     nodes_file, edges_file = folder / "railway_nodes.csv", folder / "railway_edges.csv"
-    if not nodes_file.exists() or not edges_file.exists():
-        return {"available": False, "by_name": {}, "nodes": {}, "edges": [], "adjacency": {}}
     nodes: Dict[str, Dict[str, str]] = {}
     by_name: Dict[str, List[str]] = {}
-    with nodes_file.open(encoding="utf-8-sig", newline="") as handle:
-        for row in csv.DictReader(handle):
-            station_id = row.get("station_id", "")
-            if not station_id:
-                continue
-            nodes[station_id] = row
-            for name in (row.get("station_name", ""), row.get("station_code", "")):
-                if key := _station_key(name):
-                    by_name.setdefault(key, []).append(station_id)
     edges: List[Dict[str, str]] = []
+    source_label = ""
+    if graphml_file.exists():
+        # Prefer the repaired GraphML: it preserves OSM IDs, station metadata
+        # and the repaired physical topology used by RailFlow.
+        namespace = {"g": "http://graphml.graphdrawing.org/xmlns"}
+        try:
+            document = ET.parse(graphml_file).getroot()
+            keys = {item.attrib["id"]: item.attrib.get("attr.name", item.attrib["id"])
+                    for item in document.findall("g:key", namespace)}
+            graph = document.find("g:graph", namespace)
+            if graph is not None:
+                for item in graph.findall("g:node", namespace):
+                    values = {keys.get(data.attrib["key"], data.attrib["key"]): data.text or ""
+                              for data in item.findall("g:data", namespace)}
+                    station_id = item.attrib.get("id", "")
+                    if station_id:
+                        nodes[station_id] = {
+                            "station_id": station_id,
+                            "station_name": values.get("station_name", ""),
+                            "station_code": values.get("station_code", ""),
+                            "latitude": values.get("latitude", ""),
+                            "longitude": values.get("longitude", ""),
+                            "osm_id": values.get("osm_id", ""),
+                        }
+                for item in graph.findall("g:edge", namespace):
+                    values = {keys.get(data.attrib["key"], data.attrib["key"]): data.text or ""
+                              for data in item.findall("g:data", namespace)}
+                    source, target = item.attrib.get("source", ""), item.attrib.get("target", "")
+                    if source in nodes and target in nodes and source != target:
+                        edges.append({"source_station_id": source, "target_station_id": target,
+                                      "distance_km": values.get("distance_km") or values.get("corridor_length_km", ""),
+                                      "number_of_tracks": values.get("number_of_tracks", ""),
+                                      "edge_id": item.attrib.get("id", ""),
+                                      "topology_basis": values.get("topology_basis", "")})
+                source_label = "Repaired RailFlow GraphML (OSM-derived topology)"
+        except (ET.ParseError, OSError):
+            # Retain the supplied CSV as an explicit fallback if GraphML cannot
+            # be read; never synthesize a replacement physical topology.
+            nodes, edges = {}, []
+    if not nodes and nodes_file.exists() and edges_file.exists():
+        with nodes_file.open(encoding="utf-8-sig", newline="") as handle:
+            for row in csv.DictReader(handle):
+                station_id = row.get("station_id", "")
+                if station_id:
+                    nodes[station_id] = row
+        with edges_file.open(encoding="utf-8-sig", newline="") as handle:
+            edges = list(csv.DictReader(handle))
+        source_label = "Supplied Maharashtra OSM-derived station/edge CSV fallback"
+    for station_id, row in nodes.items():
+        for name in (row.get("station_name", ""), row.get("station_code", "")):
+            if key := _station_key(name):
+                by_name.setdefault(key, []).append(station_id)
     adjacency: Dict[str, List[Tuple[str, float, int]]] = {}
-    with edges_file.open(encoding="utf-8-sig", newline="") as handle:
-        for index, row in enumerate(csv.DictReader(handle)):
-            source, target = row.get("source_station_id", ""), row.get("target_station_id", "")
-            if source not in nodes or target not in nodes or source == target:
-                continue
-            try: distance = float(row.get("distance_km") or 0)
-            except ValueError: distance = 0.0
-            edges.append(row)
-            adjacency.setdefault(source, []).append((target, max(distance, .1), index))
-            adjacency.setdefault(target, []).append((source, max(distance, .1), index))
-    return {"available": True, "by_name": by_name, "nodes": nodes, "edges": edges, "adjacency": adjacency}
+    valid_edges: List[Dict[str, str]] = []
+    for row in edges:
+        source, target = row.get("source_station_id", ""), row.get("target_station_id", "")
+        if source not in nodes or target not in nodes or source == target:
+            continue
+        try: distance = float(row.get("distance_km") or 0)
+        except ValueError: distance = 0.0
+        valid_edges.append(row)
+        index = len(valid_edges) - 1
+        adjacency.setdefault(source, []).append((target, max(distance, .1), index))
+        adjacency.setdefault(target, []).append((source, max(distance, .1), index))
+    return {"available": bool(nodes and valid_edges), "by_name": by_name, "nodes": nodes,
+            "edges": valid_edges, "adjacency": adjacency, "source_label": source_label}
 
 
 def _network_context(from_name: str, to_name: str) -> Dict[str, Any]:
@@ -99,10 +156,11 @@ def _network_context(from_name: str, to_name: str) -> Dict[str, Any]:
                     "latitude": float(data["nodes"][node].get("latitude") or 0),
                     "longitude": float(data["nodes"][node].get("longitude") or 0)} for node in path]
     route_nodes, bypass_nodes = serialize_nodes(normal_path or []), serialize_nodes(bypass or [])
-    return {"network_matched": True, "source": "Supplied Maharashtra OSM-derived station/edge network",
+    return {"network_matched": True, "source": data["source_label"],
             "segment": {"from_station_id": source, "to_station_id": target,
                         "distance_km": float((direct_edge or {}).get("distance_km") or 0),
                         "osm_track_count": (direct_edge or {}).get("number_of_tracks") or None},
+            "openrailwaymap_url": _openrailwaymap_url(data["nodes"], source, target),
             # A route is a bypass only when the blocked station pair is itself an
             # explicit physical edge. Otherwise the path may simply describe the
             # normal intermediate-station route and must not be promoted.
