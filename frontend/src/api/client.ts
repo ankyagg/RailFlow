@@ -526,3 +526,47 @@ export async function triggerRLTraining(params?: {
 }
 
 
+// ── Track Distribution & Divergence API ────────────────────────────────────
+
+export async function getCorridorTrackDistribution(
+  corridorId: string,
+  targetDate?: string,
+  opts?: {
+    blocked_track?: string;
+    block_start?: string;
+    block_end?: string;
+  }
+) {
+  const q = new URLSearchParams();
+  if (targetDate)          q.set('target_date', targetDate);
+  if (opts?.blocked_track) q.set('blocked_track', opts.blocked_track);
+  if (opts?.block_start)   q.set('block_start', opts.block_start);
+  if (opts?.block_end)     q.set('block_end', opts.block_end);
+  const res = await authFetch(
+    `${BASE}/traffic/corridors/${encodeURIComponent(corridorId)}/track-distribution?${q}`
+  );
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: 'Track distribution fetch failed' }));
+    throw new Error(err.detail || 'Track distribution fetch failed');
+  }
+  return res.json();
+}
+
+export async function simulateTrainDelay(payload: {
+  corridor_id: string;
+  target_date?: string;
+  blocked_track?: string;
+  block_start_time?: string;
+  block_end_time?: string;
+  simulated_delays: Record<string, number>;
+}) {
+  const res = await authFetch(`${BASE}/traffic/simulate-delay`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: 'Delay simulation failed' }));
+    throw new Error(err.detail || 'Delay simulation failed');
+  }
+  return res.json();
+}

@@ -15,6 +15,7 @@ from app.api.approvals import router as approvals_router
 from app.api.blocks import router as blocks_router
 from app.api.audit import router as audit_router
 from app.api.events import router as events_router
+from app.api.track_distribution import router as track_distribution_router
 from app.auth.router import router as auth_router
 
 api_router = APIRouter()
@@ -31,3 +32,4 @@ api_router.include_router(approvals_router, prefix="/block-approvals", tags=["Bl
 api_router.include_router(blocks_router, prefix="/blocks", tags=["Planned Blocks Registry"])
 api_router.include_router(audit_router, prefix="/audit", tags=["Audit Trail"])
 api_router.include_router(events_router, prefix="/events", tags=["Live Events"])
+api_router.include_router(track_distribution_router, prefix="/traffic", tags=["Track Distribution & Divergence"])

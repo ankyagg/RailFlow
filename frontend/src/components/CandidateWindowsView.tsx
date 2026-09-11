@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback, lazy, Suspense } from 'react';
 import { getCandidateWindows, getCorridors, getTrainMovements, recomputeAvailability, listPlannedBlocks } from '../api/client';
 import type { CorridorSegment, PlannedBlock } from '../types';
 import {
@@ -16,7 +16,10 @@ import {
   Eye,
   Activity,
   Zap,
+  Network,
+  Loader2,
 } from 'lucide-react';
+import DynamicTrackDistributionView from './DynamicTrackDistributionView';
 
 interface WindowItem {
   window_id: string;
@@ -266,7 +269,7 @@ export default function CandidateWindowsView() {
   const [corridorQuery, setCorridorQuery] = useState('');
   const [selectedDate, setSelectedDate] = useState('2026-09-08');
   const [minDuration, setMinDuration] = useState(30);
-  const [viewMode, setViewMode] = useState<'SWIMLANES' | 'HEATMAP'>('SWIMLANES');
+  const [viewMode, setViewMode] = useState<'SWIMLANES' | 'HEATMAP' | 'TRACK_FLOW'>('SWIMLANES');
   const [timeFilter, setTimeFilter] = useState('ALL');
 
   const [windows, setWindows] = useState<WindowItem[]>([]);
@@ -621,6 +624,17 @@ export default function CandidateWindowsView() {
                 <Eye className="w-3.5 h-3.5" />
                 Traffic Density Wave
               </button>
+              <button
+                onClick={() => setViewMode('TRACK_FLOW')}
+                className={`px-3 py-1.5 rounded-lg font-mono font-bold transition-all flex items-center gap-1.5 ${
+                  viewMode === 'TRACK_FLOW'
+                    ? 'bg-cyan-500/20 text-cyan-400 border border-cyan-500/30'
+                    : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                <Network className="w-3.5 h-3.5" />
+                ⚡ Dynamic Track &amp; Loop Flow
+              </button>
             </div>
           </div>
         </div>
@@ -860,6 +874,22 @@ export default function CandidateWindowsView() {
                 );
               })}
             </div>
+          </div>
+        )}
+
+        {/* --- DYNAMIC TRACK & LOOP FLOW VIEW --- */}
+        {viewMode === 'TRACK_FLOW' && selectedCorridor && (
+          <div className="pt-2">
+            <DynamicTrackDistributionView
+              corridorId={selectedCorridor}
+              selectedDate={selectedDate}
+            />
+          </div>
+        )}
+        {viewMode === 'TRACK_FLOW' && !selectedCorridor && (
+          <div className="flex flex-col items-center justify-center py-16 gap-3 text-slate-400">
+            <Network className="w-10 h-10 opacity-30 text-cyan-400" />
+            <p className="text-sm font-mono">Select a corridor in the control bar above to load the Track Topology.</p>
           </div>
         )}
 
