@@ -85,7 +85,7 @@ class TestSolverAPI:
         assert res.status_code == 200
 
     def test_solver_status(self):
-        res = client.get("/api/solve/status")
+        res = client.get("/api/solve/status", headers=_admin_headers())
         assert res.status_code == 200
         assert res.json()["status"] == "ok"
         assert "CP-SAT" in res.json()["solver"]

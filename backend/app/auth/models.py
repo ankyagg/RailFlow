@@ -18,19 +18,24 @@ from pydantic import BaseModel, Field
 
 # ---------------------------------------------------------------------------
 # Password hashing — bcrypt
-# bcrypt auto-generates a unique per-password salt on every call, so two
-# hashes of the same password are always different. Work factor defaults
-# to 12 (2^12 rounds), which is the current secure baseline.
 # ---------------------------------------------------------------------------
+def _password_bytes(plain: str) -> bytes:
+    """Normalize arbitrary-length input before bcrypt's 72-byte limit."""
+    import hashlib
+    return hashlib.sha256(plain.encode("utf-8")).digest()
+
 
 def hash_password(plain: str) -> str:
-    """Hash a password with bcrypt. Returns a UTF-8 string."""
-    return bcrypt.hashpw(plain.encode(), bcrypt.gensalt(rounds=12)).decode("utf-8")
+    """Hash a password with bcrypt and a per-password random salt."""
+    return bcrypt.hashpw(_password_bytes(plain), bcrypt.gensalt()).decode("ascii")
 
 
 def verify_password(plain: str, hashed: str) -> bool:
-    """Verify a plaintext password against a bcrypt hash."""
-    return bcrypt.checkpw(plain.encode(), hashed.encode("utf-8"))
+    """Check a plaintext password against a bcrypt hash."""
+    try:
+        return bcrypt.checkpw(_password_bytes(plain), hashed.encode("ascii"))
+    except (ValueError, UnicodeEncodeError):
+        return False
 
 
 # ---------------------------------------------------------------------------

@@ -10,11 +10,13 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.router import api_router
+from app.config import settings
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Initialize database tables and start the API."""
+    settings.validate_security()
     from app.db.database import init_db
     init_db()
     yield
@@ -42,8 +44,8 @@ app.add_middleware(
         "http://127.0.0.1:5173",
     ],
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type"],
 )
 
 
