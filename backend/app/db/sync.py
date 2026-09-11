@@ -39,8 +39,6 @@ def save_generated_data_to_db(db: Session, generated_data: dict, preserve_locked
     Persist generated dataset to database.
     Optimized with set-based ID existence checks for high performance.
     """
-    init_db()
-
     # 1. Corridors
     corridors = generated_data.get("corridors", [])
     if corridors:
