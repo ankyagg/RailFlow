@@ -7,6 +7,7 @@ GET  /api/auth/roles  — list all available demo roles (for quick-login UI)
 """
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy.orm import Session
 
 from app.auth.jwt_handler import create_access_token, get_current_user
 from app.auth.models import (
@@ -18,17 +19,18 @@ from app.auth.models import (
     LoginResponse,
     User,
     build_user_profile,
-    get_demo_user,
+    get_user_from_db,
     verify_password,
 )
+from app.db.database import get_db
 
 router = APIRouter()
 
 
 @router.post("/login", response_model=LoginResponse, summary="Authenticate user")
-def login(body: LoginRequest):
+def login(body: LoginRequest, db: Session = Depends(get_db)):
     """
-    Validate credentials against demo user store and return a JWT.
+    Validate credentials against the users table and return a JWT.
 
     Demo accounts:
       eng_officer / railflow123  → Engineering
@@ -37,15 +39,15 @@ def login(body: LoginRequest):
       coa_controller / railflow123 → COA Traffic
       admin / admin123            → Admin (all systems)
     """
-    demo_user = get_demo_user(body.username)
-    if demo_user is None or not verify_password(body.password, demo_user.hashed_password):
+    db_user = get_user_from_db(body.username, db)
+    if db_user is None or not verify_password(body.password, db_user.hashed_password):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid username or password",
         )
 
-    token = create_access_token(demo_user.username, demo_user.role.value)
-    user_profile = build_user_profile(demo_user)
+    token = create_access_token(db_user.username, db_user.role.value)
+    user_profile = build_user_profile(db_user)
 
     return LoginResponse(
         access_token=token,
