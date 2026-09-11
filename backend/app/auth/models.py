@@ -31,9 +31,15 @@ def hash_password(plain: str) -> str:
 
 
 def verify_password(plain: str, hashed: str) -> bool:
-    """Check a plaintext password against a bcrypt hash."""
+    """Check legacy direct-bcrypt and current prehashed-bcrypt passwords."""
     try:
-        return bcrypt.checkpw(_password_bytes(plain), hashed.encode("ascii"))
+        encoded_hash = hashed.encode("ascii")
+        try:
+            if bcrypt.checkpw(plain.encode("utf-8"), encoded_hash):
+                return True
+        except ValueError:
+            pass
+        return bcrypt.checkpw(_password_bytes(plain), encoded_hash)
     except (ValueError, UnicodeEncodeError):
         return False
 
