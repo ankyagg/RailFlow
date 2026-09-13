@@ -140,6 +140,21 @@ class TestUserCreation:
         })
         assert res.status_code == 401
 
+    def test_engineering_cannot_access_coa_or_planner_api(self):
+        token = self._get_token()
+        headers = {"Authorization": f"Bearer {token}"}
+
+        assert client.get("/api/trains/", headers=headers).status_code == 403
+        assert client.get("/api/solve/status", headers=headers).status_code == 403
+
+    def test_drm_can_access_all_system_api_scopes(self):
+        token = self._get_token("admin", "admin123")
+        headers = {"Authorization": f"Bearer {token}"}
+
+        # The dependency is evaluated before the endpoint's data availability check.
+        assert client.get("/api/trains/", headers=headers).status_code != 403
+        assert client.get("/api/solve/status", headers=headers).status_code != 403
+
 
 # ---------------------------------------------------------------------------
 # Roles listing

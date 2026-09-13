@@ -8,8 +8,8 @@ from datetime import date
 from threading import Lock
 
 from app.generators.seed_generator import SeedGenerator
-from app.auth.jwt_handler import get_current_user
-from app.auth.models import User, UserRole
+from app.auth.jwt_handler import get_current_user, require_system
+from app.auth.models import User, UserRole, build_user_profile, get_demo_user
 from app.db.database import SessionLocal
 from app.db.sync import (
     backfill_legacy_synthetic_resource_availability,
@@ -107,7 +107,11 @@ def generate_data(current_user: User = Depends(get_current_user)):
     }
 
 
-@router.get("/store", summary="Get current dataset summary")
+@router.get(
+    "/store",
+    summary="Get current dataset summary",
+    dependencies=[Depends(require_system("planner"))],
+)
 def get_store():
     """Return a summary of currently loaded data from DB/memory."""
     store = get_data_store()
@@ -151,7 +155,10 @@ def get_data_store() -> dict:
             if loaded.get("tasks"):
                 _data_store = loaded
             else:
-                generate_data()
+                admin = get_demo_user("admin")
+                if admin is None:
+                    raise RuntimeError("Configured admin demo user is missing")
+                generate_data(current_user=build_user_profile(admin))
         finally:
             db.close()
     return _data_store

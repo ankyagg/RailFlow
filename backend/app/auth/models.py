@@ -59,7 +59,7 @@ class UserRole(str, Enum):
 # Role → Allowed system tabs
 # ---------------------------------------------------------------------------
 ROLE_SYSTEM_MAP: Dict[UserRole, List[str]] = {
-    UserRole.ENGINEERING: ["dashboard", "tms", "approvals"],
+    UserRole.ENGINEERING: ["dashboard", "tms"],
     UserRole.S_AND_T: ["dashboard", "smms"],
     UserRole.TRACTION: ["dashboard", "tdms"],
     UserRole.COA_TRAFFIC: ["dashboard", "coa"],

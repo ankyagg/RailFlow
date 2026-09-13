@@ -5,12 +5,13 @@ Candidate Windows API — query available maintenance blocks derived from train 
 from datetime import date
 from typing import Optional
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 
 from app.api.data import ensure_coa_traffic_for_corridor, get_data_store
+from app.auth.jwt_handler import require_system
 from app.domain.availability import compute_candidate_windows
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(require_system("coa"))])
 
 
 @router.get("/", summary="Compute and list candidate maintenance windows for a corridor")

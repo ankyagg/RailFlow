@@ -881,10 +881,10 @@ export default function PlannerView() {
           <button
             onClick={activeView === 'monthly' ? handleRunMonthly : handleRunSolver}
             disabled={loading || monthlyLoading || comparing}
-            className="px-4 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-cyan-500 via-blue-600 to-indigo-600 hover:from-cyan-400 hover:to-blue-500 text-white flex items-center gap-2 shadow-lg shadow-cyan-500/20 transition-all cursor-pointer disabled:opacity-50"
+            className="planner-primary-action px-4 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-cyan-500 via-blue-600 to-indigo-600 hover:from-cyan-400 hover:to-blue-500 text-white flex items-center gap-2 shadow-lg shadow-cyan-500/20 transition-all cursor-pointer disabled:opacity-50"
           >
             <Play className={`w-3.5 h-3.5 fill-current ${loading || monthlyLoading ? 'animate-spin' : ''}`} />
-            {loading || monthlyLoading ? 'Solving RL…' : 'Re-Optimize RL'}
+            {loading || monthlyLoading ? 'Optimizing…' : 'Re-optimize Plan'}
           </button>
         </div>
       </div>

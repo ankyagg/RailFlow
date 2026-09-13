@@ -14,7 +14,19 @@ from app.domain.priority import compute_priority, score_all_tasks
 from app.schemas.enums import BlockType, Department, Severity, SourceSystem
 from app.schemas.task import CreateTaskRequest, MaintenanceTask
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(get_current_user)])
+
+
+def _visible_department(current_user: User) -> Optional[Department]:
+    """Return the maintenance department visible to a non-admin user."""
+    if current_user.role == UserRole.ADMIN:
+        return None
+    role_departments = {
+        UserRole.ENGINEERING: Department.ENGINEERING,
+        UserRole.S_AND_T: Department.S_AND_T,
+        UserRole.TRACTION: Department.TRACTION,
+    }
+    return role_departments.get(current_user.role)
 
 
 @router.get("/", summary="List all maintenance tasks with optional filters")
@@ -38,6 +50,9 @@ def list_tasks(
         raise HTTPException(status_code=404, detail="No data loaded. Call POST /api/data/generate first.")
 
     tasks = store.get("tasks", [])
+    visible_department = _visible_department(current_user)
+    if visible_department:
+        tasks = [t for t in tasks if t.department == visible_department]
     assets = store.get("assets", [])
 
     # Apply filters
@@ -60,6 +75,34 @@ def list_tasks(
     }
 
 
+@router.get("/summary/by-department", summary="Task count summary by department")
+def task_summary(current_user: User = Depends(get_current_user)):
+    """Return task counts grouped by department and severity."""
+    store = get_data_store()
+    if not store:
+        raise HTTPException(status_code=404, detail="No data loaded.")
+
+    tasks = store.get("tasks", [])
+    visible_department = _visible_department(current_user)
+    if visible_department:
+        tasks = [t for t in tasks if t.department == visible_department]
+    summary = {}
+    for dept in Department:
+        if visible_department and dept != visible_department:
+            continue
+        dept_tasks = [t for t in tasks if t.department == dept]
+        severity_counts = {}
+        for sev in Severity:
+            severity_counts[sev.value] = len([t for t in dept_tasks if t.severity == sev])
+        summary[dept.value] = {
+            "total": len(dept_tasks),
+            "safety_critical": len([t for t in dept_tasks if t.safety_critical]),
+            "critical_overdue": len([t for t in dept_tasks if getattr(t, 'overdue_days', 0) > 7 and getattr(t, 'severity', None) == Severity.HIGH]),
+            "by_severity": severity_counts,
+        }
+    return summary
+
+
 @router.get("/{task_id}", summary="Get a single task with priority breakdown")
 def get_task(task_id: str, current_user: User = Depends(get_current_user)):
     """Get a single task by ID with full priority factor breakdown."""
@@ -68,6 +111,9 @@ def get_task(task_id: str, current_user: User = Depends(get_current_user)):
         raise HTTPException(status_code=404, detail="No data loaded.")
 
     tasks = store.get("tasks", [])
+    visible_department = _visible_department(current_user)
+    if visible_department:
+        tasks = [t for t in tasks if t.department == visible_department]
     assets = store.get("assets", [])
     asset_map = {a.asset_id: a for a in assets}
 
@@ -82,29 +128,6 @@ def get_task(task_id: str, current_user: User = Depends(get_current_user)):
         "task": task.model_dump(),
         "priority": priority_result,
     }
-
-
-@router.get("/summary/by-department", summary="Task count summary by department")
-def task_summary(current_user: User = Depends(get_current_user)):
-    """Return task counts grouped by department and severity."""
-    store = get_data_store()
-    if not store:
-        raise HTTPException(status_code=404, detail="No data loaded.")
-
-    tasks = store.get("tasks", [])
-    summary = {}
-    for dept in Department:
-        dept_tasks = [t for t in tasks if t.department == dept]
-        severity_counts = {}
-        for sev in Severity:
-            severity_counts[sev.value] = len([t for t in dept_tasks if t.severity == sev])
-        summary[dept.value] = {
-            "total": len(dept_tasks),
-            "safety_critical": len([t for t in dept_tasks if t.safety_critical]),
-            "critical_overdue": len([t for t in dept_tasks if getattr(t, 'overdue_days', 0) > 7 and getattr(t, 'severity', None) == Severity.HIGH]),
-            "by_severity": severity_counts,
-        }
-    return summary
 
 
 @router.post("/", summary="Submit a new field defect / maintenance demand")

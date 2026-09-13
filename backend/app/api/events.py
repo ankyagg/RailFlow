@@ -10,14 +10,14 @@ from pydantic import BaseModel, Field, model_validator
 
 from app.api.data import get_data_store
 from app.api.solve import _get_locked_blocks
-from app.auth.jwt_handler import get_current_user
+from app.auth.jwt_handler import get_current_user, require_system
 from app.auth.models import User, UserRole
 from app.db.database import SessionLocal
 from app.db.models import TrainMovementModel
 from app.db.sync import save_audit_log_to_db, save_planned_block_to_db
 from app.domain.solver import prepare_solver_input, solve_weekly_plan
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(require_system("coa"))])
 logger = logging.getLogger(__name__)
 
 

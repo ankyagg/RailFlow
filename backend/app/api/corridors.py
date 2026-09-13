@@ -8,12 +8,11 @@ enriched with live task counts from the in-memory store.
 
 import os
 import csv
-import xml.etree.ElementTree as ET
-from functools import lru_cache
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 from typing import List, Optional
+from app.auth.jwt_handler import require_system
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(require_system("coa"))])
 
 # Path to the raw corridor CSV (relative to repo root)
 _CSV_PATH = os.path.join(
@@ -22,77 +21,9 @@ _CSV_PATH = os.path.join(
     "data", "raw", "corridors_maharashtra_with_locals.csv",
 )
 _CSV_PATH = os.path.abspath(_CSV_PATH)
-_PHYSICAL_PATHS_CSV = os.path.abspath(os.path.join(
-    os.path.dirname(__file__), "..", "..", "..",
-    "Maharashtra_railway network GPT", "Maharashtra_railway network GPT",
-    "railflow_corridors", "corridor_physical_paths.csv",
-))
-_GRAPHML_PATH = os.path.abspath(os.path.join(
-    os.path.dirname(__file__), "..", "..", "..",
-    "Maharashtra_railway network GPT", "Maharashtra_railway network GPT",
-    "railway_graph_railflow_corridor_repaired.graphml",
-))
 
 _corridor_cache: Optional[List[dict]] = None
 _cache_mtime: float = 0.0
-
-
-@lru_cache(maxsize=1)
-def _load_repaired_network() -> dict:
-    """Load the supplied repaired OSM-derived GraphML without inventing topology."""
-    if not os.path.exists(_GRAPHML_PATH):
-        return {"available": False, "nodes": [], "edges": []}
-    namespace = {"g": "http://graphml.graphdrawing.org/xmlns"}
-    try:
-        root = ET.parse(_GRAPHML_PATH).getroot()
-    except (ET.ParseError, OSError):
-        return {"available": False, "nodes": [], "edges": []}
-    keys = {item.attrib["id"]: item.attrib.get("attr.name", item.attrib["id"])
-            for item in root.findall("g:key", namespace)}
-    graph = root.find("g:graph", namespace)
-    if graph is None:
-        return {"available": False, "nodes": [], "edges": []}
-    nodes = []
-    valid_ids = set()
-    for item in graph.findall("g:node", namespace):
-        values = {keys.get(data.attrib["key"], data.attrib["key"]): data.text or ""
-                  for data in item.findall("g:data", namespace)}
-        try:
-            latitude, longitude = float(values["latitude"]), float(values["longitude"])
-        except (KeyError, TypeError, ValueError):
-            continue
-        node_id = item.attrib.get("id", "")
-        if not node_id:
-            continue
-        valid_ids.add(node_id)
-        nodes.append({"id": node_id, "name": values.get("station_name") or node_id,
-                      "code": values.get("station_code") or "", "latitude": latitude,
-                      "longitude": longitude, "osm_id": values.get("osm_id") or None})
-    edges = []
-    for item in graph.findall("g:edge", namespace):
-        source, target = item.attrib.get("source", ""), item.attrib.get("target", "")
-        if source not in valid_ids or target not in valid_ids or source == target:
-            continue
-        values = {keys.get(data.attrib["key"], data.attrib["key"]): data.text or ""
-                  for data in item.findall("g:data", namespace)}
-        edges.append({"id": item.attrib.get("id", f"{source}:{target}"), "source": source,
-                      "target": target, "corridor_id": values.get("corridor_id") or None,
-                      "number_of_tracks": _safe_int(values.get("number_of_tracks")) or None})
-    return {"available": bool(nodes and edges), "nodes": nodes, "edges": edges}
-
-
-def _load_mapped_station_names() -> dict:
-    """Expose supplied corridor-path station names for COA search, not new corridors."""
-    if not os.path.exists(_PHYSICAL_PATHS_CSV):
-        return {}
-    result = {}
-    with open(_PHYSICAL_PATHS_CSV, newline="", encoding="utf-8-sig") as f:
-        for row in csv.DictReader(f):
-            corridor_id = row.get("corridor_id", "").strip()
-            names = [name.strip() for name in row.get("physical_path", "").split("->") if name.strip()]
-            if corridor_id and names:
-                result[corridor_id] = names
-    return result
 
 
 def _load_corridors(force_reload: bool = False) -> List[dict]:
@@ -183,8 +114,6 @@ def list_corridors(state: str = "Maharashtra"):
     enriched with live task counts from the in-memory data store.
     """
     from app.api.data import get_data_store
-    from app.db.database import SessionLocal
-    from app.db.models import CorridorModel
 
     corridors = _load_corridors()
     store = get_data_store()
@@ -199,7 +128,6 @@ def list_corridors(state: str = "Maharashtra"):
         if task.severity.value in ("CRITICAL", "HIGH"):
             critical_counts[cid] = critical_counts.get(cid, 0) + 1
 
-    mapped_station_names = _load_mapped_station_names()
     enriched = []
     for c in corridors:
         cid = c["corridor_id"]
@@ -218,26 +146,13 @@ def list_corridors(state: str = "Maharashtra"):
 
         enriched.append({
             **c,
-            "mapped_station_names": mapped_station_names.get(cid, []),
             "task_count": total,
             "critical_task_count": critical,
             "urgency_level": urgency,
         })
 
-    # The UI deliberately reads the canonical CSV catalogue, but expose the
-    # persisted count as an integrity check so a stale seed is visible.
-    database_count = None
-    db = SessionLocal()
-    try:
-        database_count = db.query(CorridorModel).count()
-    except Exception:
-        database_count = None
-    finally:
-        db.close()
     return {
         "count": len(enriched),
-        "database_count": database_count,
-        "catalogue_source": "data/raw/corridors_maharashtra_with_locals.csv",
         "corridors": enriched,
     }
 
@@ -300,43 +215,6 @@ def corridors_geojson():
         "type": "FeatureCollection",
         "features": features,
     }
-
-
-@router.get("/network", summary="Repaired Maharashtra railway GraphML topology")
-def railway_network():
-    """Return the complete OSM-derived graph with live task urgency overlays."""
-    from app.api.data import get_data_store
-
-    network = _load_repaired_network()
-    if not network["available"]:
-        return {"available": False, "source": "Repaired GraphML unavailable", "nodes": [], "edges": []}
-
-    tasks_by_corridor: dict = {}
-    critical_by_corridor: dict = {}
-    for task in get_data_store().get("tasks", []):
-        corridor_id = task.corridor_id
-        tasks_by_corridor[corridor_id] = tasks_by_corridor.get(corridor_id, 0) + 1
-        if task.severity.value in ("CRITICAL", "HIGH"):
-            critical_by_corridor[corridor_id] = critical_by_corridor.get(corridor_id, 0) + 1
-
-    station_overlay: dict = {}
-    for corridor in _load_corridors():
-        count = tasks_by_corridor.get(corridor["corridor_id"], 0)
-        critical = critical_by_corridor.get(corridor["corridor_id"], 0)
-        for code in (corridor.get("from_code"), corridor.get("to_code")):
-            if not code:
-                continue
-            current = station_overlay.setdefault(code.upper(), {"task_count": 0, "critical_task_count": 0})
-            current["task_count"] += count
-            current["critical_task_count"] += critical
-    nodes = []
-    for node in network["nodes"]:
-        overlay = station_overlay.get(node["code"].upper(), {"task_count": 0, "critical_task_count": 0})
-        urgency = "CRITICAL" if overlay["critical_task_count"] >= 2 else "HIGH" if overlay["critical_task_count"] else "MEDIUM" if overlay["task_count"] else "LOW"
-        nodes.append({**node, **overlay, "urgency_level": urgency})
-    return {"available": True, "source": "railway_graph_railflow_corridor_repaired.graphml",
-            "node_count": len(nodes), "edge_count": len(network["edges"]),
-            "openrailwaymap_url": "https://www.openrailwaymap.org/", "nodes": nodes, "edges": network["edges"]}
 
 
 @router.get("/stations", summary="Unique station list with coordinates")

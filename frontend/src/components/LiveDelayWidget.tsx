@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Clock, AlertTriangle, Radio } from 'lucide-react';
-import { BASE } from '../api/client';
+import { getLiveDelays } from '../api/client';
 
 interface DelayedTrain {
   train_number: string;
@@ -16,9 +16,7 @@ export default function LiveDelayWidget() {
 
   const fetchDelays = useCallback(async () => {
     try {
-      const res = await fetch(`${BASE}/trains/live/delays`);
-      if (!res.ok) throw new Error('Failed to fetch delays');
-      const data = await res.json();
+      const data = await getLiveDelays();
       setDelays(data.delayed || []);
     } catch (e) {
       console.error(e);

@@ -1,6 +1,8 @@
-// API client for RailFlow backend (proxied via Vite → localhost:8000)
-
-export const BASE = '/api';
+// API client for RailFlow backend. Vite proxies the relative URL in dev;
+// VITE_API_URL can point directly to the backend for standalone builds.
+const configuredApiUrl = import.meta.env.VITE_API_URL?.replace(/\/$/, '');
+const apiOrigin = configuredApiUrl ?? (import.meta.env.DEV ? '' : 'http://127.0.0.1:8000');
+export const BASE = `${apiOrigin}/api`;
 
 // ── Authenticated fetch wrapper ────────────────────────────────────────────
 // The token only lives in this page's JavaScript memory. A full page reload
@@ -255,6 +257,12 @@ export async function getTrainsBetween(fromCode: string, toCode: string) {
 export async function getRailRadarStatus() {
   const res = await authFetch(`${BASE}/trains/railradar/status`);
   if (!res.ok) throw new Error('Failed to fetch RailRadar status');
+  return res.json();
+}
+
+export async function getLiveDelays() {
+  const res = await authFetch(`${BASE}/trains/live/delays`);
+  if (!res.ok) throw new Error('Failed to fetch delays');
   return res.json();
 }
 

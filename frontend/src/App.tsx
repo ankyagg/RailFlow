@@ -7,13 +7,12 @@ import CandidateWindowsView from './components/CandidateWindowsView';
 import PlannerView from './components/PlannerView';
 import LoginPage from './components/LoginPage';
 import LiveDelayWidget from './components/LiveDelayWidget';
-import UserManagementModal from './components/UserManagementModal';
 import { useAuth } from './contexts/AuthContext';
 import {
   Train, Wrench, Radio, Zap, Cpu, RefreshCw, Activity,
   Layers, ShieldAlert, AlertOctagon, ArrowUpRight, Clock,
   Compass, Sliders, TrendingUp, Database, Wifi,
-  BrainCircuit, ChevronRight, Flame, BarChart2, MapPin, Signal, ShieldPlus
+  BrainCircuit, ChevronRight, Flame, BarChart2, MapPin, Signal, User
 } from 'lucide-react';
 
 const MaharashtraNetworkMap = lazy(() => import('./components/MaharashtraNetworkMap'));
@@ -91,13 +90,13 @@ function StationClock({ time, date }: { time: string; date: string }) {
 
 // ── KPI Card with track-line accent ──────────────────────────────────────
 function KpiCard({
-  label, value, sub, icon, accentColor, borderColor, km
+  label, value, sub, icon, accentColor, borderColor, km, tintClass
 }: {
   label: string; value: React.ReactNode; sub: string;
-  icon: React.ReactNode; accentColor: string; borderColor: string; km: string;
+  icon: React.ReactNode; accentColor: string; borderColor: string; km: string; tintClass: string;
 }) {
   return (
-    <div className={`glass-panel glass-panel-hover p-5 rounded-2xl relative overflow-hidden border ${borderColor} group`}>
+    <div className={`glass-panel glass-panel-hover pastel-block ${tintClass} p-5 rounded-2xl relative overflow-hidden border ${borderColor} group`}>
       {/* Top accent line */}
       <div className={`absolute top-0 left-0 right-0 h-0.5 ${accentColor} opacity-70 group-hover:opacity-100 transition-opacity`} />
       {/* Blob */}
@@ -127,12 +126,12 @@ function KpiCard({
 // ── Department Card ────────────────────────────────────────────────────────
 function DeptCard({
   title, sub, count, safety, critical, high, total, colorName, accentColor, borderColor, icon,
-  onClick, systemCode,
+  onClick, systemCode, tintClass,
 }: {
   title: string; sub: string; count: number; safety: number;
   critical: number; high: number; total: number; colorName: string;
   accentColor: string; borderColor: string; icon: React.ReactNode;
-  onClick: () => void; systemCode: string;
+  onClick: () => void; systemCode: string; tintClass: string;
 }) {
   const critPct = total ? (critical / total) * 100 : 0;
   const highPct  = total ? (high  / total) * 100 : 0;
@@ -141,7 +140,7 @@ function DeptCard({
 
   return (
     <div onClick={onClick}
-      className={`glass-panel p-5 rounded-2xl cursor-pointer group relative overflow-hidden border ${borderColor} hover:border-opacity-80 transition-all duration-300`}>
+      className={`glass-panel pastel-block ${tintClass} p-5 rounded-2xl cursor-pointer group relative overflow-hidden border ${borderColor} hover:border-opacity-80 transition-all duration-300`}>
       {/* Top accent */}
       <div className={`absolute top-0 left-0 right-0 h-0.5 ${accentColor} opacity-50 group-hover:opacity-100 transition-opacity`} />
       {/* Signal mast indicator */}
@@ -244,7 +243,7 @@ function NavTrainBanner() {
   }, []);
 
   return (
-    <div className="relative w-full overflow-hidden pointer-events-none opacity-20" style={{ height: 22 }}>
+    <div className="railflow-train-banner relative w-full overflow-hidden pointer-events-none" style={{ height: 24 }}>
       {/* Rail tracks */}
       <div className="absolute top-3 left-0 right-0 h-px bg-gradient-to-r from-transparent via-cyan-500/60 to-transparent" />
       <div className="absolute top-5 left-0 right-0 h-px bg-gradient-to-r from-transparent via-cyan-500/60 to-transparent" />
@@ -260,16 +259,16 @@ function NavTrainBanner() {
         <line x1={-20} y1={8} x2={-5} y2={8} stroke="rgba(56,189,248,0.6)" strokeWidth={1} />
         <line x1={-18} y1={12} x2={-5} y2={12} stroke="rgba(56,189,248,0.4)" strokeWidth={1} />
         <rect x={0} y={4} width={95} height={13} rx={3}
-          fill="#0f172a" stroke="rgba(56,189,248,0.7)" strokeWidth={1} />
+          fill="#dbeafe" stroke="rgba(30,64,175,0.75)" strokeWidth={1} />
         <rect x={68} y={2} width={27} height={15} rx={2}
-          fill="#1e293b" stroke="rgba(56,189,248,0.5)" strokeWidth={0.8} />
+          fill="#bfdbfe" stroke="rgba(30,64,175,0.5)" strokeWidth={0.8} />
         <rect x={72} y={4} width={16} height={8} rx={1.5}
-          fill="rgba(56,189,248,0.2)" stroke="rgba(56,189,248,0.4)" strokeWidth={0.8} />
+          fill="rgba(255,255,255,0.7)" stroke="rgba(30,64,175,0.4)" strokeWidth={0.8} />
         <circle cx={95} cy={11} r={3} fill="rgba(250,204,21,0.9)" />
         <circle cx={95} cy={11} r={5} fill="rgba(250,204,21,0.1)" />
         {[10, 28, 50, 68, 84].map(wx => (
           <circle key={wx} cx={wx} cy={14} r={2.5}
-            fill="#334155" stroke="rgba(56,189,248,0.5)" strokeWidth={0.8} />
+            fill="#94a3b8" stroke="rgba(30,64,175,0.5)" strokeWidth={0.8} />
         ))}
         {/* Pantograph */}
         <polyline points="22,2 22,-4 38,-4 38,2"
@@ -293,7 +292,6 @@ function App() {
   const [currentDate, setCurrentDate] = useState(
     new Date().toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' })
   );
-  const [showUserManagement, setShowUserManagement] = useState(false);
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -307,7 +305,18 @@ function App() {
     setLoading(true);
     try {
       const s = await getTaskSummary();
-      setSummary(s);
+      const emptyDepartment: DepartmentSummary = {
+        total: 0,
+        safety_critical: 0,
+        critical_overdue: 0,
+        by_severity: { LOW: 0, MEDIUM: 0, HIGH: 0, CRITICAL: 0 },
+      };
+      setSummary({
+        ENGINEERING: emptyDepartment,
+        S_AND_T: emptyDepartment,
+        TRACTION: emptyDepartment,
+        ...s,
+      });
     } catch (e) { console.error('Failed to load data:', e); }
     setLoading(false);
   };
@@ -343,181 +352,130 @@ function App() {
 
   const allowedSystems = user?.allowed_systems || [];
   const visibleTabs = tabs.filter(tab => allowedSystems.includes(tab.id));
+  const canAccess = (tab: Tab) => allowedSystems.includes(tab);
+  const selectTab = (tab: Tab) => {
+    if (canAccess(tab)) setActiveTab(tab);
+  };
+
+  useEffect(() => {
+    if (isAuthenticated && !canAccess(activeTab)) {
+      setActiveTab(visibleTabs[0]?.id || 'dashboard');
+    }
+  }, [activeTab, isAuthenticated, user?.allowed_systems]);
 
   const totalTasks    = summary ? Object.values(summary).reduce((s, d) => s + d.total, 0) : 0;
   const totalCritical = summary ? Object.values(summary).reduce((s, d) => s + (d.by_severity?.CRITICAL || 0), 0) : 0;
   const totalSafety   = summary ? Object.values(summary).reduce((s, d) => s + d.safety_critical, 0) : 0;
   const totalHigh     = summary ? Object.values(summary).reduce((s, d) => s + (d.by_severity?.HIGH || 0), 0) : 0;
   const totalCriticalOverdue = summary ? Object.values(summary).reduce((s, d) => s + (d.critical_overdue || 0), 0) : 0;
+  const hasCriticalAttention = totalCriticalOverdue > 0 || totalCritical > 0;
 
+  if (authLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="flex flex-col items-center gap-4">
+          <div className="w-12 h-12 border-2 border-cyan-400/20 border-t-cyan-400 rounded-full animate-spin" />
+          <span className="text-xs text-slate-500 font-mono tracking-widest uppercase">Authenticating…</span>
+        </div>
+      </div>
+    );
+  }
   if (!isAuthenticated) return <LoginPage />;
 
+  const hierarchyItems = [
+    { id: 'dashboard' as Tab, label: 'Operations Matrix', icon: <Activity className="w-4 h-4" />, badge: totalCritical > 0 ? `${totalCritical} Critical` : 'Nominal' },
+    { id: 'tms' as Tab, label: 'TMS — Track', icon: <Wrench className="w-4 h-4" />, badge: summary?.ENGINEERING ? `${summary.ENGINEERING.total}` : 'TMS' },
+    { id: 'smms' as Tab, label: 'SMMS — Signals', icon: <Radio className="w-4 h-4" />, badge: summary?.S_AND_T ? `${summary.S_AND_T.total}` : 'SMMS' },
+    { id: 'tdms' as Tab, label: 'TDMS — Traction', icon: <Zap className="w-4 h-4" />, badge: summary?.TRACTION ? `${summary.TRACTION.total}` : 'TDMS' },
+    { id: 'coa' as Tab, label: 'COA — Traffic', icon: <Train className="w-4 h-4" />, badge: 'COA' },
+    { id: 'planner' as Tab, label: 'AI Block Optimizer', icon: <Cpu className="w-4 h-4" />, badge: 'CP-SAT' },
+  ];
+
   return (
-    <div className="min-h-screen flex flex-col selection:bg-cyan-500/30 selection:text-cyan-200">
-
-      {/* ── Navigation Bar ──────────────────────────────────────────────── */}
-      <header className="border-b border-white/[0.05] bg-slate-950/95 backdrop-blur-2xl sticky top-0 z-50 shadow-xl shadow-black/30 relative">
-        <OHEWire />
-        <div className="max-w-[1600px] mx-auto px-5 py-2.5 flex items-center justify-between gap-4">
-
-          {/* Brand */}
-          <div className="flex items-center gap-3">
-            <div className="relative flex-shrink-0">
-              <div className="w-14 h-14 rounded-2xl bg-white flex items-center justify-center shadow-lg shadow-white/10 border border-white/80 p-0.5">
-                <img src="/RailFlow%20logo%20bg%20rmvd.png" alt="RailFlow" className="w-full h-full object-contain" />
-              </div>
-              <span className="absolute -bottom-1 -right-1 flex h-2.5 w-2.5">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-400 border-2 border-slate-950" />
-              </span>
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-lg font-extrabold tracking-tight text-white">
-                  Rail<span className="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-blue-400">Flow</span>
-                </h1>
-                <span className="px-1.5 py-0.5 rounded text-[9px] font-mono font-bold bg-cyan-500/15 text-cyan-400 border border-cyan-500/30 hidden sm:inline-block">
-                  SIH 26027
-                </span>
-                <span className="px-1.5 py-0.5 rounded text-[9px] font-mono text-slate-500 bg-slate-900 border border-slate-800 hidden lg:inline-block">
-                  CENTRAL DIV · KALYAN
-                </span>
-              </div>
-              <p className="text-[9px] text-slate-500 font-medium leading-none mt-0.5 hidden sm:block tracking-wide">
-                AI Block Planning · Multi-Dept Possessions
-              </p>
-            </div>
-          </div>
-
-          {/* Centre — system status pills */}
-          <div className="hidden xl:flex items-center gap-1.5">
-            {[
-              { label: 'TMS', color: 'text-cyan-400' },
-              { label: 'SMMS', color: 'text-purple-400' },
-              { label: 'TDMS', color: 'text-amber-400' },
-              { label: 'COA', color: 'text-emerald-400' },
-              { label: 'OR-Tools', color: 'text-rose-400' },
-              { label: 'XGBoost ML', color: 'text-blue-400' },
-            ].map(s => (
-              <div key={s.label}
-                className="flex items-center gap-1.5 px-2 py-1 rounded-md bg-slate-900/60 border border-slate-800 text-[9px] font-mono">
-                <SignalDot color="green" />
-                <span className={s.color}>{s.label}</span>
-              </div>
-            ))}
-          </div>
-
-          {/* Right */}
-          <div className="flex items-center gap-2">
-            <StationClock time={currentTime} date={currentDate} />
-
-            {user && (
-              <div className="hidden md:flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-slate-900/80 border border-slate-800 text-[11px]">
-                <div className="w-6 h-6 rounded-full bg-gradient-to-br from-cyan-500 to-blue-600
-                  flex items-center justify-center text-[9px] font-bold text-white flex-shrink-0">
-                  {user.display_name.charAt(0)}
-                </div>
-                <div className="leading-none">
-                  <div className="font-semibold text-white">{user.display_name}</div>
-                  <div className="text-[9px] text-slate-500 mt-0.5">{user.designation}</div>
-                </div>
-              </div>
-            )}
-
-            <button onClick={loadData} disabled={loading}
-              className="px-3 py-1.5 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500
-                text-white font-bold rounded-lg text-[11px] flex items-center gap-1.5
-                shadow-lg shadow-cyan-500/20 transition-all cursor-pointer disabled:opacity-50">
-              <RefreshCw className={`w-3 h-3 ${loading ? 'animate-spin' : ''}`} />
-              <span className="hidden sm:inline">{loading ? 'Syncing…' : 'Sync Feed'}</span>
-            </button>
-
-            <button onClick={logout}
-              className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-slate-500
-                hover:text-rose-400 hover:bg-rose-500/10 border border-transparent
-                hover:border-rose-500/30 transition-all cursor-pointer">
-              Exit
-            </button>
-            {user?.role === 'ADMIN' && (
-              <button onClick={() => setShowUserManagement(true)} title="Add platform user"
-                className="p-2 rounded-lg text-cyan-400 hover:text-cyan-200 hover:bg-cyan-500/10 border border-cyan-500/20 transition-all cursor-pointer">
-                <ShieldPlus className="w-4 h-4" />
-              </button>
-            )}
+    <div className="railflow-website-shell stitch-shell min-h-screen selection:bg-red-100 selection:text-red-900">
+      <header className="stitch-masthead">
+        <div className="stitch-identity">
+          <div className="stitch-seal"><img src="/RailFlow%20logo%20bg%20rmvd.png" alt="RailFlow" /></div>
+          <div>
+            <h1>RailFlow</h1>
+            <p>MINISTRY OF RAILWAYS</p>
           </div>
         </div>
-
-        {/* Animated train strip — sits between top bar and tabs */}
-        <NavTrainBanner />
-
-        {/* Tab ribbon */}
-        <div className="border-t border-slate-800/40 bg-slate-950/60 mt-4">
-          <div className="max-w-[1600px] mx-auto px-5">
-            <div className="flex gap-1 overflow-x-auto py-1.5 scrollbar-none">
-              {visibleTabs.map(tab => {
-                const isActive = activeTab === tab.id;
-                const accentMap: Record<string, string> = {
-                  cyan: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30',
-                  purple: 'bg-purple-500/15 text-purple-300 border-purple-500/30',
-                  amber: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
-                  emerald: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
-                  rose: 'bg-rose-500/15 text-rose-300 border-rose-500/30',
-                };
-                const activeClass = accentMap[tab.color || 'cyan'];
-                return (
-                  <button key={tab.id} onClick={() => setActiveTab(tab.id)}
-                    className={`flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-semibold rounded-lg
-                      transition-all cursor-pointer whitespace-nowrap ${
-                      isActive
-                        ? `${activeClass} border`
-                        : 'text-slate-500 hover:text-slate-200 hover:bg-slate-900/60 border border-transparent'
-                    }`}>
-                    {tab.icon}
-                    <span>{tab.label}</span>
-                    {tab.badge && (
-                      <span className={`text-[9px] font-mono px-1.5 py-0.5 rounded-full ${
-                        isActive ? 'bg-white/20 font-bold' : 'bg-slate-800 text-slate-400'
-                      }`}>{tab.badge}</span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+        <div className="stitch-header-fields">
+          <div className="stitch-header-field"><Train className="w-4 h-4" /><strong>Western Railway | Mumbai Central (BCT) Division</strong></div>
+          <div className="stitch-header-field"><span className="stitch-live-dot" /> <strong>Section Controller</strong><span>Shift A</span></div>
+          <div className="stitch-header-field stitch-clock"><Clock className="w-4 h-4" /><strong>{currentTime} IST</strong><span>{currentDate}</span></div>
+          <button className="stitch-header-button" type="button">◐<span>EN / हिन्दी</span></button>
+          <button className="stitch-account-button" type="button" title="Account"><User className="w-4 h-4" /><span>{user?.display_name || 'Account'}</span></button>
+          <button className="stitch-exit-button" type="button" onClick={logout}><ArrowUpRight className="w-4 h-4 rotate-90" /><span>Exit</span></button>
         </div>
       </header>
 
-      {showUserManagement && <UserManagementModal onClose={() => setShowUserManagement(false)} />}
+      <div className="stitch-body">
+        <aside className="stitch-sidebar">
+          <div className="stitch-sidebar-label">OPERATIONAL HIERARCHY</div>
+          <div className="stitch-restricted">IR-RESTRICTED</div>
+          <nav>
+            {hierarchyItems.filter(item => canAccess(item.id)).map((item, index) => (
+              <button key={`${item.label}-${index}`} onClick={() => selectTab(item.id)} className={`stitch-side-link ${activeTab === item.id ? 'active' : ''}`}>
+                {item.icon}<span>{item.label}</span><b>{item.badge}</b>
+              </button>
+            ))}
+          </nav>
+          <div className="stitch-authority">
+            <span>AUTHORITY SIGN-OFF</span>
+            <strong>Sr. DOM / Mumbai Central</strong>
+            <code>TOKEN #BCT-2023-OCT-9912</code>
+          </div>
+        </aside>
 
-      {/* ── Main ──────────────────────────────────────────────────────────── */}
-      <main className="flex-1 max-w-[1600px] mx-auto w-full px-5 py-6">
+        <div className="stitch-workspace">
+          <div className="stitch-taskbar">
+          <div className="stitch-utility-bar">
+            <div className="stitch-utility-title"><Sliders className="w-5 h-5" /><strong>{activeTab === 'dashboard' ? 'Executive Operational Metrics & What-If Scenario Simulator' : (tabs.find(tab => tab.id === activeTab)?.label || 'Operational Workspace')}</strong><span className="stitch-status-badge">SANDBOX REPLICA: ACTIVE</span><span className="stitch-neutral-badge">FR-15 / FR-17 COMPLIANT</span></div>
+            <div className="stitch-utility-actions">
+              <label>Division: <select defaultValue="mumbai-central"><option value="mumbai-central">Western Railway - Mumbai Central (BCT) Focus</option><option value="pune-central">Central Railway - Pune Division</option><option value="nagpur-central">Central Railway - Nagpur Division</option></select></label>
+              <span>Cycle: <code>OCT 2024 (M-T-D Audit)</code></span>
+              <button className="stitch-navy-button" type="button"><Database className="w-4 h-4" /> Export Audit CSV</button>
+            </div>
+          </div>
+          <NavTrainBanner />
+          </div>
+
+          {/* ── Main ───────────────────────────────────────────────────────── */}
+          <main className="railflow-page-shell stitch-page-content flex-1 w-full px-5 py-5">
+            <div key={activeTab} className="stitch-page-transition">
 
         {/* ── DASHBOARD ─────────────────────────────────────────────────── */}
         {activeTab === 'dashboard' && (
           <div className="space-y-6 animate-in fade-in duration-300">
 
             {/* Critical Task Alert Banner */}
-            {totalCriticalOverdue > 0 && (
-              <div className="relative overflow-hidden bg-rose-500/15 border border-rose-500/40 rounded-xl p-4 flex items-center justify-between">
+            {hasCriticalAttention && (
+              <div className="relative overflow-hidden bg-red-50 border border-red-200 rounded-xl p-4 flex items-center justify-between shadow-sm">
                 {/* Blinking signal mast */}
                 <div className="absolute left-3 top-0 bottom-0 flex flex-col items-center justify-center gap-1">
-                  <div className="w-0.5 h-full bg-slate-800 absolute left-1/2" />
+                  <div className="w-0.5 h-full bg-red-200 absolute left-1/2" />
                   <div className="w-3 h-3 rounded-full bg-rose-500 animate-pulse relative z-10"
                     style={{ boxShadow: '0 0 10px rgba(239,68,68,0.8)' }} />
                 </div>
                 <div className="flex items-center gap-4 pl-8">
-                  <div className="p-2 bg-rose-500/20 rounded-full">
-                    <AlertOctagon className="w-5 h-5 text-rose-400" />
+                  <div className="p-2 bg-red-100 rounded-full">
+                    <AlertOctagon className="w-5 h-5 text-red-700" />
                   </div>
                   <div>
-                    <h3 className="text-white font-bold text-sm">⚠ Critical Overdue Tasks — G&SR Action Required</h3>
-                    <p className="text-rose-200/70 text-[11px] mt-0.5">
-                      {totalCriticalOverdue} HIGH severity tasks overdue by more than 7 days. Immediate possession needed per G&SR 15.08.
+                    <h3 className="text-red-900 font-bold text-sm">
+                      {totalCriticalOverdue > 0 ? 'Critical Overdue Tasks — G&SR Action Required' : 'Critical Tasks — Review Required'}
+                    </h3>
+                    <p className="text-red-800 text-[11px] mt-0.5">
+                      {totalCriticalOverdue > 0
+                        ? `${totalCriticalOverdue} HIGH severity tasks overdue by more than 7 days. Immediate possession needed per G&SR 15.08.`
+                        : `${totalCritical} critical maintenance tasks require controller review before the next planning cycle.`}
                     </p>
                   </div>
                 </div>
-                <button onClick={() => setActiveTab('planner')}
-                  className="flex-shrink-0 px-4 py-2 bg-rose-500 hover:bg-rose-600 text-white text-xs font-bold rounded-lg shadow-lg shadow-rose-500/20 transition-all cursor-pointer">
+                <button onClick={() => selectTab('planner')}
+                  className="flex-shrink-0 px-4 py-2 bg-red-700 hover:bg-red-800 text-white text-xs font-bold rounded-lg shadow-sm transition-all cursor-pointer">
                   Launch Optimizer
                 </button>
               </div>
@@ -526,7 +484,7 @@ function App() {
             {/* Section header */}
             <div className="flex items-center justify-between">
               <div>
-                <h2 className="text-xl font-extrabold text-white tracking-tight flex items-center gap-2">
+                <h2 className="text-xl font-extrabold text-slate-900 tracking-tight flex items-center gap-2">
                   <Activity className="w-5 h-5 text-cyan-400" />
                   Operations Matrix
                 </h2>
@@ -557,6 +515,7 @@ function App() {
                   accentColor="bg-gradient-to-r from-cyan-500 to-cyan-400"
                   borderColor="border-cyan-500/20"
                   km="KM 0+000"
+                  tintClass="pastel-blue"
                 />
                 <KpiCard
                   label="Critical Defects"
@@ -566,6 +525,7 @@ function App() {
                   accentColor="bg-gradient-to-r from-rose-600 to-rose-400"
                   borderColor="border-rose-500/20"
                   km="PRIORITY"
+                  tintClass="pastel-rose"
                 />
                 <KpiCard
                   label="Safety Critical"
@@ -575,6 +535,7 @@ function App() {
                   accentColor="bg-gradient-to-r from-amber-600 to-amber-400"
                   borderColor="border-amber-500/20"
                   km="G&SR 15.08"
+                  tintClass="pastel-amber"
                 />
                 <KpiCard
                   label="High Priority"
@@ -584,10 +545,11 @@ function App() {
                   accentColor="bg-gradient-to-r from-orange-600 to-orange-400"
                   borderColor="border-orange-500/20"
                   km="THIS WEEK"
+                  tintClass="pastel-peach"
                 />
               </div>
             ) : (
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mt-6">
                 {[0, 1, 2, 3].map(i => (
                   <div key={i} className="glass-panel rounded-2xl p-5 animate-pulse h-28 border border-slate-800" />
                 ))}
@@ -650,8 +612,9 @@ function App() {
                     accentColor="bg-cyan-500"
                     borderColor="border-cyan-500/20 hover:border-cyan-400/50"
                     icon={<Wrench className="w-4 h-4" />}
-                    onClick={() => setActiveTab('tms')}
+                    onClick={() => selectTab('tms')}
                     systemCode="TMS / ENG"
+                    tintClass="pastel-blue"
                   />
                   <DeptCard
                     title="SMMS — Signal & Telecom"
@@ -665,8 +628,9 @@ function App() {
                     accentColor="bg-purple-500"
                     borderColor="border-purple-500/20 hover:border-purple-400/50"
                     icon={<Radio className="w-4 h-4" />}
-                    onClick={() => setActiveTab('smms')}
+                    onClick={() => selectTab('smms')}
                     systemCode="SMMS / S&T"
+                    tintClass="pastel-lilac"
                   />
                   <DeptCard
                     title="TDMS — Traction / OHE"
@@ -680,8 +644,9 @@ function App() {
                     accentColor="bg-amber-500"
                     borderColor="border-amber-500/20 hover:border-amber-400/50"
                     icon={<Zap className="w-4 h-4" />}
-                    onClick={() => setActiveTab('tdms')}
+                    onClick={() => selectTab('tdms')}
                     systemCode="TDMS / OHE"
+                    tintClass="pastel-amber"
                   />
                   <LiveDelayWidget />
                 </div>
@@ -698,7 +663,7 @@ function App() {
                   <Wifi className="w-4 h-4 text-emerald-400" />
                   Integration & AI Pipeline Status
                 </h3>
-                <button onClick={() => setActiveTab('planner')}
+                <button onClick={() => selectTab('planner')}
                   className="text-[11px] font-semibold text-cyan-400 hover:text-cyan-300 flex items-center gap-1 transition-colors cursor-pointer">
                   Open AI Planner <ChevronRight className="w-3.5 h-3.5" />
                 </button>
@@ -734,7 +699,21 @@ function App() {
         {activeTab === 'coa' && <CandidateWindowsView />}
         {activeTab === 'planner' && <PlannerView />}
 
-      </main>
+            </div>
+          </main>
+          <footer className="stitch-status-footer">
+            <span className="stitch-footer-green">● CP-SAT Engine v9.8 ACTIVE</span>
+            <span>•</span>
+            <span>COA Feed: Connected (Latency 14ms)</span>
+            <span>•</span>
+            <strong>Protected Blocks: 18 Locked</strong>
+            <span className="stitch-footer-spacer" />
+            <span>Centre for Railway Information Systems (CRIS)</span>
+            <span>•</span>
+            <span>NIC Node: DL-WR-04</span>
+          </footer>
+        </div>
+      </div>
     </div>
   );
 }

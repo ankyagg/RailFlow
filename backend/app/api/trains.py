@@ -5,11 +5,12 @@ Trains & Timetable API — train movements, catalog, live status, and route geom
 from datetime import date
 from typing import Optional
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 
 from app.api.data import ensure_coa_traffic_for_corridor, get_data_store
+from app.auth.jwt_handler import require_system
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(require_system("coa"))])
 
 
 # ── Helpers ────────────────────────────────────────────────────────────────

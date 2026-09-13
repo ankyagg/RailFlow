@@ -1,3 +1,36 @@
+.railflow-website-shell {
+  min-height: 100vh;
+}
+
+.railflow-page-shell {
+  position: relative;
+}
+
+.railflow-page-shell > * {
+  position: relative;
+  z-index: 1;
+}
+
+.glass-panel {
+  background: rgba(15, 23, 42, 0.75);
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  border: 1px solid rgba(148, 163, 184, 0.12);
+  box-shadow:
+    0 18px 40px rgba(2, 6, 23, 0.38),
+    inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+.button-rail,
+button:not(.unstyled) {
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.button-rail:hover,
+button:not(.unstyled):hover {
+  transform: translateY(-1px);
+}
+
 /* Department-specific styles and component overrides */
 
 /* Severity badges */

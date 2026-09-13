@@ -13,7 +13,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
 
 from app.api.data import get_data_store
-from app.auth.jwt_handler import get_current_user
+from app.auth.jwt_handler import get_current_user, require_system
 from app.auth.models import User, UserRole
 from app.db.database import SessionLocal
 from app.db.sync import save_planning_run_to_db, get_latest_planning_run
@@ -23,7 +23,7 @@ from app.domain.solver import SolverResult, prepare_solver_input, solve_weekly_p
 from app.schemas.block import PlannedBlock
 
 logger = logging.getLogger(__name__)
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(require_system("planner"))])
 
 
 def _get_locked_blocks(store: dict) -> list:

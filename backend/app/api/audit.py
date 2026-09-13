@@ -14,10 +14,11 @@ GET  /api/audit/stats             — summary counts by action type
 """
 
 from typing import Optional
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Depends, Query
 from app.api.data import get_data_store
+from app.auth.jwt_handler import require_system
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(require_system("planner"))])
 
 
 @router.get("/", summary="Full audit trail for all block actions")

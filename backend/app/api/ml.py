@@ -17,10 +17,9 @@ from app.ml.failure_risk_model import (
     train_model,
 )
 from app.api.data import get_data_store
-from app.auth.jwt_handler import get_current_user
-from app.auth.models import User, UserRole
+from app.auth.jwt_handler import require_system
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(require_system("planner"))])
 
 
 # ---------------------------------------------------------------------------
@@ -78,16 +77,11 @@ def ml_status():
 
 
 @router.post("/train", summary="Train or retrain the failure-risk model")
-def trigger_train(
-    force_retrain: bool = False,
-    current_user: User = Depends(get_current_user),
-):
+def trigger_train(force_retrain: bool = False):
     """
     Train the XGBoost model on synthetic data.
     Idempotent — skips training if model already exists unless force_retrain=True.
     """
-    if current_user.role != UserRole.ADMIN:
-        raise HTTPException(status_code=403, detail="Only ADMIN can train the ML model.")
     success = train_model(force_retrain=force_retrain)
     if not success:
         raise HTTPException(
@@ -125,10 +119,7 @@ def predict_single(task_id: str):
 
 @router.post("/enrich-all", response_model=BatchEnrichResult,
              summary="Batch-predict and store failure_risk for all open tasks")
-def enrich_all_tasks(
-    req: BatchEnrichRequest = BatchEnrichRequest(),
-    current_user: User = Depends(get_current_user),
-):
+def enrich_all_tasks(req: BatchEnrichRequest = BatchEnrichRequest()):
     """
     Runs XGBoost inference on every task in the in-memory store
     and updates each task's failure_risk field in-place.
@@ -137,12 +128,6 @@ def enrich_all_tasks(
     priority engine — after enrichment, priority scores become
     more accurate because failure_risk is no longer null.
     """
-    if current_user.role not in (UserRole.ADMIN, UserRole.COA_TRAFFIC):
-        raise HTTPException(status_code=403, detail="Only ADMIN or COA_TRAFFIC can enrich tasks.")
-
-    if req.force_retrain and current_user.role != UserRole.ADMIN:
-        raise HTTPException(status_code=403, detail="Only ADMIN can force ML retraining.")
-
     if req.force_retrain:
         train_model(force_retrain=True)
 

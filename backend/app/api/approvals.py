@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
 
 from app.api.data import get_data_store
-from app.auth.jwt_handler import get_current_user
+from app.auth.jwt_handler import get_current_user, require_system
 from app.auth.models import User, UserRole
 from app.db.database import SessionLocal
 from app.db.sync import save_assessment_to_db, save_audit_log_to_db
@@ -14,7 +14,7 @@ from app.services.block_approval import assess_block_request, generate_approval_
 
 import uuid
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(require_system("planner"))])
 
 
 def _get_assessment(assessment_id: str):

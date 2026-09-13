@@ -15,7 +15,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from app.api.data import get_data_store
-from app.auth.jwt_handler import get_current_user
+from app.auth.jwt_handler import get_current_user, require_system
 from app.auth.models import User, UserRole
 from app.db.database import SessionLocal
 from app.db.sync import (
@@ -30,7 +30,7 @@ from app.schemas.approval import BlockApprovalRequest
 from app.services.block_approval import assess_block_request, generate_approval_document
 from app.services.approval_pdf import generate_approval_pdf
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(require_system("planner"))])
 
 
 # ── Request / Response models ──────────────────────────────────────────────
