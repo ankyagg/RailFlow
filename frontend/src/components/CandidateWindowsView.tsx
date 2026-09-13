@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback, lazy, Suspense } from 'react';
 import { createPortal } from 'react-dom';
-import { getCandidateWindows, getCorridors, getTrainMovements, recomputeAvailability, listPlannedBlocks } from '../api/client';
-import type { CorridorSegment, PlannedBlock } from '../types';
+import { getCandidateWindows, getCorridors, getTrainMovements, recomputeAvailability, listPlannedBlocks, getRecoveryProposals, submitRecoveryDecision } from '../api/client';
+import type { CorridorSegment, PlannedBlock, RecoveryPlan, TrafficRecoveryAction } from '../types';
+import { useAuth } from '../contexts/AuthContext';
 import {
   Clock,
   CheckCircle2,
@@ -98,6 +99,208 @@ function formatMinutes(mins: number): string {
   const h = Math.floor((mins % 1440) / 60);
   const m = Math.floor(mins % 60);
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+}
+
+export function COARecoveryInbox() {
+  const { user } = useAuth();
+  const [plans, setPlans] = useState<RecoveryPlan[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [decision, setDecision] = useState<{ proposal: TrafficRecoveryAction; value: 'APPROVED' | 'REJECTED' | 'RETURNED_FOR_REVIEW' } | null>(null);
+  const [inspector, setInspector] = useState('');
+  const [reason, setReason] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [feedback, setFeedback] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  const loadProposals = useCallback(async () => {
+    if (user?.role !== 'COA_TRAFFIC') return;
+    setLoading(true);
+    setLoadError(null);
+    try {
+      const response = await getRecoveryProposals();
+      setPlans(response.proposals ?? []);
+    } catch (error) {
+      setLoadError(error instanceof Error ? error.message : 'Unable to load recovery proposals.');
+    } finally {
+      setLoading(false);
+    }
+  }, [user?.role]);
+
+  useEffect(() => { loadProposals(); }, [loadProposals]);
+
+  if (user?.role !== 'COA_TRAFFIC') return null;
+
+  const proposals = plans.flatMap(plan => [plan.recommended_action, ...plan.alternatives].filter(
+    (action): action is TrafficRecoveryAction => action != null && action.status !== 'APPROVED'
+  ));
+
+  const openDecision = (proposal: TrafficRecoveryAction, value: 'APPROVED' | 'REJECTED' | 'RETURNED_FOR_REVIEW') => {
+    setDecision({ proposal, value });
+    setInspector(user.display_name || user.username);
+    setReason('');
+    setFeedback(null);
+  };
+
+  const submitDecision = async () => {
+    if (!decision || !inspector.trim() || !reason.trim()) {
+      setFeedback('Controller name and operational justification are required.');
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const result = await submitRecoveryDecision(decision.proposal.proposal_id, {
+        decision: decision.value,
+        inspector: inspector.trim(),
+        reason: reason.trim(),
+      });
+      setFeedback(result.replan ? 'Decision recorded. Protected re-planning was triggered.' : 'Decision recorded successfully.');
+      setDecision(null);
+      await loadProposals();
+    } catch (error) {
+      setFeedback(error instanceof Error ? error.message : 'Unable to submit decision.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <>
+      <div className="glass-panel rounded-2xl border border-emerald-200 bg-white p-5 space-y-4 text-slate-800">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <div className="flex items-center gap-2 text-emerald-800">
+              <CheckCircle2 className="w-4 h-4" />
+              <h3 className="text-sm font-bold uppercase tracking-wider">COA Recovery Approval Queue</h3>
+            </div>
+            <p className="text-xs text-slate-600 mt-1">Review train delay, diversion, hold, cancellation, and maintenance recovery proposals. No action is executed without your decision.</p>
+          </div>
+          <button onClick={loadProposals} disabled={loading} className="px-3 py-1.5 rounded-lg text-xs font-semibold text-emerald-800 border border-emerald-300 hover:bg-emerald-50 disabled:opacity-50">
+            {loading ? 'Loading…' : 'Refresh Queue'}
+          </button>
+        </div>
+        {feedback && !decision && !loadError && <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">{feedback}</div>}
+        {loading && !loadError ? (
+          <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-xs text-slate-600 flex items-center gap-2">
+            <span className="w-3.5 h-3.5 rounded-full border-2 border-emerald-300 border-t-emerald-700 animate-spin" />
+            Loading pending recovery proposals...
+          </div>
+        ) : loadError ? (
+          <div className="rounded-xl border border-rose-300 bg-rose-50 p-4 text-xs text-rose-800">
+            <div className="font-semibold">Unable to load COA recovery proposals</div>
+            <div className="mt-1">{loadError}</div>
+            <button onClick={loadProposals} className="mt-3 rounded-lg border border-rose-300 bg-white px-3 py-1.5 text-[11px] font-semibold text-rose-800 hover:bg-rose-100">Retry</button>
+          </div>
+        ) : proposals.length === 0 ? (
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs text-slate-600">No pending recovery proposals for COA review.</div>
+        ) : (
+          <div className="grid gap-3 md:grid-cols-2">
+            {proposals.map(proposal => {
+              const impactVerified = proposal.action_type === 'SPLIT_MAINTENANCE'
+                ? Boolean(proposal.split_phases?.length)
+                : proposal.action_type === 'DELAY'
+                  ? Boolean(proposal.affected_train_details?.length && proposal.impact_basis)
+                : !['CANCEL', 'DELAY'].includes(proposal.action_type)
+                  || Boolean(proposal.affected_train_details?.length);
+              return (
+              <div key={proposal.proposal_id} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+                <div className="flex items-center justify-between gap-2 mb-2">
+                  <span className="rounded bg-emerald-50 px-2 py-1 text-[10px] font-mono font-bold text-emerald-800 border border-emerald-200">{proposal.action_type.replace(/_/g, ' ')}</span>
+                  <span className="text-[10px] font-mono text-slate-500">{proposal.proposal_id}</span>
+                </div>
+                <div className="text-xs text-slate-800 leading-relaxed">{proposal.reason}</div>
+                <div className="mt-2 text-[11px] text-slate-600">Corridor: <span className="text-slate-800">{proposal.corridor_id}</span>{proposal.train_ids?.length ? ` · Trains: ${proposal.train_ids.join(', ')}` : ''}</div>
+                {proposal.impact_basis && (
+                  <div className="mt-2 text-[10px] text-slate-600"><span className="font-semibold text-slate-800">Impact calculation:</span> {proposal.impact_basis}</div>
+                )}
+                {proposal.action_type === 'DELAY' && !proposal.impact_basis && (
+                  <div className="mt-3 rounded-lg border border-rose-300 bg-rose-50 px-2.5 py-2 text-[10px] text-rose-800">Delay amount is not backed by a current timetable-window calculation. Recalculate before approval.</div>
+                )}
+                {proposal.affected_train_details?.length ? (
+                  <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-2.5">
+                    <div className="flex items-center justify-between gap-2 text-[10px] font-mono uppercase tracking-wider text-amber-800">
+                      <span>Decision impact</span>
+                      <span>{proposal.affected_train_details.length} service{proposal.affected_train_details.length === 1 ? '' : 's'}</span>
+                    </div>
+                    <div className="mt-2 space-y-1.5">
+                      {proposal.affected_train_details.map((train) => (
+                        <div key={`${proposal.proposal_id}-${train.train_id}`} className="flex items-start justify-between gap-2 text-[10px]">
+                          <div className="min-w-0">
+                            <div className="truncate font-semibold text-slate-800">{train.train_no || train.train_id} · {train.train_name || 'Unknown service'}</div>
+                            <div className="text-slate-600">{train.train_type || 'Unknown'} · {train.priority_class || 'MEDIUM'} priority · {train.service_date || 'Date unavailable'}</div>
+                          </div>
+                          <span className="shrink-0 font-mono font-semibold text-amber-800">{proposal.action_type === 'CANCEL' ? 'CANCEL' : `${train.proposed_delay_minutes ?? proposal.proposed_delay_minutes ?? 0}m delay`}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ) : ['CANCEL', 'DELAY'].includes(proposal.action_type) ? (
+                  <div className="mt-3 rounded-lg border border-rose-300 bg-rose-50 px-2.5 py-2 text-[10px] text-rose-800">Impact manifest unavailable. Do not approve until affected services are verified.</div>
+                ) : null}
+                {proposal.action_type === 'NEXT_WINDOW' && proposal.window_details && (
+                  <div className="mt-3 rounded-lg border border-emerald-200 bg-emerald-50 p-2.5 text-[10px] text-slate-700">
+                    <div className="flex items-center justify-between gap-2 font-mono uppercase tracking-wider text-emerald-800">
+                      <span>Window assessment</span>
+                      <span>{proposal.window_details.is_admissible === false ? 'Review required' : 'Admissible'}</span>
+                    </div>
+                    <div className="mt-1.5 grid grid-cols-2 gap-1 text-slate-600">
+                      <span>Date: <strong className="text-slate-800">{proposal.window_details.date || 'Unavailable'}</strong></span>
+                      <span>Duration: <strong className="text-slate-800">{proposal.window_details.duration_minutes ?? '—'} min</strong></span>
+                      <span>Conflict cost: <strong className="text-slate-800">{proposal.window_details.conflict_cost ?? '—'}</strong></span>
+                      <span>Services affected: <strong className="text-slate-800">{proposal.window_details.affected_train_count ?? 0}</strong></span>
+                    </div>
+                  </div>
+                )}
+                {proposal.action_type === 'SPLIT_MAINTENANCE' && proposal.split_phases?.length ? (
+                  <div className="mt-3 rounded-lg border border-cyan-200 bg-cyan-50 p-2.5">
+                    <div className="flex items-center justify-between gap-2 text-[10px] font-mono uppercase tracking-wider text-cyan-800">
+                      <span>Execution plan</span>
+                      <span>{proposal.split_phases.length} phases</span>
+                    </div>
+                    <div className="mt-2 space-y-2">
+                      {proposal.split_phases.map((phase) => (
+                        <div key={`${proposal.proposal_id}-${phase.dependency_order}`} className="border-l-2 border-cyan-500/40 pl-2 text-[10px]">
+                          <div className="font-semibold text-slate-800">{phase.phase_name}</div>
+                          <div className="text-slate-600">{phase.estimated_duration_minutes} min · {phase.required_crew_count} × {phase.required_crew_type || 'crew'}</div>
+                          <div className="text-slate-600">Isolation: {phase.isolation_requirements.join(', ') || 'To be confirmed'}</div>
+                          <div className="text-slate-600">Equipment: {phase.equipment_requirements.join(', ') || 'None specified'}</div>
+                          {phase.requires_engineering_validation && <div className="font-semibold text-amber-700">Engineering validation required before phase release</div>}
+                        </div>
+                      ))}
+                    </div>
+                    {proposal.split_provenance && <div className="mt-2 text-[10px] italic text-slate-600">{proposal.split_provenance}</div>}
+                  </div>
+                ) : proposal.action_type === 'SPLIT_MAINTENANCE' ? (
+                  <div className="mt-3 rounded-lg border border-rose-300 bg-rose-50 px-2.5 py-2 text-[10px] text-rose-800">Execution plan unavailable. Do not approve until phase scope, resources, and isolation controls are verified.</div>
+                ) : null}
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <button onClick={() => openDecision(proposal, 'APPROVED')} disabled={!impactVerified} title={!impactVerified ? 'Verify the impact or execution plan before approval' : undefined} className="rounded-lg border border-emerald-300 bg-emerald-50 px-2.5 py-1.5 text-[11px] font-semibold text-emerald-800 disabled:cursor-not-allowed disabled:opacity-40">Approve</button>
+                  <button onClick={() => openDecision(proposal, 'REJECTED')} className="rounded-lg border border-rose-300 bg-rose-50 px-2.5 py-1.5 text-[11px] font-semibold text-rose-800">Reject</button>
+                  <button onClick={() => openDecision(proposal, 'RETURNED_FOR_REVIEW')} className="rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-[11px] font-semibold text-amber-800">Return for review</button>
+                </div>
+              </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {decision && createPortal(
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/70 p-4" onClick={() => setDecision(null)}>
+          <div className="glass-panel w-full max-w-md rounded-2xl border border-emerald-500/30 p-5" onClick={event => event.stopPropagation()}>
+            <h3 className="text-sm font-bold text-white">COA Decision: {decision.value.replace(/_/g, ' ')}</h3>
+            <p className="mt-2 text-xs text-slate-300">{decision.proposal.reason}</p>
+            <input value={inspector} onChange={event => setInspector(event.target.value)} placeholder="Authorizing controller" className="mt-4 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-white outline-none focus:border-emerald-500" />
+            <textarea value={reason} onChange={event => setReason(event.target.value)} placeholder="Operational justification / conditions" rows={3} className="mt-3 w-full resize-none rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-white outline-none focus:border-emerald-500" />
+            {feedback && <div className="mt-3 text-xs text-rose-300">{feedback}</div>}
+            <div className="mt-4 flex gap-2">
+              <button onClick={() => setDecision(null)} className="flex-1 rounded-lg border border-slate-700 px-3 py-2 text-xs text-slate-300">Cancel</button>
+              <button onClick={submitDecision} disabled={submitting} className="flex-1 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">{submitting ? 'Submitting…' : 'Record COA Decision'}</button>
+            </div>
+          </div>
+        </div>, document.body
+      )}
+    </>
+  );
 }
 
 // ── Ultra-Fast Canvas Timeline Swimlane ──────────────────────────────────────────
@@ -663,7 +866,7 @@ export default function CandidateWindowsView() {
                 }`}
               >
                 <LayoutGrid className="w-3.5 h-3.5" />
-                60 FPS Swimlanes
+                Possession Timeline
               </button>
               <button
                 onClick={() => setViewMode('HEATMAP')}
@@ -674,7 +877,7 @@ export default function CandidateWindowsView() {
                 }`}
               >
                 <Eye className="w-3.5 h-3.5" />
-                Traffic Density Wave
+                Train Traffic
               </button>
               <button
                 onClick={() => setViewMode('TRACK_FLOW')}
@@ -685,7 +888,7 @@ export default function CandidateWindowsView() {
                 }`}
               >
                 <Network className="w-3.5 h-3.5" />
-                ⚡ Dynamic Track &amp; Loop Flow
+                Track Allocation
               </button>
             </div>
           </div>
@@ -871,7 +1074,7 @@ export default function CandidateWindowsView() {
               </div>
             </div>
           </div>
-        ) : (
+        ) : viewMode === 'HEATMAP' ? (
           /* --- CLEAN AGGREGATE TRAFFIC DENSITY WAVE --- */
           <div className="space-y-4 pt-2">
             <div className="text-xs font-mono font-bold text-slate-300 flex items-center justify-between">
@@ -927,7 +1130,7 @@ export default function CandidateWindowsView() {
               })}
             </div>
           </div>
-        )}
+        ) : null}
 
         {/* --- DYNAMIC TRACK & LOOP FLOW VIEW --- */}
         {viewMode === 'TRACK_FLOW' && selectedCorridor && (

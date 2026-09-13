@@ -3,7 +3,7 @@ import './App.css';
 import { generateData, getTaskSummary } from './api/client';
 import type { DepartmentSummary } from './types';
 import TaskTable from './components/TaskTable';
-import CandidateWindowsView from './components/CandidateWindowsView';
+import CandidateWindowsView, { COARecoveryInbox } from './components/CandidateWindowsView';
 import PlannerView from './components/PlannerView';
 import LoginPage from './components/LoginPage';
 import LiveDelayWidget from './components/LiveDelayWidget';
@@ -17,7 +17,7 @@ import {
 
 const MaharashtraNetworkMap = lazy(() => import('./components/MaharashtraNetworkMap'));
 
-type Tab = 'dashboard' | 'tms' | 'smms' | 'tdms' | 'coa' | 'planner';
+type Tab = 'dashboard' | 'tms' | 'smms' | 'tdms' | 'coa' | 'recovery' | 'planner';
 
 interface TabItem {
   id: Tab; label: string; badge?: string;
@@ -347,7 +347,8 @@ function App() {
       badge: summary?.TRACTION ? `${summary.TRACTION.total}` : undefined, color: 'amber',
     },
     { id: 'coa', label: 'COA — Traffic', icon: <Train className="w-4 h-4 text-emerald-400" />, color: 'emerald' },
-    { id: 'planner', label: 'AI Block Optimizer', icon: <Cpu className="w-4 h-4 text-rose-400" />, badge: 'CP-SAT', color: 'rose' },
+    { id: 'recovery', label: 'Recovery Approvals', icon: <ShieldAlert className="w-4 h-4 text-emerald-300" />, badge: 'COA', color: 'emerald' },
+    { id: 'planner', label: 'RailFlow Block Optimizer', icon: <Cpu className="w-4 h-4 text-rose-400" />, badge: 'CP-SAT', color: 'rose' },
   ];
 
   const allowedSystems = user?.allowed_systems || [];
@@ -388,7 +389,8 @@ function App() {
     { id: 'smms' as Tab, label: 'SMMS — Signals', icon: <Radio className="w-4 h-4" />, badge: summary?.S_AND_T ? `${summary.S_AND_T.total}` : 'SMMS' },
     { id: 'tdms' as Tab, label: 'TDMS — Traction', icon: <Zap className="w-4 h-4" />, badge: summary?.TRACTION ? `${summary.TRACTION.total}` : 'TDMS' },
     { id: 'coa' as Tab, label: 'COA — Traffic', icon: <Train className="w-4 h-4" />, badge: 'COA' },
-    { id: 'planner' as Tab, label: 'AI Block Optimizer', icon: <Cpu className="w-4 h-4" />, badge: 'CP-SAT' },
+    { id: 'recovery' as Tab, label: 'Recovery Approvals', icon: <ShieldAlert className="w-4 h-4" />, badge: 'COA' },
+    { id: 'planner' as Tab, label: 'RailFlow Block Optimizer', icon: <Cpu className="w-4 h-4" />, badge: 'CP-SAT' },
   ];
 
   return (
@@ -432,9 +434,8 @@ function App() {
         <div className="stitch-workspace">
           <div className="stitch-taskbar">
           <div className="stitch-utility-bar">
-            <div className="stitch-utility-title"><Sliders className="w-5 h-5" /><strong>{activeTab === 'dashboard' ? 'Executive Operational Metrics & What-If Scenario Simulator' : (tabs.find(tab => tab.id === activeTab)?.label || 'Operational Workspace')}</strong><span className="stitch-status-badge">SANDBOX REPLICA: ACTIVE</span><span className="stitch-neutral-badge">FR-15 / FR-17 COMPLIANT</span></div>
+            <div className="stitch-utility-title"><Sliders className="w-5 h-5" /><strong>{activeTab === 'dashboard' ? 'Executive Operational Metrics & What-If Scenario Simulator' : (tabs.find(tab => tab.id === activeTab)?.label || 'Operational Workspace')}</strong></div>
             <div className="stitch-utility-actions">
-              <label>Division: <select defaultValue="mumbai-central"><option value="mumbai-central">Western Railway - Mumbai Central (BCT) Focus</option><option value="pune-central">Central Railway - Pune Division</option><option value="nagpur-central">Central Railway - Nagpur Division</option></select></label>
               <span>Cycle: <code>OCT 2024 (M-T-D Audit)</code></span>
               <button className="stitch-navy-button" type="button"><Database className="w-4 h-4" /> Export Audit CSV</button>
             </div>
@@ -561,28 +562,6 @@ function App() {
 
               {/* Map — 3/5 columns — flex column so map fills all remaining height */}
               <div className="xl:col-span-3 glass-panel rounded-2xl border border-slate-700/40 overflow-hidden flex flex-col">
-                <div className="flex items-center justify-between px-4 py-3 border-b border-slate-800/50
-                  bg-gradient-to-r from-slate-900/80 to-transparent">
-                  <div className="flex items-center gap-2">
-                    {/* Mini signal mast */}
-                    <div className="flex flex-col items-center gap-0.5">
-                      <div className="w-0.5 h-3 bg-slate-700" />
-                      <SignalDot color="green" />
-                    </div>
-                    <span className="text-xs font-bold text-white tracking-tight">
-                      Maharashtra Railway Network — Station Urgency Graph
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-[9px] font-mono text-emerald-400 flex items-center gap-1">
-                      <span className="w-1 h-1 rounded-full bg-emerald-400 animate-pulse" />
-                      LIVE
-                    </span>
-                    <span className="text-[9px] font-mono text-slate-500 px-2 py-0.5 rounded bg-slate-900 border border-slate-800">
-                      corridors_maharashtra_with_locals.csv
-                    </span>
-                  </div>
-                </div>
                 <div className="flex-1 p-3 min-h-0" style={{ minHeight: 480 }}>
                   <Suspense fallback={
                     <div className="flex items-center justify-center h-full min-h-64 text-slate-500 text-xs font-mono">
@@ -697,6 +676,7 @@ function App() {
           <TaskTable department="TRACTION" departmentLabel="Traction Distribution Management System (TDMS) — OHE" departmentColor="amber" />
         )}
         {activeTab === 'coa' && <CandidateWindowsView />}
+        {activeTab === 'recovery' && <COARecoveryInbox />}
         {activeTab === 'planner' && <PlannerView />}
 
             </div>

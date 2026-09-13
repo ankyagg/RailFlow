@@ -1,6 +1,7 @@
 import React, {
   useState, useEffect, useCallback, useRef, useMemo,
 } from 'react';
+import { createPortal } from 'react-dom';
 import { createTask, getCorridors } from '../api/client';
 import type { CorridorMeta } from '../api/client';
 import { useAuth } from '../contexts/AuthContext';
@@ -1005,12 +1006,11 @@ export default function CreateTaskModal({ isOpen, onClose, onTaskCreated, defaul
 
   // ── Render ────────────────────────────────────────────────────────────
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-sm">
-      <div className="w-full max-w-2xl flex flex-col rounded-2xl overflow-hidden border border-slate-700/60 bg-slate-950 shadow-2xl shadow-slate-950/80"
-        style={{ maxHeight:'92vh' }}>
+    <div className="fixed inset-0 z-50 h-[100dvh] overflow-hidden grid place-items-center p-3 sm:p-4 bg-slate-950/85 backdrop-blur-sm">
+      <div className="w-full max-w-xl h-[88dvh] max-h-[calc(100dvh-1.5rem)] min-h-0 flex flex-col rounded-2xl overflow-hidden border border-slate-700/60 bg-slate-950 shadow-2xl shadow-slate-950/80">
 
         {/* Header */}
-        <div className="px-6 pt-5 pb-4 border-b border-slate-800 bg-slate-900/50 shrink-0">
+        <div className="px-5 pt-4 pb-3 border-b border-slate-800 bg-slate-900/50 shrink-0">
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center gap-3">
               <div className={`p-2.5 rounded-xl border ${cc.bg} ${cc.border}`}>
@@ -1073,8 +1073,8 @@ export default function CreateTaskModal({ isOpen, onClose, onTaskCreated, defaul
         </div>
 
         {/* Body */}
-        <form onSubmit={handleSubmit} className="flex flex-col flex-1 overflow-hidden">
-          <div className="flex-1 overflow-y-auto px-6 py-5">
+        <form onSubmit={handleSubmit} className="flex min-h-0 flex-col flex-1 overflow-hidden">
+          <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
             {error && (
               <div className="mb-4 p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 flex items-center gap-2.5 text-xs">
                 <AlertTriangle className="w-4 h-4 shrink-0"/><span>{error}</span>
@@ -1084,7 +1084,7 @@ export default function CreateTaskModal({ isOpen, onClose, onTaskCreated, defaul
           </div>
 
           {/* Footer */}
-          <div className="px-6 py-4 border-t border-slate-800 bg-slate-900/40 flex items-center justify-between shrink-0">
+          <div className="px-5 py-3 border-t border-slate-800 bg-slate-900/40 flex items-center justify-between shrink-0">
             <div className="flex items-center gap-2">
               {step > 1 && (
                 <button type="button"

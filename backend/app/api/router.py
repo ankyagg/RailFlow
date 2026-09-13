@@ -16,6 +16,7 @@ from app.api.blocks import router as blocks_router
 from app.api.audit import router as audit_router
 from app.api.events import router as events_router
 from app.api.track_distribution import router as track_distribution_router
+from app.api.recovery import router as recovery_router
 from app.auth.router import router as auth_router
 from app.auth.jwt_handler import get_current_user
 
@@ -36,3 +37,5 @@ api_router.include_router(blocks_router, prefix="/blocks", tags=["Planned Blocks
 api_router.include_router(audit_router, prefix="/audit", tags=["Audit Trail"], **protected)
 api_router.include_router(events_router, prefix="/events", tags=["Live Events"], **protected)
 api_router.include_router(track_distribution_router, prefix="/traffic", tags=["Track Distribution & Divergence"], **protected)
+api_router.include_router(recovery_router, prefix="/recovery", tags=["Traffic Recovery"], **protected)
+

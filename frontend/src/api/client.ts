@@ -608,3 +608,40 @@ export async function simulateTrainDelay(payload: {
   }
   return res.json();
 }
+
+// ── Traffic Recovery Workflow ──────────────────────────────────────────────
+
+export async function getRecoveryProposals(params?: {
+  task_id?: string;
+  status?: string;
+}) {
+  const q = new URLSearchParams();
+  if (params?.task_id) q.set('task_id', params.task_id);
+  if (params?.status)  q.set('status', params.status);
+  const res = await authFetch(`${BASE}/recovery/proposals?${q}`);
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: 'Failed to fetch recovery proposals' }));
+    throw new Error(err.detail || 'Failed to fetch recovery proposals');
+  }
+  return res.json();
+}
+
+export async function submitRecoveryDecision(
+  proposalId: string,
+  payload: {
+    decision: 'APPROVED' | 'REJECTED' | 'RETURNED_FOR_REVIEW';
+    inspector: string;
+    reason: string;
+  }
+) {
+  const res = await authFetch(`${BASE}/recovery/${encodeURIComponent(proposalId)}/decision`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: 'Failed to submit recovery decision' }));
+    throw new Error(err.detail || 'Failed to submit recovery decision');
+  }
+  return res.json();
+}
+

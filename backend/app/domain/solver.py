@@ -143,6 +143,7 @@ class SolverResult:
         self.validation_passed: bool = True
         self.validation_errors: List[str] = []
         self.explanation: Dict[str, Any] = {}
+        self.recovery_proposals: List[dict] = []
 
     def to_dict(self) -> dict:
         return {
@@ -158,6 +159,7 @@ class SolverResult:
             "validation_errors": self.validation_errors,
             "planning_run": self.planning_run.model_dump() if self.planning_run else None,
             "explanation": self.explanation,
+            "recovery_proposals": self.recovery_proposals,
         }
 
 

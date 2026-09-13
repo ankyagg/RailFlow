@@ -347,3 +347,22 @@ class UserModel(Base):
     is_synthetic     = Column(Boolean,     default=False, index=True)  # True for seeded demo accounts
     created_at       = Column(DateTime,    default=datetime.utcnow)
     last_login_at    = Column(DateTime,    nullable=True)
+
+
+class RecoveryProposalModel(Base):
+    """
+    Traffic recovery proposals for deferred maintenance tasks.
+    Maintains provenance, engineering validation flags, and COA approval decisions.
+    """
+    __tablename__ = "recovery_proposals"
+
+    proposal_id   = Column(String(64), primary_key=True, index=True)
+    task_id       = Column(String(64), nullable=False, index=True)
+    corridor_id   = Column(String(64), nullable=False, index=True)
+    action_type   = Column(String(32), nullable=False, index=True)
+    status        = Column(String(32), default="PROPOSED", nullable=False, index=True)
+    proposal_data = Column(JSON, nullable=False)
+    decision_data = Column(JSON, nullable=True)
+    created_at    = Column(DateTime, default=datetime.utcnow)
+    updated_at    = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+

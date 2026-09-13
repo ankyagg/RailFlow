@@ -104,6 +104,15 @@ def run_solver(
     completed = datetime.now(timezone.utc)
     wall_secs = (completed - started).total_seconds()
 
+    # ── Generate recovery proposals for deferred tasks ────────────────────
+    if result.unscheduled_tasks:
+        try:
+            from app.services.traffic_recovery import get_recovery_proposals_for_plan
+            recovery_plans = get_recovery_proposals_for_plan(result, solver_input, store)
+            result.recovery_proposals = [p.model_dump() for p in recovery_plans]
+        except Exception as e:
+            logger.warning(f"[Solver] {run_id}: failed to generate recovery proposals: {e}")
+
     result_dict = result.to_dict()
     result_dict["locked_blocks_protected"] = len(locked_blocks)
     result_dict["run_id"]  = run_id

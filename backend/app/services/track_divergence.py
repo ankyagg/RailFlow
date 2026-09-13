@@ -204,7 +204,9 @@ def get_corridor_track_distribution(corridor_id: str, target_date: Optional[date
     else:
         blocked_edge_id = "SINGLE_MAIN_UP"; graph.set_block("SINGLE_MAIN_UP", True); graph.set_block("SINGLE_MAIN_DN", True)
     ensure_coa_traffic_for_corridor(corridor_id)
-    movements: List[TrainMovement] = [m for m in get_data_store().get("movements", []) if m.corridor_id == corridor_id and (m.service_date == target_date or m.entry_time.date() == target_date)]
+    data_store = get_data_store()
+    train_lookup = {train.train_id: train for train in data_store.get("trains", []) if hasattr(train, "train_id")}
+    movements: List[TrainMovement] = [m for m in data_store.get("movements", []) if m.corridor_id == corridor_id and (m.service_date == target_date or m.entry_time.date() == target_date)]
     movements.sort(key=lambda movement: movement.entry_time)
     simulated_delays, alternate_intervals, assignments, recommendations = simulated_delays or {}, [], [], []
     for movement in movements:
@@ -236,7 +238,8 @@ def get_corridor_track_distribution(corridor_id: str, target_date: Optional[date
             else: rejected.append("Adjacent-track TSLW rejected: simulated route capacity/conflict clearance is unavailable.")
             if not block_network.get("has_physical_bypass"): rejected.append("No connected physical bypass was found for this station pair in the supplied network.")
             reasons = ["Maintain the possession safety boundary", f"Next release time: {block_end.strftime('%H:%M')}", "Recommend hold, queue or reschedule for controller approval"]
-        assignment = {"train_id": movement.train_id, "train_number": str(getattr(movement, "train_no", movement.train_id)), "train_name": getattr(movement, "train_name", f"Train {movement.train_id}"), "direction": movement.direction, "priority_class": getattr(movement, "priority_class", "MEDIUM"), "scheduled_entry": movement.entry_time.strftime("%H:%M"), "scheduled_exit": movement.exit_time.strftime("%H:%M"), "scheduled_track": scheduled, "actual_track": actual, "action": action, "delay_minutes": delay, "simulated_delay": injected, "location": location, "status_description": status, "path_edges": path, "overlaps_block": overlaps, "decision_reasons": reasons, "rejected_alternatives": rejected}
+        train_meta = train_lookup.get(movement.train_id)
+        assignment = {"train_id": movement.train_id, "train_number": str(getattr(train_meta, "train_no", getattr(movement, "train_no", movement.train_id))), "train_name": getattr(train_meta, "train_name", f"Train {movement.train_id}"), "direction": movement.direction, "priority_class": getattr(train_meta, "priority_class", "MEDIUM"), "scheduled_entry": movement.entry_time.strftime("%H:%M"), "scheduled_exit": movement.exit_time.strftime("%H:%M"), "scheduled_track": scheduled, "actual_track": actual, "action": action, "delay_minutes": delay, "simulated_delay": injected, "location": location, "status_description": status, "path_edges": path, "overlaps_block": overlaps, "decision_reasons": reasons, "rejected_alternatives": rejected}
         assignments.append(assignment)
         if action != "NORMAL": recommendations.append({"train_number": assignment["train_number"], "action": action, "recommended": action in {"DIVERTED_TSLW", "DIVERTED_NETWORK"}, "expected_delay_minutes": delay, "reasons": reasons, "rejected_alternatives": rejected, "fallback": "HOLD / QUEUE / RESCHEDULE until block release" if action == "HOLD_FOR_BLOCK" else "HOLD if controller cannot authorise diversion"})
     diverted, held = sum(a["action"] in {"DIVERTED_TSLW", "DIVERTED_NETWORK"} for a in assignments), sum(a["action"] == "HOLD_FOR_BLOCK" for a in assignments)

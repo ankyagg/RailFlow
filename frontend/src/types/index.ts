@@ -119,6 +119,7 @@ export interface SolverResponse {
   validation_passed: boolean;
   validation_errors?: string[];
   planning_run?: PlanningRun;
+  recovery_proposals?: RecoveryPlan[];
   explanation: {
     solver_status?: string;
     solve_time_seconds?: number;
@@ -246,3 +247,119 @@ export interface MLEnrichResult {
     confidence: 'HIGH' | 'MEDIUM' | 'LOW';
   }>;
 }
+
+export type RecoveryActionType =
+  | 'SPLIT_MAINTENANCE'
+  | 'NEXT_WINDOW'
+  | 'CO_POSSESSION'
+  | 'HOLD_AT_LOOP'
+  | 'DELAY'
+  | 'DIVERT'
+  | 'CANCEL';
+
+export type RecoveryActionStatus =
+  | 'PROPOSED'
+  | 'PENDING_COA_APPROVAL'
+  | 'APPROVED'
+  | 'REJECTED'
+  | 'EXECUTED';
+
+export interface TrafficRecoveryAction {
+  proposal_id: string;
+  action_type: RecoveryActionType;
+  status: RecoveryActionStatus;
+  task_ids: string[];
+  corridor_id: string;
+  train_ids?: string[];
+  affected_train_details?: Array<{
+    train_id: string;
+    train_no?: string;
+    train_name?: string;
+    train_type?: string;
+    priority_class?: string;
+    service_date?: string;
+    entry_time?: string;
+    exit_time?: string;
+    proposed_delay_minutes?: number;
+  }>;
+  split_phases?: Array<{
+    phase_name: string;
+    estimated_duration_minutes: number;
+    required_crew_type?: string;
+    required_crew_count: number;
+    equipment_requirements: string[];
+    isolation_requirements: string[];
+    dependency_order: number;
+    requires_engineering_validation: boolean;
+  }>;
+  split_provenance?: string;
+  window_details?: {
+    date?: string;
+    start_time?: string;
+    end_time?: string;
+    duration_minutes?: number;
+    conflict_cost?: number;
+    affected_train_count?: number;
+    is_admissible?: boolean;
+  };
+  proposed_delay_minutes?: number;
+  impact_basis?: string;
+  station_or_loop?: string;
+  reason: string;
+  safety_notes?: string;
+  priority_score: number;
+  requires_coa_approval: boolean;
+  created_at?: string;
+  decision?: any;
+}
+
+export interface SplitPhase {
+  phase_name: string;
+  estimated_duration_minutes: number;
+  required_crew_type?: string;
+  required_crew_count: number;
+  equipment_requirements: string[];
+  isolation_requirements: string[];
+  dependency_order: number;
+  requires_engineering_validation: boolean;
+}
+
+export interface SplitMaintenanceProposal {
+  original_task_id: string;
+  phases: SplitPhase[];
+  provenance: string;
+}
+
+export interface RecoveryPlan {
+  task_id: string;
+  corridor_id: string;
+  failure_reason: string;
+  recommended_action?: TrafficRecoveryAction;
+  alternatives: TrafficRecoveryAction[];
+  next_windows: Array<{
+    window_id: string;
+    corridor_id: string;
+    date: string;
+    start_time: string;
+    end_time: string;
+    duration_minutes: number;
+    conflict_cost: number;
+    affected_train_count?: number;
+    label?: string;
+    [key: string]: any;
+  }>;
+  split_proposal?: SplitMaintenanceProposal;
+  affected_trains: Array<{
+    train_id?: string;
+    [key: string]: any;
+  }>;
+  escalation_required: boolean;
+  human_approval_required: boolean;
+}
+
+export interface RecoveryDecisionRequest {
+  decision: 'APPROVED' | 'REJECTED' | 'RETURNED_FOR_REVIEW';
+  inspector: string;
+  reason: string;
+}
+

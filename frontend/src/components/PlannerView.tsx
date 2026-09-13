@@ -5,17 +5,24 @@ import {
   TrendingUp, Sparkles, Zap, Wrench, Radio, AlertTriangle,
   CheckCircle2, XCircle, ChevronDown, ChevronUp, Activity,
   ArrowRight, Lock, Layers, Target, GitMerge, MapPin, Download,
-  ThumbsUp, ThumbsDown, ClipboardList, CalendarDays, ShieldCheck, FileText
+  ThumbsUp, ThumbsDown, ClipboardList, CalendarDays, ShieldCheck, FileText,
+  Split, ShieldAlert, Check, X, Send, RotateCcw
 } from 'lucide-react';
 import {
   runRLSolver, compareWithBaseline, getCorridors, getLatestPlan,
+  listPlannedBlocks,
   assessBlockApproval, downloadBlockApprovalPdf,
   approveBlock, rejectBlock, recordApprovalDecision,
   getAuditLogs, getAuditStats, downloadScheduleDocument,
+  getRecoveryProposals, submitRecoveryDecision,
 } from '../api/client';
 import OfficialCircularPrintView from './OfficialCircularPrintView';
 import RLDashboard from './RLDashboard';
-import type { PlannedBlock, SolverResponse, ComparisonResponse } from '../types';
+import { useAuth } from '../contexts/AuthContext';
+import type {
+  PlannedBlock, SolverResponse, ComparisonResponse,
+  RecoveryPlan, TrafficRecoveryAction, SplitMaintenanceProposal
+} from '../types';
 
 // ── Constants ──────────────────────────────────────────────────────────────
 
@@ -344,7 +351,7 @@ function ExplainModal({ block, onClose }: { block: PlannedBlock; onClose: () => 
         detailed_work_description: 'Resolved from stored source task records',
         protection_requirements: block.isolation_requirements.join(', ') || 'Data unavailable - manual verification required',
         personnel_equipment_departments: 'Resolved from stored source task records',
-        prepared_by: 'AI Block Optimizer',
+        prepared_by: 'RailFlow Block Optimizer',
         source_task_ids: block.task_ids,
       });
       // Download the formal approval PDF from the backend (same content as DOCX)
@@ -568,6 +575,7 @@ export default function PlannerView() {
   const [expandedDates, setExpandedDates] = useState<Record<string, boolean>>({});
   // Approval
   const [approvalStatuses, setApprovalStatuses] = useState<Record<string, string>>({});
+  const [approvedBlockIds, setApprovedBlockIds] = useState<Set<string>>(new Set());
   const [approvalModal, setApprovalModal] = useState<{ block: PlannedBlock; type: 'approve' | 'reject'; level: 'DEPT' | 'DRM' } | null>(null);
   const [approvalInspector, setApprovalInspector] = useState('');
   const [approvalReason, setApprovalReason] = useState('');
@@ -581,6 +589,89 @@ export default function PlannerView() {
   // Monthly
   const [monthlyResult, setMonthlyResult] = useState<SolverResponse | null>(null);
   const [monthlyLoading, setMonthlyLoading] = useState(false);
+
+  // Traffic Recovery Workflow
+  const { user } = useAuth();
+  // Traffic recovery decisions belong to the COA controller queue.
+  const isCoaTraffic = user?.role === 'COA_TRAFFIC';
+  const canSeeDeferred = isCoaTraffic || user?.role === 'ADMIN';
+
+  const [recoveryPlans, setRecoveryPlans] = useState<RecoveryPlan[]>([]);
+  const [recoveryLoading, setRecoveryLoading] = useState(false);
+  const [expandedRecovery, setExpandedRecovery] = useState<Record<string, boolean>>({});
+  const [decisionModal, setDecisionModal] = useState<{
+    proposal: TrafficRecoveryAction;
+    decision: 'APPROVED' | 'REJECTED' | 'RETURNED_FOR_REVIEW';
+  } | null>(null);
+  const [decisionInspector, setDecisionInspector] = useState('');
+  const [decisionReason, setDecisionReason] = useState('');
+  const [decisionSubmitting, setDecisionSubmitting] = useState(false);
+  const [decisionFeedback, setDecisionFeedback] = useState<{ msg: string; type: 'success' | 'error' } | null>(null);
+
+  useEffect(() => {
+    listPlannedBlocks({ status: 'APPROVED' })
+      .then((res) => {
+        const ids = (res.blocks ?? []).map((block: PlannedBlock) => block.block_id);
+        setApprovedBlockIds(new Set(ids));
+      })
+      .catch(() => { /* Approval filtering remains local if the registry is unavailable. */ });
+  }, []);
+
+  const fetchRecoveryProposals = useCallback(async () => {
+    setRecoveryLoading(true);
+    try {
+      const data = await getRecoveryProposals();
+      if (data && data.proposals) {
+        setRecoveryPlans(data.proposals);
+      }
+    } catch (e) {
+      console.error('Failed to fetch recovery proposals:', e);
+    } finally {
+      setRecoveryLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (activeView === 'deferred' && isCoaTraffic) {
+      fetchRecoveryProposals();
+    }
+  }, [activeView, fetchRecoveryProposals, isCoaTraffic]);
+
+  const handleOpenDecisionModal = (proposal: TrafficRecoveryAction, decision: 'APPROVED' | 'REJECTED' | 'RETURNED_FOR_REVIEW') => {
+    setDecisionModal({ proposal, decision });
+    setDecisionInspector(user?.display_name || user?.username || 'Section Controller');
+    setDecisionReason('');
+    setDecisionFeedback(null);
+  };
+
+  const handleConfirmDecision = async () => {
+    if (!decisionModal) return;
+    if (!decisionReason.trim()) {
+      setDecisionFeedback({ msg: 'Please enter a justification or reason for this operational decision.', type: 'error' });
+      return;
+    }
+    setDecisionSubmitting(true);
+    setDecisionFeedback(null);
+    try {
+      const res = await submitRecoveryDecision(decisionModal.proposal.proposal_id, {
+        decision: decisionModal.decision,
+        inspector: decisionInspector,
+        reason: decisionReason,
+      });
+      setDecisionFeedback({
+        msg: `Decision recorded successfully (${decisionModal.decision}). ${res.replan ? 'Protected re-planning was triggered.' : ''}`,
+        type: 'success',
+      });
+      setTimeout(() => {
+        setDecisionModal(null);
+        fetchRecoveryProposals();
+      }, 1500);
+    } catch (e: any) {
+      setDecisionFeedback({ msg: e.message || 'Failed to submit recovery decision.', type: 'error' });
+    } finally {
+      setDecisionSubmitting(false);
+    }
+  };
 
   const handleRunSolver = async () => {
     setLoading(true);
@@ -635,6 +726,7 @@ export default function PlannerView() {
         await approveBlock(approvalModal.block.block_id, approvalInspector, approvalReason);
         const newStatus = approvalModal.level === 'DEPT' ? 'DEPT_APPROVED' : 'DRM_APPROVED';
         setApprovalStatuses(prev => ({ ...prev, [approvalModal.block.block_id]: newStatus }));
+        setApprovedBlockIds(prev => new Set(prev).add(approvalModal.block.block_id));
 
         // BDMS Download loop: Generate assessment on the fly and trigger download
         try {
@@ -656,7 +748,7 @@ export default function PlannerView() {
             detailed_work_description: 'Resolved from stored source task records',
             protection_requirements: block.isolation_requirements.join(', ') || 'Data unavailable - manual verification required',
             personnel_equipment_departments: 'Resolved from stored source task records',
-            prepared_by: 'AI Block Optimizer',
+            prepared_by: 'RailFlow Block Optimizer',
             source_task_ids: block.task_ids,
           });
           // The planned-block approval has just been recorded above. Mirror that
@@ -748,8 +840,14 @@ export default function PlannerView() {
     return cleanItem.includes(cleanTarget) || cleanTarget.includes(cleanItem);
   };
 
+  const isApprovedBlock = (block: PlannedBlock) => {
+    const status = approvalStatuses[block.block_id] || block.status;
+    return approvedBlockIds.has(block.block_id)
+      || status === 'APPROVED' || status === 'DEPT_APPROVED' || status === 'DRM_APPROVED';
+  };
+
   const filteredBlocks = planResult?.planned_blocks.filter(b =>
-    isCorridorMatch(b.corridor_id, selectedCorridor)
+    isCorridorMatch(b.corridor_id, selectedCorridor) && !isApprovedBlock(b)
   ) ?? [];
 
   const blocksByDate: Record<string, PlannedBlock[]> = {};
@@ -790,42 +888,25 @@ export default function PlannerView() {
               <Cpu className="w-4 h-4" />
             </div>
             <h2 className="text-sm font-bold text-white tracking-tight">
-              AI Block Optimizer — {schedulerLabel}
+              RailFlow Block Optimizer
             </h2>
-            <span className={`px-2 py-0.5 rounded text-[9px] font-mono font-bold border ${loading ? 'bg-amber-500/10 text-amber-400 border-amber-500/30' : 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
-              }`}>
-              {loading ? '⟳ SOLVING' : '● READY'}
-            </span>
+            
           </div>
-          <p className="text-[10px] text-slate-500">
-            Multi-dept co-possession · TMS + SMMS + TDMS · 7-day planning horizon · XGBoost failure-risk scoring
-          </p>
+          
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           {/* Corridor filter */}
-          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900/80 border border-slate-700 text-xs">
+          <div className="w-48 flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900/80 border border-slate-700 text-xs">
             <Filter className="w-3 h-3 text-cyan-400" />
             <select
               value={selectedCorridor}
               onChange={e => setSelectedCorridor(e.target.value)}
-              className="bg-transparent text-slate-200 outline-none cursor-pointer text-xs"
+              className="min-w-0 w-full bg-transparent text-slate-200 outline-none cursor-pointer text-xs truncate"
             >
               {corridors.map(c => (
                 <option key={c.id} value={c.id} className="bg-slate-900">{c.name}</option>
               ))}
-            </select>
-          </div>
-
-          {/* Time limit */}
-          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900/80 border border-slate-700 text-xs text-slate-300">
-            <Clock className="w-3 h-3 text-slate-400" />
-            <select
-              value={maxSolveTime}
-              onChange={e => setMaxSolveTime(Number(e.target.value))}
-              className="bg-transparent text-cyan-400 font-bold outline-none cursor-pointer"
-            >
-              {[10, 15, 30].map(t => <option key={t} value={t} className="bg-slate-900">{t}s</option>)}
             </select>
           </div>
 
@@ -839,15 +920,7 @@ export default function PlannerView() {
             {comparing ? 'Benchmarking…' : 'Baseline Benchmark'}
           </button>
 
-          {/* Monthly Planner */}
-          <button
-            onClick={() => setActiveView('monthly')}
-            disabled={loading || comparing}
-            className={`px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-50 ${activeView === 'monthly' ? 'bg-purple-500/20 text-purple-300 border border-purple-500/50' : 'bg-slate-900 hover:bg-slate-800 text-purple-400 border border-purple-500/30'}`}
-          >
-            <CalendarDays className="w-3.5 h-3.5" />
-            30-Day Plan
-          </button>
+          
 
           {/* Export PDF (Official Circular Print) */}
           <button
@@ -920,7 +993,7 @@ export default function PlannerView() {
         {[
           { id: 'schedule', label: `Schedule (${filteredBlocks.length})`, icon: <Calendar className="w-3.5 h-3.5" /> },
           ...(comparisonResult ? [{ id: 'comparison', label: 'Baseline Comparison', icon: <BarChart3 className="w-3.5 h-3.5" /> }] : []),
-          { id: 'deferred', label: `Deferred (${filteredDeferredTasks.length})`, icon: <AlertTriangle className="w-3.5 h-3.5" /> },
+          ...(canSeeDeferred ? [{ id: 'deferred', label: isCoaTraffic ? `COA Recovery (${filteredDeferredTasks.length})` : `Deferred (${filteredDeferredTasks.length})`, icon: <AlertTriangle className="w-3.5 h-3.5" /> }] : []),
           { id: 'monthly', label: 'Monthly Plan', icon: <CalendarDays className="w-3.5 h-3.5" /> },
           { id: 'audit', label: 'Audit Trail', icon: <ClipboardList className="w-3.5 h-3.5" /> },
           { id: 'rl', label: 'RL Scheduler', icon: <Sparkles className="w-3.5 h-3.5" /> },
@@ -1108,28 +1181,254 @@ export default function PlannerView() {
         </div>
       )}
 
-      {/* ── DEFERRED VIEW ── */}
+      {/* ── DEFERRED & RECOVERY VIEW ── */}
       {activeView === 'deferred' && (
-        <div className="space-y-3 animate-in fade-in duration-300">
+        <div className="space-y-4 animate-in fade-in duration-300">
+          {/* Top Operational Banner */}
+          <div className="glass-panel p-4 rounded-xl border border-blue-500/20 bg-blue-950/20 flex items-start gap-3">
+            <ShieldAlert className="w-5 h-5 text-blue-400 mt-0.5 flex-shrink-0" />
+            <div className="text-xs">
+              <div className="font-semibold text-white mb-0.5">{isCoaTraffic ? 'Maintenance Recovery Options (Decision-Support)' : 'Deferred Tasks (Review Only)'}</div>
+              <p className="text-slate-300 leading-relaxed">
+                {isCoaTraffic
+                  ? 'RailFlow recommends operational options only. Train delay, diversion, hold, and cancellation require COA/controller approval and are not executed automatically.'
+                  : 'Deferred tasks are shown for operational awareness. Recovery decisions and train regulation remain with the COA controller.'}
+              </p>
+            </div>
+          </div>
+
           {filteredDeferredTasks.length === 0 ? (
             <div className="glass-panel p-8 text-center rounded-2xl text-slate-500 border border-slate-800">
               {selectedCorridor !== 'ALL' ? 'No deferred tasks for selected corridor.' : 'No deferred tasks — all tasks were scheduled.'}
             </div>
           ) : (
-            filteredDeferredTasks.map(tid => (
-              <div key={tid} className="glass-panel p-4 rounded-xl border border-amber-500/20 flex items-start gap-4">
-                <AlertTriangle className="w-4 h-4 text-amber-400 mt-0.5 flex-shrink-0" />
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 mb-0.5">
-                    <span className="text-xs font-mono font-bold text-white">{tid}</span>
-                    <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-400 border border-amber-500/30">DEFERRED</span>
+            filteredDeferredTasks.map(tid => {
+              const plan = recoveryPlans.find(p => p.task_id === tid);
+              const recAction = plan?.recommended_action;
+              const isExpanded = expandedRecovery[tid] ?? true;
+              const reasonText = plan?.failure_reason || planResult?.deferral_reasons?.[tid] || 'No suitable window found within planning horizon.';
+
+              return (
+                <div key={tid} className="glass-panel rounded-2xl border border-slate-700/60 overflow-hidden shadow-lg">
+                  {/* Task Header */}
+                  <div className="p-4 bg-slate-900/70 border-b border-slate-800 flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex items-center gap-2.5">
+                      <div className="p-1.5 rounded-lg bg-amber-500/10 text-amber-400 border border-amber-500/30">
+                        <AlertTriangle className="w-4 h-4" />
+                      </div>
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs font-mono font-bold text-white">{tid}</span>
+                          <span className="text-[9px] font-mono px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30 font-semibold">
+                            DEFERRED
+                          </span>
+                          {plan?.escalation_required && (
+                            <span className="text-[9px] font-mono px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/40 font-bold animate-pulse">
+                              SAFETY CRITICAL — ESCALATION REQUIRED
+                            </span>
+                          )}
+                        </div>
+                        {plan?.corridor_id && (
+                          <div className="text-[10px] font-mono text-slate-400 mt-0.5">
+                            Corridor: <span className="text-slate-200">{plan.corridor_id}</span>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    {isCoaTraffic && <button
+                      onClick={() => setExpandedRecovery(prev => ({ ...prev, [tid]: !isExpanded }))}
+                      className="px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 flex items-center gap-1.5 transition-colors cursor-pointer"
+                    >
+                      <span>{isExpanded ? 'Hide Options' : 'Review Recovery Options'}</span>
+                      {isExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                    </button>}
                   </div>
-                  <p className="text-[11px] text-slate-400 leading-relaxed">
-                    {planResult?.deferral_reasons?.[tid] ?? 'No suitable window found within planning horizon.'}
-                  </p>
+
+                  {/* Deferral Rationale */}
+                  <div className="px-5 py-3 bg-slate-800/90 border-b border-slate-700 text-xs text-slate-200 flex items-start gap-2">
+                    <Info className="w-3.5 h-3.5 text-amber-300 mt-0.5 flex-shrink-0" />
+                    <div>
+                      <span className="font-semibold text-amber-200">Deferral Cause: </span>
+                      <span>{reasonText}</span>
+                    </div>
+                  </div>
+
+                  {isExpanded && isCoaTraffic && (
+                    <div className="p-5 space-y-5">
+                      {/* 1. Recommended Action Card */}
+                      {recAction && (
+                        <div className="rounded-xl border border-cyan-500/40 bg-slate-800/95 p-4 shadow-inner shadow-cyan-950/20">
+                          <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                            <div className="flex items-center gap-2">
+                              <span className="text-[10px] font-mono font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-cyan-950 text-cyan-200 border border-cyan-400/50">
+                                Recommended Action: {recAction.action_type.replace(/_/g, ' ')}
+                              </span>
+                              <span className={`text-[9px] font-mono px-2 py-0.5 rounded border ${
+                                recAction.status === 'APPROVED'
+                                  ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
+                                  : recAction.status === 'REJECTED'
+                                    ? 'bg-rose-500/20 text-rose-300 border-rose-500/40'
+                                    : 'bg-amber-950 text-amber-200 border-amber-400/50'
+                              }`}>
+                                {recAction.status === 'APPROVED' ? 'APPROVED BY COA' : 'COA Approval Required'}
+                              </span>
+                            </div>
+                            <div className="text-[10px] font-mono text-slate-400">
+                              Disruption Score: <span className="text-cyan-300 font-bold">{recAction.priority_score.toFixed(1)}</span>
+                            </div>
+                          </div>
+
+                          <p className="text-xs text-white leading-relaxed mb-2 font-medium">
+                            {recAction.reason}
+                          </p>
+                          {recAction.safety_notes && (
+                            <p className="text-[11px] text-slate-400 italic mb-3">
+                              Safety Directive: {recAction.safety_notes}
+                            </p>
+                          )}
+
+                          {recAction.station_or_loop && (
+                            <div className="text-[11px] font-mono text-amber-100 bg-amber-950 px-2.5 py-1 rounded border border-amber-400/50 inline-block mb-3">
+                              Hold Location: {recAction.station_or_loop}
+                            </div>
+                          )}
+
+                          {recAction.train_ids && recAction.train_ids.length > 0 && (
+                            <div className="text-[11px] font-mono text-slate-300 mb-3">
+                              Target Train Services: <span className="text-cyan-300">{recAction.train_ids.join(', ')}</span>
+                              {recAction.proposed_delay_minutes ? ` · Expected Delay: ${recAction.proposed_delay_minutes} min` : ''}
+                            </div>
+                          )}
+
+                          {/* Approval Actions */}
+                              {isCoaTraffic && recAction.status !== 'APPROVED' && (
+                            <div className="flex items-center gap-2 pt-2 border-t border-slate-800">
+                              <button
+                                onClick={() => handleOpenDecisionModal(recAction, 'APPROVED')}
+                                className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/40 transition-colors flex items-center gap-1.5 cursor-pointer"
+                              >
+                                <Check className="w-3.5 h-3.5" /> Approve (COA)
+                              </button>
+                              <button
+                                onClick={() => handleOpenDecisionModal(recAction, 'REJECTED')}
+                                className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 border border-rose-500/40 transition-colors flex items-center gap-1.5 cursor-pointer"
+                              >
+                                <X className="w-3.5 h-3.5" /> Reject
+                              </button>
+                              <button
+                                onClick={() => handleOpenDecisionModal(recAction, 'RETURNED_FOR_REVIEW')}
+                                className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 transition-colors flex items-center gap-1.5 cursor-pointer"
+                              >
+                                <RotateCcw className="w-3.5 h-3.5" /> Return for Review
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                      {/* 2. Next Available Windows */}
+                      {plan?.next_windows && plan.next_windows.length > 0 && (
+                        <div>
+                          <h4 className="text-xs font-bold font-mono text-cyan-400 uppercase tracking-wider mb-2.5 flex items-center gap-1.5">
+                            <Clock className="w-3.5 h-3.5" /> Next Available Windows (Outside Current Horizon)
+                          </h4>
+                          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                            {plan.next_windows.map((w, idx) => (
+                              <div key={idx} className="bg-slate-900/80 rounded-xl p-3 border border-slate-800 text-xs">
+                                <div className="flex items-center justify-between mb-1">
+                                  <span className="font-mono text-white font-semibold">{w.date}</span>
+                                  <span className="text-[10px] font-mono text-cyan-400 bg-cyan-950 px-1.5 py-0.5 rounded border border-cyan-800">
+                                    {w.duration_minutes} min
+                                  </span>
+                                </div>
+                                <div className="text-[11px] text-slate-400 mb-1">
+                                  {new Date(w.start_time).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: false })} – {new Date(w.end_time).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: false })}
+                                </div>
+                                <div className="text-[10px] font-mono text-slate-500 flex justify-between">
+                                  <span>Conflict Disruption:</span>
+                                  <span className="text-slate-300">{Number(w.conflict_cost || 0).toFixed(1)}</span>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      {/* 3. Maintenance Splitting Proposal */}
+                      {plan?.split_proposal && (
+                        <div className="rounded-xl border border-purple-400/40 bg-slate-800/95 p-4 shadow-inner shadow-purple-950/20">
+                          <div className="flex items-center justify-between gap-2 mb-2">
+                            <div className="flex items-center gap-2">
+                              <Split className="w-4 h-4 text-purple-400" />
+                              <span className="text-xs font-bold text-white font-mono">
+                                Maintenance Splitting Proposal
+                              </span>
+                            </div>
+                            <span className="text-[9px] font-mono px-2 py-0.5 rounded bg-purple-950 text-purple-200 border border-purple-400/50">
+                              Engineering Validation Required
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-slate-400 mb-3">
+                            {plan.split_proposal.provenance}
+                          </p>
+                          <div className="space-y-2">
+                            {plan.split_proposal.phases.map((ph, pIdx) => (
+                              <div key={pIdx} className="bg-slate-900/90 rounded-lg p-3 border border-slate-800 text-xs flex flex-col md:flex-row md:items-center justify-between gap-2">
+                                <div>
+                                  <div className="font-semibold text-white">{ph.phase_name}</div>
+                                  <div className="text-[11px] text-slate-400 mt-0.5">
+                                    Crew: {ph.required_crew_type || 'Standard Gang'} ({ph.required_crew_count} staff)
+                                    {ph.isolation_requirements?.length ? ` · Isolation: ${ph.isolation_requirements.join(', ')}` : ''}
+                                  </div>
+                                </div>
+                                <span className="font-mono text-purple-100 font-bold text-[11px] bg-purple-950 px-2 py-1 rounded border border-purple-400/40 flex-shrink-0">
+                                  {ph.estimated_duration_minutes} min
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      {/* 4. Alternative Options */}
+                      {plan?.alternatives && plan.alternatives.length > 0 && (
+                        <div>
+                          <h4 className="text-xs font-bold font-mono text-slate-400 uppercase tracking-wider mb-2 flex items-center gap-1.5">
+                            <Layers className="w-3.5 h-3.5" /> Alternative Regulation Options
+                          </h4>
+                          <div className="space-y-2">
+                            {plan.alternatives.map((alt, aIdx) => (
+                              <div key={aIdx} className="bg-slate-900/60 rounded-xl p-3 border border-slate-800/80 text-xs flex flex-col md:flex-row md:items-center justify-between gap-3">
+                                <div className="flex-1">
+                                  <div className="flex items-center gap-2 mb-1">
+                                    <span className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-800 text-cyan-300 border border-slate-700">
+                                      {alt.action_type.replace(/_/g, ' ')}
+                                    </span>
+                                    <span className="text-[10px] font-mono text-slate-500">
+                                      Score: {alt.priority_score.toFixed(1)}
+                                    </span>
+                                  </div>
+                                  <p className="text-slate-300 text-[11px] leading-snug">{alt.reason}</p>
+                                </div>
+                                {isCoaTraffic && alt.status !== 'APPROVED' && (
+                                  <button
+                                    onClick={() => handleOpenDecisionModal(alt, 'APPROVED')}
+                                    className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 transition-colors flex-shrink-0 cursor-pointer"
+                                  >
+                                    Approve This Option
+                                  </button>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
-              </div>
-            ))
+              );
+            })
           )}
         </div>
       )}
@@ -1428,6 +1727,107 @@ export default function PlannerView() {
         </div>,
         document.body
       )}
+
+      {/* ── Recovery Decision Modal ── */}
+      {decisionModal && createPortal(
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm"
+          onClick={() => setDecisionModal(null)}>
+          <div className="glass-panel rounded-2xl border border-slate-600/50 p-6 max-w-md w-full shadow-2xl"
+            onClick={e => e.stopPropagation()}>
+            <div className="flex items-center gap-3 mb-5">
+              <div className={`p-2 rounded-xl border ${
+                decisionModal.decision === 'APPROVED'
+                  ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400'
+                  : decisionModal.decision === 'REJECTED'
+                    ? 'bg-red-500/10 border-red-500/30 text-red-400'
+                    : 'bg-amber-500/10 border-amber-500/30 text-amber-400'
+              }`}>
+                {decisionModal.decision === 'APPROVED' ? <Check className="w-5 h-5" /> : <X className="w-5 h-5" />}
+              </div>
+              <div>
+                <h3 className="text-sm font-bold text-white">
+                  COA Recovery Decision: {decisionModal.decision.replace(/_/g, ' ')}
+                </h3>
+                <div className="text-[10px] font-mono text-slate-500">{decisionModal.proposal.proposal_id}</div>
+              </div>
+              <button onClick={() => setDecisionModal(null)} className="ml-auto text-slate-500 hover:text-white cursor-pointer">
+                <XCircle className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Proposal summary */}
+            <div className="bg-slate-900/60 rounded-xl p-3 border border-slate-800 mb-4 text-xs">
+              <div className="text-slate-400 mb-1">
+                <span className="text-white font-mono">{decisionModal.proposal.corridor_id}</span>
+                {' · '}{decisionModal.proposal.action_type.replace(/_/g, ' ')}
+              </div>
+              <div className="text-slate-300 leading-snug">
+                {decisionModal.proposal.reason}
+              </div>
+            </div>
+
+            {decisionFeedback && (
+              <div className={`mb-4 p-3 rounded-lg text-xs border ${
+                decisionFeedback.type === 'success'
+                  ? 'bg-emerald-950/30 border-emerald-500/30 text-emerald-300'
+                  : 'bg-rose-950/30 border-rose-500/30 text-rose-300'
+              }`}>
+                {decisionFeedback.msg}
+              </div>
+            )}
+
+            {/* Inspector Identity */}
+            <div className="mb-3">
+              <label className="text-[10px] font-mono text-slate-400 uppercase tracking-wider block mb-1">
+                Authorizing Controller / Inspector Name *
+              </label>
+              <input
+                type="text"
+                value={decisionInspector}
+                onChange={e => setDecisionInspector(e.target.value)}
+                placeholder="e.g. Chief Controller / Section Controller (COA)"
+                className="w-full bg-slate-900/80 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white placeholder-slate-600 outline-none focus:border-cyan-500/60 transition-colors"
+              />
+            </div>
+
+            {/* Decision Reason */}
+            <div className="mb-5">
+              <label className="text-[10px] font-mono text-slate-400 uppercase tracking-wider block mb-1">
+                Operational Rationale / Conditions *
+              </label>
+              <textarea
+                rows={3}
+                value={decisionReason}
+                onChange={e => setDecisionReason(e.target.value)}
+                placeholder="e.g. Approved due to urgent ultrasonic flaw detection finding; passenger regulation accepted."
+                className="w-full bg-slate-900/80 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white placeholder-slate-600 outline-none focus:border-cyan-500/60 transition-colors resize-none"
+              />
+            </div>
+
+            <div className="flex gap-3">
+              <button
+                onClick={() => setDecisionModal(null)}
+                className="flex-1 py-2 rounded-xl text-xs font-semibold text-slate-400 border border-slate-700 hover:text-white hover:border-slate-600 transition-all cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleConfirmDecision}
+                disabled={decisionSubmitting || !decisionInspector.trim() || !decisionReason.trim()}
+                className={`flex-1 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer disabled:opacity-50 ${
+                  decisionModal.decision === 'APPROVED'
+                    ? 'bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-400 border border-emerald-500/40'
+                    : 'bg-red-500/20 hover:bg-red-500/30 text-red-400 border border-red-500/40'
+                }`}
+              >
+                {decisionSubmitting ? 'Recording…' : `Confirm ${decisionModal.decision.replace(/_/g, ' ')}`}
+              </button>
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
+
       {explainBlock && (
         <ExplainModal block={explainBlock} onClose={() => setExplainBlock(null)} />
       )}

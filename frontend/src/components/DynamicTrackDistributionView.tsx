@@ -203,32 +203,41 @@ function CorridorOperationalMap({ data }: { data: TrackDistributionData }) {
   const fallback = data.topology.nodes.filter(n => n.node_type === 'STATION').map((n, index) => ({ station_id: n.node_id, station_name: n.label, latitude: 20 - index, longitude: 73 + index }));
   const nodes = route.length >= 2 ? route : fallback;
   const selected = data.network_context?.selected_block;
-  const fromIndex = Math.max(0, nodes.findIndex(n => n.station_name === selected?.from_station));
-  const toIndex = Math.max(0, nodes.findIndex(n => n.station_name === selected?.to_station));
-  const segmentStart = Math.min(fromIndex, toIndex), segmentEnd = Math.max(fromIndex, toIndex);
+  const blockFromStation = selected?.from_station || data.from_station;
+  const blockToStation = selected?.to_station || data.to_station;
+  const matchedFromIndex = nodes.findIndex(n => n.station_name === blockFromStation);
+  const matchedToIndex = nodes.findIndex(n => n.station_name === blockToStation);
+  const hasHoldRecommendation = data.recommendations?.some(r => r.action === 'HOLD_FOR_BLOCK') ?? false;
+  const hasMatchedBlock = matchedFromIndex >= 0 && matchedToIndex >= 0 && matchedFromIndex !== matchedToIndex;
+  const showActiveBlockedSegment = hasMatchedBlock && !hasHoldRecommendation;
+  const segmentStart = hasMatchedBlock ? Math.min(matchedFromIndex, matchedToIndex) : 0;
+  const segmentEnd = hasMatchedBlock ? Math.max(matchedFromIndex, matchedToIndex) : 0;
   const lats = nodes.map(n => n.latitude), lngs = nodes.map(n => n.longitude);
   const minLat = Math.min(...lats), maxLat = Math.max(...lats), minLng = Math.min(...lngs), maxLng = Math.max(...lngs);
   const point = (node: typeof nodes[number]) => ({ x: 56 + ((node.longitude - minLng) / Math.max(.01, maxLng - minLng)) * 888, y: 310 - ((node.latitude - minLat) / Math.max(.01, maxLat - minLat)) * 230 });
   const points = nodes.map(point);
   const polyline = (items: typeof points) => items.map(p => `${p.x},${p.y}`).join(' ');
   const bypass = selected?.has_physical_bypass ? (selected.bypass_nodes || []).filter(n => n.latitude && n.longitude).map(point) : [];
+  const hasDeferredBlock = hasHoldRecommendation;
   return <svg viewBox="0 0 1000 360" className="w-full block bg-[#f7fafc]" aria-label="Corridor operational map">
     <defs><pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M 32 0 L 0 0 0 32" fill="none" stroke="#dbeafe" strokeWidth="1" /></pattern></defs>
     <rect width="1000" height="360" fill="url(#grid)" />
     <text x="32" y="28" fill="#475569" fontSize="11" fontFamily="monospace">{data.from_station} → {data.to_station} · {nodes.length} mapped stations · OSM-derived network geometry</text>
     <polyline points={polyline(points)} fill="none" stroke="#38bdf8" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
-    {segmentEnd > segmentStart && <polyline points={polyline(points.slice(segmentStart, segmentEnd + 1))} fill="none" stroke="#ef4444" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />}
+    {hasHoldRecommendation && <polyline points={polyline(points)} fill="none" stroke="#8b5cf6" strokeWidth="3.5" strokeDasharray="8 10" strokeLinecap="round" strokeLinejoin="round" opacity="0.68" />}
+    {showActiveBlockedSegment && segmentEnd > segmentStart && <polyline points={polyline(points.slice(segmentStart, segmentEnd + 1))} fill="none" stroke="#ef4444" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />}
     {bypass.length > 2 && <><polyline points={polyline(bypass)} fill="none" stroke="#10b981" strokeWidth="5" strokeDasharray="10 7" strokeLinecap="round" strokeLinejoin="round" />
       {bypass.map((p, index) => <g key={`bypass-${index}`}><circle cx={p.x} cy={p.y} r="4" fill="#ecfdf5" stroke="#059669" strokeWidth="2" /><text x={p.x} y={p.y - 11} textAnchor="middle" fill="#047857" fontSize="9">{selected?.bypass_nodes?.[index]?.station_name}</text></g>)}</>}
     {points.map((p, index) => <g key={nodes[index].station_id}>
-      <circle cx={p.x} cy={p.y} r={index === 0 || index === points.length - 1 ? 8 : 5} fill="white" stroke={index >= segmentStart && index <= segmentEnd ? '#ef4444' : '#0369a1'} strokeWidth="3" />
+      <circle cx={p.x} cy={p.y} r={index === 0 || index === points.length - 1 ? 8 : 5} fill="white" stroke={showActiveBlockedSegment && index >= segmentStart && index <= segmentEnd ? '#ef4444' : '#0369a1'} strokeWidth="3" />
       <text x={p.x} y={p.y + (index % 2 ? 21 : -14)} textAnchor="middle" fill="#1e293b" fontWeight={index === 0 || index === points.length - 1 ? 'bold' : 'normal'} fontSize={index === 0 || index === points.length - 1 ? 12 : 9}>{nodes[index].station_name}</text>
     </g>)}
-    {segmentEnd > segmentStart && <g><rect x={(points[segmentStart].x + points[segmentEnd].x) / 2 - 72} y="142" width="144" height="42" rx="7" fill="#ef4444" /><text x={(points[segmentStart].x + points[segmentEnd].x) / 2} y="159" textAnchor="middle" fill="white" fontSize="10" fontWeight="bold">BLOCKED SECTION</text><text x={(points[segmentStart].x + points[segmentEnd].x) / 2} y="174" textAnchor="middle" fill="white" fontSize="9">{data.active_block.start_time}–{data.active_block.end_time}</text></g>}
+    {showActiveBlockedSegment && segmentEnd > segmentStart && <g><rect x={(points[segmentStart].x + points[segmentEnd].x) / 2 - 72} y="142" width="144" height="42" rx="7" fill="#ef4444" /><text x={(points[segmentStart].x + points[segmentEnd].x) / 2} y="159" textAnchor="middle" fill="white" fontSize="10" fontWeight="bold">BLOCKED SECTION</text><text x={(points[segmentStart].x + points[segmentEnd].x) / 2} y="174" textAnchor="middle" fill="white" fontSize="9">{data.active_block.start_time}–{data.active_block.end_time}</text></g>}
     <g transform="translate(720,42)"><rect width="245" height="50" rx="8" fill={bypass.length > 2 ? '#ecfdf5' : '#fff7ed'} stroke={bypass.length > 2 ? '#34d399' : '#fb923c'} />
       <text x="12" y="20" fill={bypass.length > 2 ? '#047857' : '#c2410c'} fontWeight="bold" fontSize="10">{bypass.length > 2 ? 'ALTERNATE PATH — CANDIDATE' : 'NO VALIDATED ALTERNATE PATH'}</text>
       <text x="12" y="37" fill="#475569" fontSize="9">{bypass.length > 2 ? selected?.bypass_station_names?.join(' → ') : 'Hold / queue / reschedule until block release'}</text></g>
     <g transform="translate(32,326)"><line x1="0" x2="30" stroke="#38bdf8" strokeWidth="4" /><text x="36" y="4" fill="#475569" fontSize="10">Normal corridor</text><line x1="145" x2="175" stroke="#ef4444" strokeWidth="5" /><text x="181" y="4" fill="#475569" fontSize="10">Blocked segment</text>{bypass.length > 2 && <><line x1="290" x2="320" stroke="#10b981" strokeWidth="4" strokeDasharray="8 5" /><text x="326" y="4" fill="#475569" fontSize="10">Physical bypass candidate</text></>}</g>
+    {hasDeferredBlock && <g transform="translate(32,348)"><line x1="0" x2="30" stroke="#8b5cf6" strokeWidth="3" strokeDasharray="6 5" /><text x="36" y="4" fill="#6d28d9" fontSize="10">Deferred block — awaiting feasible possession window</text></g>}
   </svg>;
 }
 
@@ -791,30 +800,29 @@ function TrafficDecisionPanel({ data }: { data: TrackDistributionData }) {
   const decisions = data.recommendations || [];
   const network = data.network_context;
   return (
-    <section className="rounded-2xl border border-cyan-500/20 bg-gradient-to-br from-slate-900 to-slate-950 p-5">
+    <section className="rounded-2xl border border-slate-200 bg-slate-50 p-5 shadow-sm">
       <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
         <div>
-          <h3 className="text-sm font-bold text-white font-mono flex items-center gap-2"><Activity className="w-4 h-4 text-cyan-400" />AI Traffic Decision Support</h3>
-          <p className="text-[11px] text-slate-400 mt-1">Explainable, rules-and-graph simulation — not an autonomous operating instruction.</p>
+          <h3 className="text-sm font-bold text-slate-800 font-mono flex items-center gap-2"><Activity className="w-4 h-4 text-cyan-600" />AI Traffic Decision Support</h3>
         </div>
-        <span className="text-[10px] font-mono px-2 py-1 rounded border border-amber-500/30 text-amber-300 bg-amber-500/10">{data.data_mode || 'SIMULATION'}</span>
+        <span className="text-[10px] font-mono px-2 py-1 rounded border border-amber-300 text-amber-800 bg-amber-50">{data.data_mode || 'SIMULATION'}</span>
       </div>
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
-        <div className="rounded-xl border border-slate-700 bg-slate-950/50 p-3 text-[11px] font-mono">
-          <p className="text-cyan-300 font-bold mb-2">Station-pair evidence</p>
-          <p className="text-slate-300">Block: {data.from_station} → {data.to_station}</p>
-          <p className="text-slate-400 mt-1">{data.number_of_tracks} track{data.number_of_tracks === 1 ? '' : 's'} from corridor data</p>
-          <p className={`mt-2 ${network?.network_matched ? 'text-emerald-400' : 'text-amber-400'}`}>{network?.network_matched ? 'OSM station/edge network matched' : 'No OSM pair match — existing corridor graph retained'}</p>
-          {network?.has_physical_bypass && <p className="text-teal-300 mt-1">Physical bypass candidate: {network.bypass_station_names?.join(' → ')}</p>}
-          {network?.openrailwaymap_url && <a href={network.openrailwaymap_url} target="_blank" rel="noreferrer" className="inline-block mt-2 text-cyan-300 hover:text-cyan-100 underline underline-offset-2">Open in OpenRailwayMap (OSM reference)</a>}
+        <div className="rounded-xl border border-slate-200 bg-white p-3 text-[11px] font-mono">
+          <p className="text-cyan-700 font-bold mb-2">Station-pair evidence</p>
+          <p className="text-slate-700">Block: {data.from_station} → {data.to_station}</p>
+          <p className="text-slate-600 mt-1">{data.number_of_tracks} track{data.number_of_tracks === 1 ? '' : 's'} from corridor data</p>
+          <p className={`mt-2 ${network?.network_matched ? 'text-emerald-700' : 'text-amber-700'}`}>{network?.network_matched ? 'OSM station/edge network matched' : 'No OSM pair match — existing corridor graph retained'}</p>
+          {network?.has_physical_bypass && <p className="text-teal-700 mt-1">Physical bypass candidate: {network.bypass_station_names?.join(' → ')}</p>}
+          {network?.openrailwaymap_url && <a href={network.openrailwaymap_url} target="_blank" rel="noreferrer" className="inline-block mt-2 text-cyan-700 hover:text-cyan-900 underline underline-offset-2">Open in OpenRailwayMap (OSM reference)</a>}
         </div>
         <div className="lg:col-span-2 space-y-2">
-          {decisions.length === 0 ? <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/5 p-4 text-xs text-emerald-300 font-mono">No timetable movement overlaps this possession window.</div> : decisions.slice(0, 3).map((decision) => (
-            <div key={decision.train_number} className="rounded-xl border border-slate-700 bg-slate-950/50 p-3">
-              <div className="flex flex-wrap justify-between gap-2 text-xs font-mono"><span className="font-bold text-white">Train #{decision.train_number}: {decision.action.replaceAll('_', ' ')}</span><span className={decision.recommended ? 'text-emerald-400' : 'text-rose-300'}>{decision.recommended ? `+${decision.expected_delay_minutes} min candidate` : `+${decision.expected_delay_minutes} min if held`}</span></div>
-              <ul className="mt-2 space-y-1 text-[11px] text-slate-300">{decision.reasons.map(reason => <li key={reason}>✓ {reason}</li>)}</ul>
-              {decision.rejected_alternatives.length > 0 && <p className="mt-2 text-[10px] text-amber-300">Rejected: {decision.rejected_alternatives.join(' ')}</p>}
-              <p className="mt-1 text-[10px] text-slate-500">Fallback: {decision.fallback}</p>
+          {decisions.length === 0 ? <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-xs text-emerald-800 font-mono">No timetable movement overlaps this possession window.</div> : decisions.slice(0, 3).map((decision) => (
+            <div key={decision.train_number} className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
+              <div className="flex flex-wrap justify-between gap-2 text-xs font-mono"><span className="font-bold text-slate-800">Train #{decision.train_number}: {decision.action.replaceAll('_', ' ')}</span><span className={decision.recommended ? 'text-emerald-700' : 'text-rose-700'}>{decision.recommended ? `+${decision.expected_delay_minutes} min candidate` : `+${decision.expected_delay_minutes} min if held`}</span></div>
+              <ul className="mt-2 space-y-1 text-[11px] text-slate-700">{decision.reasons.map(reason => <li key={reason}>✓ {reason}</li>)}</ul>
+              {decision.rejected_alternatives.length > 0 && <p className="mt-2 text-[10px] text-amber-700">Rejected: {decision.rejected_alternatives.join(' ')}</p>}
+              <p className="mt-1 text-[10px] text-slate-600">Fallback: {decision.fallback}</p>
             </div>
           ))}
         </div>

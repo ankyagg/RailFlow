@@ -91,7 +91,7 @@ export default function TaskTable({ department, departmentLabel, departmentColor
   const getSeverityBadge = (severity: string) => {
     switch (severity) {
       case 'CRITICAL':
-        return 'bg-rose-500/15 text-rose-300 border-rose-500/30';
+        return 'bg-red-600 text-white border-red-500';
       case 'HIGH':
         return 'bg-amber-500/15 text-amber-300 border-amber-500/30';
       case 'MEDIUM':
@@ -149,7 +149,7 @@ export default function TaskTable({ department, departmentLabel, departmentColor
                 onClick={() => setSelectedSeverity(sev)}
                 className={`px-2.5 py-1 rounded-md transition-all font-medium ${
                   selectedSeverity === sev
-                    ? 'bg-red-600 text-white shadow-sm'
+                    ? 'bg-red-600 text-white hover:text-white shadow-sm'
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
@@ -163,7 +163,7 @@ export default function TaskTable({ department, departmentLabel, departmentColor
             onClick={() => setSafetyOnly(!safetyOnly)}
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold transition-all ${
               safetyOnly
-                ? 'bg-red-50 text-red-700 border-red-200 shadow-sm'
+                ? 'bg-red-600 text-white border-red-500 shadow-sm hover:bg-red-700 hover:text-white'
                 : 'bg-white text-slate-700 border-slate-300 hover:text-slate-900'
             }`}
           >
@@ -174,18 +174,18 @@ export default function TaskTable({ department, departmentLabel, departmentColor
           {/* Report Defect Action */}
           <button
             onClick={() => setIsModalOpen(true)}
-            className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-gradient-to-r from-red-700 to-red-600 hover:from-red-600 hover:to-red-500 text-white font-bold text-xs shadow-md shadow-red-900/20 transition-all cursor-pointer"
+            className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-gradient-to-r from-red-700 to-red-600 hover:from-red-600 hover:to-red-500 !text-white hover:!text-white font-bold text-xs shadow-md shadow-red-900/20 transition-all cursor-pointer [&_*]:!text-white"
           >
-            <PlusCircle className="w-4 h-4" />
+            <PlusCircle className="w-4 h-4 !text-white" />
             Report Defect
           </button>
         </div>
       </div>
 
       {/* Main Table Area */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start lg:items-stretch">
         {/* Table Container */}
-        <div className={`${selectedTask ? 'lg:col-span-7' : 'lg:col-span-12'} min-w-0 transition-all duration-300`}>
+        <div className={`${selectedTask ? 'lg:col-span-7' : 'lg:col-span-12'} min-w-0 transition-all duration-300 lg:max-h-[calc(100dvh-220px)] lg:overflow-y-auto lg:overscroll-contain`}>
           <div className="glass-panel rounded-2xl overflow-hidden border border-slate-200 shadow-sm">
             {loading ? (
               <div className="py-20 flex flex-col items-center justify-center text-slate-500 gap-3">
@@ -293,7 +293,7 @@ export default function TaskTable({ department, departmentLabel, departmentColor
 
                           {/* Corridor & Railway Location */}
                           <td className="py-3.5 px-4 whitespace-nowrap">
-                            <div className="font-mono text-[11px] text-red-700 font-semibold bg-red-50 px-2 py-0.5 rounded border border-red-100 w-fit">
+                            <div className="font-mono text-[11px] !text-white font-semibold bg-red-600 px-2 py-0.5 rounded border border-red-500 w-fit">
                               {task.corridor_id}
                             </div>
                             <div className="font-mono text-[10px] text-slate-500 mt-1 flex items-center gap-1">
@@ -339,7 +339,7 @@ export default function TaskTable({ department, departmentLabel, departmentColor
 
         {/* Task Deep-Inspection Panel */}
         {selectedTask && (
-          <div className="lg:col-span-5 min-w-0 sticky top-6 animate-in fade-in slide-in-from-right-4 duration-200">
+          <div className="lg:col-span-5 min-w-0 sticky top-6 max-h-[calc(100dvh-220px)] overflow-y-auto overscroll-contain animate-in fade-in slide-in-from-right-4 duration-200">
             <div className="glass-panel min-w-0 p-6 rounded-2xl border border-cyan-500/30 shadow-2xl relative overflow-hidden">
               <div className="absolute top-0 right-0 w-48 h-48 bg-gradient-to-bl from-cyan-500/10 via-transparent to-transparent rounded-bl-full pointer-events-none" />
 

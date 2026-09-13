@@ -26,6 +26,7 @@ from app.db.models import (
     AuditLogModel,
     QuarantinedRecordModel,
     BlockApprovalAssessmentModel,
+    RecoveryProposalModel,
 )
 from app.schemas.asset import Asset
 from app.schemas.task import MaintenanceTask
@@ -1111,3 +1112,79 @@ def get_latest_planning_run(db: Session) -> Optional[dict]:
         "scheduler_type":          getattr(rec, "scheduler_type", "CPSAT"),
         "result_snapshot":         rec.result_snapshot,
     }
+
+
+def save_recovery_proposal_to_db(db: Session, proposal_dict: dict) -> None:
+    """Persist or update a traffic recovery proposal record."""
+    pid = proposal_dict.get("proposal_id")
+    if not pid:
+        return
+    rec = db.query(RecoveryProposalModel).filter_by(proposal_id=pid).first()
+    if rec:
+        rec.task_id = proposal_dict.get("task_id", rec.task_id)
+        rec.corridor_id = proposal_dict.get("corridor_id", rec.corridor_id)
+        rec.action_type = proposal_dict.get("action_type", rec.action_type)
+        rec.status = proposal_dict.get("status", rec.status)
+        rec.proposal_data = proposal_dict.get("proposal_data", proposal_dict)
+        if "decision" in proposal_dict:
+            rec.decision_data = proposal_dict["decision"]
+    else:
+        rec = RecoveryProposalModel(
+            proposal_id=pid,
+            task_id=proposal_dict.get("task_id", ""),
+            corridor_id=proposal_dict.get("corridor_id", ""),
+            action_type=proposal_dict.get("action_type", ""),
+            status=proposal_dict.get("status", "PROPOSED"),
+            proposal_data=proposal_dict.get("proposal_data", proposal_dict),
+            decision_data=proposal_dict.get("decision"),
+        )
+        db.add(rec)
+    db.commit()
+
+
+def get_recovery_proposals(
+    db: Session,
+    status: Optional[str] = None,
+    task_id: Optional[str] = None,
+) -> List[dict]:
+    """Retrieve recovery proposals, optionally filtered by status or task_id."""
+    query = db.query(RecoveryProposalModel)
+    if status:
+        query = query.filter(RecoveryProposalModel.status == status)
+    if task_id:
+        query = query.filter(RecoveryProposalModel.task_id == task_id)
+    records = query.order_by(RecoveryProposalModel.created_at.desc()).all()
+    results = []
+    for r in records:
+        item = dict(r.proposal_data) if isinstance(r.proposal_data, dict) else {}
+        item["proposal_id"] = r.proposal_id
+        item["task_id"] = r.task_id
+        item["corridor_id"] = r.corridor_id
+        item["action_type"] = r.action_type
+        item["status"] = r.status
+        item["decision"] = r.decision_data
+        item["created_at"] = r.created_at.isoformat() if r.created_at else None
+        item["updated_at"] = r.updated_at.isoformat() if r.updated_at else None
+        results.append(item)
+    return results
+
+
+def update_recovery_decision(
+    db: Session,
+    proposal_id: str,
+    decision_dict: dict,
+) -> Optional[dict]:
+    """Record human approval/rejection decision on a recovery proposal."""
+    rec = db.query(RecoveryProposalModel).filter_by(proposal_id=proposal_id).first()
+    if not rec:
+        return None
+    new_status = decision_dict.get("decision", "APPROVED")
+    rec.status = new_status
+    rec.decision_data = decision_dict
+    db.commit()
+    data = dict(rec.proposal_data) if isinstance(rec.proposal_data, dict) else {}
+    data["proposal_id"] = rec.proposal_id
+    data["status"] = rec.status
+    data["decision"] = rec.decision_data
+    return data
+

@@ -781,7 +781,7 @@ body {
 .stitch-authority code { color: var(--stitch-crimson); font: 11px var(--font-mono); }
 .stitch-workspace { min-width: 0; flex: 1; display: flex; flex-direction: column; background: var(--stitch-canvas); }
 .stitch-taskbar { background: #fff; border-bottom: 1px solid #cbd5e1; box-shadow: 0 2px 4px rgba(15,23,42,.06); }
-.stitch-utility-bar { min-height: 70px; padding: 10px 20px; display: flex; align-items: center; justify-content: space-between; gap: 14px; background: #fff; border-bottom: 1px solid #e2e8f0; box-shadow: 0 1px 3px rgba(15,23,42,.05); }
+.stitch-utility-bar { min-height: 60px; padding: 10px 20px; display: flex; align-items: center; justify-content: space-between; gap: 14px; background: #fff; border-bottom: 1px solid #e2e8f0; box-shadow: 0 1px 3px rgba(15,23,42,.05); }
 .stitch-utility-title { gap: 8px; flex-wrap: wrap; color: #0f172a; font-size: 16px; }
 .stitch-utility-title > svg { color: var(--stitch-crimson); }
 .stitch-status-badge, .stitch-neutral-badge { padding: 4px 7px; border-radius: 2px; font: 10px var(--font-mono); letter-spacing: .04em; }

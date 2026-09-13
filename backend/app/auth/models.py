@@ -62,7 +62,7 @@ ROLE_SYSTEM_MAP: Dict[UserRole, List[str]] = {
     UserRole.ENGINEERING: ["dashboard", "tms"],
     UserRole.S_AND_T: ["dashboard", "smms"],
     UserRole.TRACTION: ["dashboard", "tdms"],
-    UserRole.COA_TRAFFIC: ["dashboard", "coa"],
+    UserRole.COA_TRAFFIC: ["dashboard", "coa", "recovery"],
     UserRole.ADMIN: ["dashboard", "tms", "smms", "tdms", "coa", "planner", "approvals"],
 }
 
