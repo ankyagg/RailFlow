@@ -12,7 +12,7 @@ from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 
-from app.api.data import get_data_store
+from app.api.data import get_data_store, refresh_resource_data
 from app.auth.jwt_handler import get_current_user, require_system
 from app.auth.models import User, UserRole
 from app.db.database import SessionLocal
@@ -65,6 +65,7 @@ def run_solver(
     store = get_data_store()
     if not store:
         raise HTTPException(status_code=404, detail="No data loaded.")
+    refresh_resource_data(store)
 
     run_id   = _run_id()
     plan_id  = f"PLAN-{run_id}"
@@ -367,6 +368,7 @@ def run_rl_solver_endpoint(
     store = get_data_store()
     if not store:
         raise HTTPException(status_code=404, detail="No data loaded.")
+    refresh_resource_data(store)
 
     from app.services.rl_scheduling_service import solve_with_rl_service
     return solve_with_rl_service(

@@ -319,7 +319,10 @@ class SeedGenerator:
                     ))
                     # Day crews work 06:00–18:00. Dedicated night crews cover
                     # the traffic-light 18:00–06:00 possession windows.
-                    day_offsets = range(-1, 7) if is_night_shift else range(7)
+                    # Keep resource availability ahead of both weekly and
+                    # monthly planning runs; timetable data can still remain
+                    # limited to its authoritative horizon.
+                    day_offsets = range(-1, 31) if is_night_shift else range(30)
                     for day_offset in day_offsets:
                         d = self.base_date + timedelta(days=day_offset)
                         available_from = datetime.combine(
@@ -364,7 +367,7 @@ class SeedGenerator:
                         crew_size=size,
                         home_location=depot,
                     ))
-                    day_offsets = range(-1, 7) if is_night_shift else range(7)
+                    day_offsets = range(-1, 31) if is_night_shift else range(30)
                     for day_offset in day_offsets:
                         d = self.base_date + timedelta(days=day_offset)
                         avail.append(CrewAvailability(

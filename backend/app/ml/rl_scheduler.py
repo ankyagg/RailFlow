@@ -23,6 +23,23 @@ from app.ml.policy import RailFlowPolicyNet
 _MODEL_CACHE: Dict[str, Any] = {}
 
 
+def _model_limits(model: Any) -> Optional[tuple[int, int]]:
+    """Recover task/window limits from a trained model's spaces."""
+    observation_shape = getattr(getattr(model, "observation_space", None), "shape", None)
+    action_count = getattr(getattr(model, "action_space", None), "n", None)
+    if not observation_shape or len(observation_shape) != 1 or not action_count:
+        return None
+
+    observation_dimension = int(observation_shape[0])
+    for task_limit in range(1, 201):
+        for window_limit in range(1, 201):
+            expected_observation = task_limit * 21 + window_limit * 12 + 8
+            expected_actions = task_limit * (window_limit + 1)
+            if expected_observation == observation_dimension and expected_actions == int(action_count):
+                return task_limit, window_limit
+    return None
+
+
 def load_cached_model(version_info: RLModelVersion) -> Any:
     """Loads and caches an RL model from disk."""
     model_id = version_info.model_id
@@ -63,19 +80,8 @@ def rl_schedule(
     MaskablePPO or Behavior-Cloned policy with real-time hard-constraint masking.
     """
     t0 = time.time()
-    env = RailFlowSchedulingEnv(
-        solver_input=solver_input,
-        max_tasks=max_tasks,
-        max_windows=max_windows,
-    )
-
-    if not env.tasks:
-        result = SolverResult()
-        result.status = "NO_TASKS"
-        result.explanation = {"message": "No open tasks to schedule"}
-        return result
-
-    # Resolve model
+    # Resolve the model before creating the environment so its trained space
+    # dimensions remain the source of truth for inference.
     active_version = model_version or model_registry.get_active_model()
     model = None
     if active_version and active_version.model_path and Path(active_version.model_path).exists():
@@ -83,6 +89,20 @@ def rl_schedule(
             model = load_cached_model(active_version)
         except Exception:
             model = None
+
+    model_limits = _model_limits(model) if model is not None else None
+    environment_max_tasks, environment_max_windows = model_limits or (max_tasks, max_windows)
+    env = RailFlowSchedulingEnv(
+        solver_input=solver_input,
+        max_tasks=environment_max_tasks,
+        max_windows=environment_max_windows,
+    )
+
+    if not env.tasks:
+        result = SolverResult()
+        result.status = "NO_TASKS"
+        result.explanation = {"message": "No open tasks to schedule"}
+        return result
 
     obs, info = env.reset()
     done = False

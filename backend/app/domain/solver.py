@@ -330,9 +330,16 @@ def validate_solution(
             )
 
         # Constraint 3: Isolation incompatibility
-        has_power = any(t.power_isolation_required for t in assigned_tasks)
-        has_signal = any(t.signal_disconnection_required for t in assigned_tasks)
-        if has_power and has_signal:
+        has_cross_task_isolation_conflict = any(
+            power_task.power_isolation_required
+            and any(
+                signal_task.task_id != power_task.task_id
+                and signal_task.signal_disconnection_required
+                for signal_task in assigned_tasks
+            )
+            for power_task in assigned_tasks
+        )
+        if has_cross_task_isolation_conflict:
             errors.append(
                 f"Block {b.block_id} contains conflicting power isolation and signal disconnection tasks"
             )

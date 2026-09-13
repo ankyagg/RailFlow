@@ -278,6 +278,33 @@ class TestSolverDomainRules:
         assert ok is False
         assert any("isolation" in e for e in errors)
 
+    def test_post_solve_validator_allows_one_task_with_both_isolation_requirements(self):
+        task = _make_test_task("T-BOTH", work_min=30, power_iso=True, signal_disc=True)
+        window = CandidateWindow(
+            window_id="WIN-01",
+            corridor_id="COR-KYN-KSRA",
+            date=date(2026, 9, 8),
+            start_time=datetime(2026, 9, 8, 10, 0),
+            end_time=datetime(2026, 9, 8, 12, 0),
+            duration_minutes=120,
+            candidate_status=CandidateStatus.VALID,
+        )
+        block = PlannedBlock(
+            block_id="BLK-001",
+            plan_id="PLAN-001",
+            corridor_id="COR-KYN-KSRA",
+            date=date(2026, 9, 8),
+            start_time=datetime(2026, 9, 8, 10, 0),
+            end_time=datetime(2026, 9, 8, 12, 0),
+            block_type=BlockType.COMBINED,
+            task_ids=["T-BOTH"],
+            status=PlannedBlockStatus.PROPOSED,
+            explanation={"window_selected": "WIN-01"},
+        )
+        ok, errors = validate_solution([block], {"T-BOTH": task}, {"WIN-01": window})
+        assert ok is True
+        assert errors == []
+
     def test_multi_department_co_possession_batching(self):
         """Verify CP-SAT batches Engineering and S&T tasks together on the same corridor."""
         t_eng = _make_test_task("T-ENG", dept=Department.ENGINEERING, work_min=40)

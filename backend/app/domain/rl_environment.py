@@ -131,6 +131,8 @@ class RailFlowSchedulingEnv(gym.Env):
         self.window_first_use: Set[str] = set()
         self.cumulative_reward: float = 0.0
         self.history_actions: List[Tuple[int, int]] = []
+        self._action_mask_cache_key: Optional[Tuple[Any, ...]] = None
+        self._action_mask_cache: Optional[np.ndarray] = None
 
     def reset(
         self,
@@ -146,6 +148,8 @@ class RailFlowSchedulingEnv(gym.Env):
         self.window_first_use = set()
         self.cumulative_reward = 0.0
         self.history_actions = []
+        self._action_mask_cache_key = None
+        self._action_mask_cache = None
 
         obs = self._get_observation()
         info = {
@@ -158,7 +162,20 @@ class RailFlowSchedulingEnv(gym.Env):
 
     def action_masks(self) -> np.ndarray:
         """Returns 1D boolean array indicating valid actions for MaskablePPO."""
-        return compute_action_mask(
+        assignment_state = tuple(
+            (window_id, tuple(task.task_id for task in tasks))
+            for window_id, tasks in sorted(self.window_assignments.items())
+            if tasks
+        )
+        cache_key = (
+            tuple(sorted(self.scheduled_task_ids)),
+            tuple(sorted(self.deferred_task_ids)),
+            assignment_state,
+        )
+        if cache_key == self._action_mask_cache_key and self._action_mask_cache is not None:
+            return self._action_mask_cache.copy()
+
+        mask = compute_action_mask(
             tasks=self.tasks,
             windows=self.windows,
             scheduled_task_ids=self.scheduled_task_ids,
@@ -172,6 +189,9 @@ class RailFlowSchedulingEnv(gym.Env):
             max_tasks=self.max_tasks,
             max_windows=self.max_windows,
         )
+        self._action_mask_cache_key = cache_key
+        self._action_mask_cache = mask
+        return mask.copy()
 
     def get_action_mask(self) -> np.ndarray:
         """Alias for action_masks() for external callers."""
@@ -238,6 +258,9 @@ class RailFlowSchedulingEnv(gym.Env):
                 existing_in_w.append(task)
                 if first_use:
                     self.window_first_use.add(window.window_id)
+
+            self._action_mask_cache_key = None
+            self._action_mask_cache = None
 
         step_reward = step_breakdown.total_reward
         self.cumulative_reward += step_reward

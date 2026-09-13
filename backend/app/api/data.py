@@ -164,6 +164,24 @@ def get_data_store() -> dict:
     return _data_store
 
 
+def refresh_resource_data(store: dict) -> dict:
+    """Refresh mutable crew/equipment records without replacing the full cache."""
+    db = SessionLocal()
+    try:
+        loaded = load_dataset_from_db(db)
+        for key in (
+            "crews",
+            "crew_availability",
+            "equipment",
+            "equipment_availability",
+        ):
+            if key in loaded:
+                store[key] = loaded[key]
+    finally:
+        db.close()
+    return store
+
+
 def ensure_coa_traffic_for_corridor(corridor_id: str) -> list:
     """Load local timetable-pattern traffic when a CSV corridor is selected."""
     store = get_data_store()

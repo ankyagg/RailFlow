@@ -76,22 +76,39 @@ def solve_with_rl_service(
         locked_blocks=locked_blocks,
         planning_days=planning_days,
     )
+    resource_snapshot = {
+        "crew_count": len(solver_input.crews),
+        "crew_availability_count": len(solver_input.crew_availability),
+        "equipment_count": len(solver_input.equipment),
+        "equipment_availability_count": len(solver_input.equip_availability),
+    }
 
     # 3. RL Inference
     used_scheduler = "RL"
     fallback_triggered = False
-    result: SolverResult = rl_schedule(
-        solver_input=solver_input,
-        model_version=model_version,
-        max_tasks=max_tasks,
-        max_windows=max_windows,
-    )
+    try:
+        result: SolverResult = rl_schedule(
+            solver_input=solver_input,
+            model_version=model_version,
+            max_tasks=max_tasks,
+            max_windows=max_windows,
+        )
+    except Exception as exc:
+        if not fallback_to_cpsat:
+            raise
+
+        logger.exception("[RLService] RL inference failed; falling back to CP-SAT")
+        result = solve_weekly_plan(solver_input, max_time_seconds=20)
+        used_scheduler = "CPSAT_FALLBACK"
+        fallback_triggered = True
+        result.explanation["rl_quality_gate"] = "CP-SAT fallback: RL inference failed"
+        result.explanation["rl_error"] = f"{type(exc).__name__}: {exc}"
 
     # 4. Quality gate: validity alone is insufficient. Compare throughput with
     # CP-SAT and reject materially weaker RL schedules.
     rl_tasks_scheduled = sum(len(block.task_ids) for block in result.planned_blocks)
     cpsat_reference = None
-    if fallback_to_cpsat and result.validation_passed and rl_tasks_scheduled > 0:
+    if fallback_to_cpsat and rl_tasks_scheduled > 0:
         cpsat_reference = solve_weekly_plan(solver_input, max_time_seconds=20)
 
     throughput_too_low = (
@@ -121,6 +138,9 @@ def solve_with_rl_service(
             used_scheduler = "CPSAT_FALLBACK"
             result = cpsat_reference or solve_weekly_plan(solver_input, max_time_seconds=20)
             result.explanation["rl_tasks_scheduled"] = rl_tasks_scheduled
+            result.explanation["cpsat_tasks_scheduled"] = sum(
+                len(block.task_ids) for block in result.planned_blocks
+            )
             result.explanation["rl_quality_gate"] = "CP-SAT fallback: RL throughput below 90% or invalid"
 
     completed = datetime.now(timezone.utc)
@@ -134,6 +154,7 @@ def solve_with_rl_service(
     result_dict["fallback_triggered"] = fallback_triggered
     result_dict["blocks_produced"] = len(result.planned_blocks)
     result_dict["solver_wall_seconds"] = round(wall_secs, 2)
+    result_dict.setdefault("explanation", {})["resource_snapshot"] = resource_snapshot
 
     # 5. Persist planned blocks
     if result.planned_blocks:

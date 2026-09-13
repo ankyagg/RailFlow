@@ -339,10 +339,11 @@ def backfill_legacy_synthetic_resource_availability(db: Session) -> dict:
         added_crews = len(new_crews)
         restored_crews = len(availability_to_add)
 
-    if (
-        existing_crew_ids == seeded_crew_ids
-        and db.query(CrewAvailabilityModel).count() == 0
-    ):
+    if existing_crew_ids == seeded_crew_ids:
+        existing_availability = {
+            (record.crew_id, record.available_from, record.available_to)
+            for record in db.query(CrewAvailabilityModel).all()
+        }
         records = [
             CrewAvailabilityModel(
                 crew_id=record.crew_id,
@@ -351,9 +352,11 @@ def backfill_legacy_synthetic_resource_availability(db: Session) -> dict:
                 status=record.status.value if hasattr(record.status, "value") else str(record.status),
             )
             for record in seeded["crew_availability"]
+            if (record.crew_id, record.available_from, record.available_to) not in existing_availability
         ]
-        db.add_all(records)
-        restored_crews = len(records)
+        if records:
+            db.add_all(records)
+            restored_crews = len(records)
 
     if (
         existing_equipment_ids == seeded_equipment_ids

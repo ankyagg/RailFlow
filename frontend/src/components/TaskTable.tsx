@@ -185,7 +185,7 @@ export default function TaskTable({ department, departmentLabel, departmentColor
       {/* Main Table Area */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Table Container */}
-        <div className={`${selectedTask ? 'lg:col-span-7' : 'lg:col-span-12'} transition-all duration-300`}>
+        <div className={`${selectedTask ? 'lg:col-span-7' : 'lg:col-span-12'} min-w-0 transition-all duration-300`}>
           <div className="glass-panel rounded-2xl overflow-hidden border border-slate-200 shadow-sm">
             {loading ? (
               <div className="py-20 flex flex-col items-center justify-center text-slate-500 gap-3">
@@ -200,7 +200,7 @@ export default function TaskTable({ department, departmentLabel, departmentColor
               </div>
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse">
+                <table className="w-full min-w-[920px] text-left border-collapse">
                   <thead>
                     <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-mono uppercase tracking-wider text-slate-600">
                       <th className="py-3.5 px-4 font-semibold">Priority</th>
@@ -339,20 +339,20 @@ export default function TaskTable({ department, departmentLabel, departmentColor
 
         {/* Task Deep-Inspection Panel */}
         {selectedTask && (
-          <div className="lg:col-span-5 sticky top-6 animate-in fade-in slide-in-from-right-4 duration-200">
-            <div className="glass-panel p-6 rounded-2xl border border-cyan-500/30 shadow-2xl relative overflow-hidden">
+          <div className="lg:col-span-5 min-w-0 sticky top-6 animate-in fade-in slide-in-from-right-4 duration-200">
+            <div className="glass-panel min-w-0 p-6 rounded-2xl border border-cyan-500/30 shadow-2xl relative overflow-hidden">
               <div className="absolute top-0 right-0 w-48 h-48 bg-gradient-to-bl from-cyan-500/10 via-transparent to-transparent rounded-bl-full pointer-events-none" />
 
               {/* Drawer Header */}
-              <div className="flex items-start justify-between pb-4 border-b border-slate-800/80 mb-5">
-                <div>
+              <div className="flex items-start justify-between gap-3 pb-4 border-b border-slate-800/80 mb-5">
+                <div className="min-w-0">
                   <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold border mb-2 ${getSeverityBadge(selectedTask.task.severity)}`}>
                     {selectedTask.task.severity} DEFECT
                   </span>
                   <h3 className="text-base font-bold text-white tracking-tight">
                     {selectedTask.task.defect_type}
                   </h3>
-                  <p className="font-mono text-xs text-cyan-400 mt-0.5">
+                  <p className="font-mono text-xs text-cyan-400 mt-0.5 break-words">
                     {selectedTask.task.task_id} • Source: {selectedTask.task.source_system} ({selectedTask.task.source_record_id})
                   </p>
                 </div>
@@ -366,14 +366,14 @@ export default function TaskTable({ department, departmentLabel, departmentColor
 
               {/* Priority Engine Mathematical Breakdown */}
               <div className="mb-6 p-4 rounded-xl bg-slate-900/90 border border-slate-800">
-                <div className="flex items-center justify-between mb-3">
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-start justify-between gap-3 mb-3">
+                  <div className="min-w-0 flex items-center gap-2">
                     <Activity className="w-4 h-4 text-cyan-400" />
                     <span className="text-xs font-semibold text-slate-200 uppercase tracking-wider font-mono">
                       Priority Engine Score
                     </span>
                   </div>
-                  <span className="text-2xl font-black font-mono text-cyan-400">
+                  <span className="shrink-0 text-2xl font-black font-mono text-cyan-400">
                     {selectedTask.priority.priority_score.toFixed(1)}
                     <span className="text-xs font-normal text-slate-500 ml-1">/ 100</span>
                   </span>
@@ -392,9 +392,9 @@ export default function TaskTable({ department, departmentLabel, departmentColor
 
                     return (
                       <div key={name} className="space-y-1">
-                        <div className="flex justify-between items-center text-[11px]">
+                        <div className="flex flex-wrap justify-between items-center gap-x-3 gap-y-0.5 text-[11px]">
                           <span className="text-slate-400 capitalize">{name.replace(/_/g, ' ')}</span>
-                          <span className="font-mono text-slate-300">
+                          <span className="font-mono text-slate-300 text-right">
                             {item.raw} × {item.weight} = <strong className="text-white">{item.contribution.toFixed(1)}</strong>
                           </span>
                         </div>

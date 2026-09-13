@@ -125,6 +125,47 @@ def train_behavior_cloning(
     return policy_net, version_info
 
 
+def pretrain_ppo_from_experts(
+    model: MaskablePPO,
+    scenarios: List[SolverInput],
+    max_tasks: int,
+    max_windows: int,
+    epochs: int = 5,
+) -> int:
+    """Warm-start PPO policy logits from CP-SAT expert actions."""
+    observations: List[np.ndarray] = []
+    actions: List[np.ndarray] = []
+    masks: List[np.ndarray] = []
+
+    for scenario in scenarios:
+        expert_result = solve_weekly_plan(scenario, max_time_seconds=15)
+        if expert_result.planned_blocks:
+            obs, acts, action_masks = extract_demonstrations(scenario, expert_result)
+            if len(acts) > 0:
+                observations.append(obs)
+                actions.append(acts)
+                masks.append(action_masks)
+
+    if not observations:
+        return 0
+
+    obs_tensor = torch.as_tensor(np.vstack(observations), dtype=torch.float32, device=model.device)
+    action_tensor = torch.as_tensor(np.concatenate(actions), dtype=torch.long, device=model.device)
+    action_masks = np.vstack(masks)
+    optimizer = torch.optim.Adam(model.policy.parameters(), lr=1e-4)
+    model.policy.set_training_mode(True)
+
+    for _ in range(epochs):
+        distribution = model.policy.get_distribution(obs_tensor, action_masks=action_masks)
+        loss = -distribution.log_prob(action_tensor).mean()
+        optimizer.zero_grad()
+        loss.backward()
+        torch.nn.utils.clip_grad_norm_(model.policy.parameters(), max_norm=1.0)
+        optimizer.step()
+
+    return len(action_tensor)
+
+
 def train_maskable_ppo(
     scenarios: List[SolverInput],
     total_timesteps: int = 2000,
@@ -158,6 +199,14 @@ def train_maskable_ppo(
         gamma=0.99,
         verbose=1,
     )
+
+    expert_samples = pretrain_ppo_from_experts(
+        model,
+        scenarios,
+        max_tasks=max_tasks,
+        max_windows=max_windows,
+    )
+    logger.info("PPO expert warm-start complete: %s demonstration actions", expert_samples)
 
     logger.info("Fitting MaskablePPO agent...")
     model.learn(total_timesteps=total_timesteps)
