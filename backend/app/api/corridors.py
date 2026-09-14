@@ -10,9 +10,9 @@ import os
 import csv
 from fastapi import APIRouter, Depends
 from typing import List, Optional
-from app.auth.jwt_handler import require_system
+from app.auth.jwt_handler import get_current_user, require_system
 
-router = APIRouter(dependencies=[Depends(require_system("coa"))])
+router = APIRouter()
 
 # Path to the raw corridor CSV (relative to repo root)
 _CSV_PATH = os.path.join(
@@ -96,7 +96,7 @@ def _safe_int(v) -> int:
         return 0
 
 
-@router.post("/reload", summary="Force-reload corridors from the updated CSV file")
+@router.post("/reload", dependencies=[Depends(require_system("coa"))], summary="Force-reload corridors from the updated CSV file")
 def reload_corridors():
     """Force evicts the in-memory corridor cache and reloads from CSV."""
     corridors = _load_corridors(force_reload=True)
@@ -107,7 +107,7 @@ def reload_corridors():
     }
 
 
-@router.get("/", summary="List all Maharashtra corridor segments with geodata")
+@router.get("/", dependencies=[Depends(get_current_user)], summary="List all Maharashtra corridor segments with geodata")
 def list_corridors(state: str = "Maharashtra"):
     """
     Returns all corridor segments from corridors_maharashtra_with_locals.csv,
@@ -157,7 +157,7 @@ def list_corridors(state: str = "Maharashtra"):
     }
 
 
-@router.get("/geojson", summary="GeoJSON FeatureCollection of all corridor segments")
+@router.get("/geojson", dependencies=[Depends(get_current_user)], summary="GeoJSON FeatureCollection of all corridor segments")
 def corridors_geojson():
     """
     Returns a GeoJSON FeatureCollection suitable for Leaflet rendering.
@@ -217,7 +217,7 @@ def corridors_geojson():
     }
 
 
-@router.get("/stations", summary="Unique station list with coordinates")
+@router.get("/stations", dependencies=[Depends(get_current_user)], summary="Unique station list with coordinates")
 def list_stations():
     """Returns all unique stations with lat/lng for marker rendering."""
     corridors = _load_corridors()
@@ -239,7 +239,7 @@ def list_stations():
     return {"count": len(stations), "stations": stations}
 
 
-@router.get("/tracks/{train_number}",
+@router.get("/tracks/{train_number}", dependencies=[Depends(get_current_user)],
             summary="Real track GeoJSON for a train, clipped to Maharashtra bounds")
 def get_corridor_track(train_number: str):
     """

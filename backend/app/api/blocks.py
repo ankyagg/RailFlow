@@ -57,6 +57,19 @@ class UnlockRequest(BaseModel):
     reason: str = Field(..., min_length=5)
 
 
+class DeptConcurrenceRequest(BaseModel):
+    department: str = Field(..., description="ENGINEERING | S_AND_T | TRACTION")
+    officer_name: str = Field(..., min_length=2, description="Name of the concurring officer")
+    conditions: Optional[str] = Field(None, description="Any conditions or notes from this department")
+
+
+DEPARTMENT_SIGNATORY_ROLES = {
+    "ENGINEERING": UserRole.ENGINEERING,
+    "S_AND_T": UserRole.S_AND_T,
+    "TRACTION": UserRole.TRACTION,
+}
+
+
 # ── Helpers ────────────────────────────────────────────────────────────────
 
 def _now_iso() -> str:
@@ -120,6 +133,7 @@ def _get_block(store: dict, block_id: str) -> dict:
                     "explanation": rec.explanation or {},
                     "approval": rec.approval,
                     "rejection": rec.rejection,
+                    "dept_concurrences": rec.dept_concurrences or {},
                     "stored_at": rec.stored_at.isoformat() if isinstance(rec.stored_at, datetime) else str(rec.stored_at),
                 }
                 # Cache it in memory so subsequent calls are fast
@@ -350,6 +364,24 @@ def approve_block(block_id: str, request: ApproveRequest,
     if block.get("status") == "APPROVED":
         raise HTTPException(status_code=400, detail="Block is already approved")
 
+    if block.get("block_type") == "COMBINED":
+        required_depts = set(block.get("department_set") or [])
+        signed_depts = set((block.get("dept_concurrences") or {}).keys())
+        pending_depts = sorted(required_depts - signed_depts)
+        if pending_depts:
+            raise HTTPException(
+                status_code=409,
+                detail=(
+                    "Final Line Clear is blocked until every department concurs. "
+                    f"Pending: {', '.join(pending_depts)}"
+                ),
+            )
+
+    # For COMBINED blocks, DEPT_CONCURRED is the valid intermediate state before DRM approval
+    allowed_statuses = ("PROPOSED", "DEPT_CONCURRED")
+    if block.get("status") not in allowed_statuses and block.get("status") != "PROPOSED":
+        pass  # Allow approval from any non-APPROVED state
+
     before = {
         "status": block.get("status"),
         "locked": block.get("locked"),
@@ -403,6 +435,96 @@ def approve_block(block_id: str, request: ApproveRequest,
         "tasks_updated_to_planned": len(task_ids),
         "message": f"Block {block_id} approved and locked by {current_user.display_name}",
     }
+
+
+@router.post("/{block_id}/concur",
+             summary="Record per-department concurrence for a COMBINED block")
+def dept_concur(block_id: str, request: DeptConcurrenceRequest,
+                current_user: User = Depends(get_current_user)):
+    """
+    Records concurrence from one department for a COMBINED block.
+    Only the matching departmental role may submit concurrence. ADMIN is reserved
+    for final Line Clear authorization and cannot sign departmental concurrence.
+    When all departments in department_set have concurred, block status advances
+    to DEPT_CONCURRED — enabling the final Sr.DOM / DRM line-clear authorization.
+    """
+    store = get_data_store()
+    block = _get_block(store, block_id)
+
+    if block.get("block_type") != "COMBINED":
+        raise HTTPException(
+            status_code=400,
+            detail="Department concurrence is only applicable to COMBINED (co-possession) blocks."
+        )
+
+    if block.get("status") == "APPROVED":
+        raise HTTPException(status_code=400, detail="Block is already fully approved.")
+
+    dept = request.department.upper().strip()
+    valid_depts = {"ENGINEERING", "S_AND_T", "TRACTION"}
+    if dept not in valid_depts:
+        raise HTTPException(
+            status_code=422,
+            detail=f"Unknown department '{dept}'. Must be one of: {', '.join(sorted(valid_depts))}"
+        )
+
+    expected_role = DEPARTMENT_SIGNATORY_ROLES[dept]
+    if current_user.role != expected_role:
+        raise HTTPException(
+            status_code=403,
+            detail=(
+                f"Only the {dept} department head role may sign this concurrence. "
+                f"Required role: {expected_role.value}."
+            ),
+        )
+
+    # Initialise concurrences dict on the block if missing
+    concurrences: dict = block.get("dept_concurrences") or {}
+    concurrences[dept] = {
+        "officer":    request.officer_name,
+        "conditions": request.conditions or "",
+        "timestamp":  _now_iso(),
+        "status":     "CONCURRED",
+    }
+    block["dept_concurrences"] = concurrences
+
+    # Advance status when all required departments have concurred
+    required_depts = set(block.get("department_set") or [])
+    concurred_depts = set(concurrences.keys())
+    all_concurred = bool(required_depts) and required_depts.issubset(concurred_depts)
+    if all_concurred and block.get("status") not in ("APPROVED",):
+        block["status"] = "DEPT_CONCURRED"
+
+    store["planned_blocks"][block_id] = block
+
+    _audit(
+        store, "DEPT_CONCUR", block_id, request.officer_name,
+        None,
+        {"department": dept, "status": "CONCURRED", "block_status": block["status"]},
+        f"{dept} concurrence by {request.officer_name}"
+    )
+
+    db = SessionLocal()
+    try:
+        save_planned_block_to_db(db, block)
+    finally:
+        db.close()
+
+    return {
+        "block_id":         block_id,
+        "department":       dept,
+        "officer":          request.officer_name,
+        "dept_concurrences": concurrences,
+        "status":           block["status"],
+        "all_concurred":    all_concurred,
+        "pending_depts":    list(required_depts - concurred_depts),
+        "message":          (
+            f"All {len(required_depts)} departments have concurred. Block is ready for final authorization."
+            if all_concurred else
+            f"{dept} concurrence recorded. Awaiting: {', '.join(sorted(required_depts - concurred_depts))}"
+        ),
+    }
+
 
 
 @router.post("/{block_id}/reject", summary="Reject a planned block")

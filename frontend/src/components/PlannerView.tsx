@@ -12,10 +12,11 @@ import {
   runRLSolver, compareWithBaseline, getCorridors, getLatestPlan,
   listPlannedBlocks,
   assessBlockApproval, downloadBlockApprovalPdf,
-  approveBlock, rejectBlock, recordApprovalDecision,
+  approveBlock, rejectBlock, recordApprovalDecision, deptConcur,
   getAuditLogs, getAuditStats, downloadScheduleDocument,
   getRecoveryProposals, submitRecoveryDecision,
 } from '../api/client';
+
 import OfficialCircularPrintView from './OfficialCircularPrintView';
 import RLDashboard from './RLDashboard';
 import { useAuth } from '../contexts/AuthContext';
@@ -165,14 +166,24 @@ function GanttBar({ blocks }: { blocks: PlannedBlock[] }) {
 
 // ── Block card ─────────────────────────────────────────────────────────────
 
+type DeptConcurrence = {
+  officer: string;
+  timestamp: string;
+  status: string;
+  conditions: string;
+};
+
 const BlockCard = React.memo(function BlockCard({
   block, onExplain, onApprove, onReject, approvalStatus,
+  deptConcurrences, onDeptConcur,
 }: {
   block: PlannedBlock;
   onExplain: (b: PlannedBlock) => void;
   onApprove?: (b: PlannedBlock, level: 'DEPT' | 'DRM') => void;
   onReject?: (b: PlannedBlock, level: 'DEPT' | 'DRM') => void;
   approvalStatus?: string;
+  deptConcurrences?: Record<string, DeptConcurrence>;
+  onDeptConcur?: (block: PlannedBlock, department: string) => void;
 }) {
   const isCombined = block.block_type === 'COMBINED';
   const util = block.explanation?.utilization_pct ?? Math.round(block.utilization * 100);
@@ -181,6 +192,13 @@ const BlockCard = React.memo(function BlockCard({
   const cardBorder = isCombined
     ? 'border-cyan-500/40 hover:border-cyan-400/70 bg-gradient-to-b from-cyan-950/20 to-transparent'
     : 'border-slate-700/60 hover:border-slate-600';
+
+  const isFullyApproved = approvalStatus === 'DRM_APPROVED' || approvalStatus === 'APPROVED';
+  const isDeptConcurred = approvalStatus === 'DEPT_CONCURRED';
+
+  // For COMBINED: check if all required depts have concurred
+  const allDeptsSigned = isCombined && departments.length > 0
+    && departments.every(d => !!(deptConcurrences?.[d]));
 
   return (
     <div className={`glass-panel p-4 rounded-2xl border transition-all duration-200 hover:shadow-lg hover:shadow-black/30 ${cardBorder}`}>
@@ -199,15 +217,20 @@ const BlockCard = React.memo(function BlockCard({
                 <Lock className="w-2.5 h-2.5" />LOCKED
               </span>
             )}
-            {/* Approval status badge */}
-            {approvalStatus === 'DEPT_APPROVED' && (
+            {/* Approval status badges */}
+            {(approvalStatus === 'DEPT_APPROVED') && (
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-mono font-bold bg-cyan-500/15 text-cyan-400 border border-cyan-500/40">
                 <ShieldCheck className="w-2.5 h-2.5" />DEPT APPROVED
               </span>
             )}
-            {approvalStatus === 'DRM_APPROVED' && (
+            {isDeptConcurred && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-mono font-bold bg-amber-500/15 text-amber-300 border border-amber-500/40">
+                <CheckCircle2 className="w-2.5 h-2.5" />ALL DEPTS CONCURRED
+              </span>
+            )}
+            {isFullyApproved && (
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-mono font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/40">
-                <ShieldCheck className="w-2.5 h-2.5" />DRM APPROVED
+                <ShieldCheck className="w-2.5 h-2.5" />LINE CLEAR AUTHORIZED
               </span>
             )}
             {approvalStatus === 'REJECTED' && (
@@ -241,17 +264,108 @@ const BlockCard = React.memo(function BlockCard({
         {block.explanation?.time_window ?? `${new Date(block.start_time).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: false })} – ${new Date(block.end_time).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: false })}`}
       </div>
 
-      {/* Departments */}
-      <div className="flex flex-wrap gap-1 mb-3">
-        {departments.map(d => {
-          const m = DEPT_META[d] || DEPT_META.ENGINEERING;
-          return (
-            <span key={d} className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-mono font-semibold ${m.bg} ${m.color} border ${m.border}`}>
-              {m.icon}{d.replace('S_AND_T', 'S&T').replace('ENGINEERING', 'ENG').replace('TRACTION', 'TRD')}
+      {/* ── COMBINED: Tri-Department Joint Concurrence Panel ── */}
+      {isCombined && departments.length > 0 ? (
+        <div className="mt-1 mb-3">
+          {/* Header row */}
+          <div className="text-[9px] font-mono text-cyan-400 uppercase tracking-widest mb-2 flex items-center gap-1.5">
+            <ShieldCheck className="w-3 h-3" />
+            Joint Dept Concurrence Required
+            <span className="ml-auto text-slate-600 normal-case">
+              {departments.filter(d => !!(deptConcurrences?.[d])).length}/{departments.length} signed
             </span>
-          );
-        })}
-      </div>
+          </div>
+          <div className="space-y-1.5">
+            {departments.map((dept) => {
+              const concur = deptConcurrences?.[dept];
+              const meta = DEPT_META[dept] || DEPT_META.ENGINEERING;
+              const isSigned = !!concur;
+              const deptLabel = dept.replace('S_AND_T', 'S&T / Signals')
+                                    .replace('ENGINEERING', 'P-Way / Civil')
+                                    .replace('TRACTION', 'OHE / TRD');
+              return (
+                <div
+                  key={dept}
+                  className={`flex items-center justify-between px-2.5 py-1.5 rounded-lg border text-[10px] font-mono transition-all
+                    ${isSigned
+                      ? 'bg-emerald-950/30 border-emerald-500/30 text-emerald-300'
+                      : 'bg-slate-900/60 border-slate-700/60 text-slate-400'
+                    }`}
+                >
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    {isSigned
+                      ? <CheckCircle2 className="w-3 h-3 text-emerald-400 flex-shrink-0" />
+                      : <Clock className="w-3 h-3 text-slate-500 flex-shrink-0 animate-pulse" />
+                    }
+                    <span className={`${meta.color} truncate`}>{deptLabel}</span>
+                  </div>
+                  {isSigned ? (
+                    <div className="text-right flex-shrink-0 ml-2">
+                      <div className="text-emerald-300 font-bold truncate max-w-[80px]">{concur.officer}</div>
+                      <div className="text-[8px] text-slate-500">
+                        {new Date(concur.timestamp).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: false })}
+                      </div>
+                    </div>
+                  ) : (
+                    !isFullyApproved && onDeptConcur && (
+                      <button
+                        onClick={e => { e.stopPropagation(); onDeptConcur(block, dept); }}
+                        className="flex-shrink-0 ml-2 px-2 py-0.5 rounded text-[9px] font-bold bg-slate-700 hover:bg-cyan-500/20 text-slate-300 hover:text-cyan-300 border border-slate-600 hover:border-cyan-500/40 transition-all cursor-pointer"
+                      >
+                        Sign Off
+                      </button>
+                    )
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Final Authorize Line Clear button */}
+          <div className="mt-2">
+            {isFullyApproved ? (
+              <div className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-[10px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
+                <ShieldCheck className="w-3 h-3" />
+                LINE CLEAR AUTHORIZED
+              </div>
+            ) : isDeptConcurred || allDeptsSigned ? (
+              <button
+                onClick={e => { e.stopPropagation(); if (onApprove) onApprove(block, 'DRM'); }}
+                className="w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-[10px] font-bold border transition-all bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border-emerald-500/40 cursor-pointer animate-pulse"
+              >
+                <Lock className="w-3 h-3" />
+                Authorize Final Line Clear (Sr.DOM / DRM)
+              </button>
+            ) : (
+              <div className="w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-[10px] font-bold border bg-slate-800/50 text-slate-600 border-slate-700/40 cursor-not-allowed select-none">
+                <Lock className="w-3 h-3" />
+                {`Waiting for ${departments.filter(d => !deptConcurrences?.[d]).length} dept sign-off…`}
+              </div>
+            )}
+            {/* Reject option for combined blocks */}
+            {!isFullyApproved && onReject && (
+              <button
+                onClick={e => { e.stopPropagation(); onReject(block, 'DRM'); }}
+                className="w-full mt-1.5 flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-lg text-[10px] font-bold bg-red-500/5 hover:bg-red-500/15 text-red-400/70 hover:text-red-400 border border-red-500/20 hover:border-red-500/40 transition-all cursor-pointer"
+              >
+                <ThumbsDown className="w-3 h-3" />Reject Block
+              </button>
+            )}
+          </div>
+        </div>
+      ) : (
+        /* Non-COMBINED: simple dept chips */
+        <div className="flex flex-wrap gap-1 mb-3">
+          {departments.map(d => {
+            const m = DEPT_META[d] || DEPT_META.ENGINEERING;
+            return (
+              <span key={d} className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-mono font-semibold ${m.bg} ${m.color} border ${m.border}`}>
+                {m.icon}{d.replace('S_AND_T', 'S&T').replace('ENGINEERING', 'ENG').replace('TRACTION', 'TRD')}
+              </span>
+            );
+          })}
+        </div>
+      )}
 
       {/* Task IDs */}
       <div className="text-[9px] font-mono text-slate-600 mb-3 truncate">
@@ -285,8 +399,8 @@ const BlockCard = React.memo(function BlockCard({
         </div>
       )}
 
-      {/* Approve / Reject actions */}
-      {(!approvalStatus || approvalStatus === 'PROPOSED') && onApprove && onReject && (
+      {/* Non-COMBINED: standard approve / reject buttons */}
+      {!isCombined && (!approvalStatus || approvalStatus === 'PROPOSED') && onApprove && onReject && (
         <div className="flex gap-2 mt-3 pt-3 border-t border-slate-800/60">
           <button
             onClick={e => { e.stopPropagation(); onApprove(block, 'DEPT'); }}
@@ -302,7 +416,7 @@ const BlockCard = React.memo(function BlockCard({
           </button>
         </div>
       )}
-      {approvalStatus === 'DEPT_APPROVED' && onApprove && onReject && (
+      {!isCombined && approvalStatus === 'DEPT_APPROVED' && onApprove && onReject && (
         <div className="flex gap-2 mt-3 pt-3 border-t border-slate-800/60">
           <button
             onClick={e => { e.stopPropagation(); onApprove(block, 'DRM'); }}
@@ -322,7 +436,9 @@ const BlockCard = React.memo(function BlockCard({
   );
 });
 
+
 // ── Explain Modal ──────────────────────────────────────────────────────────
+
 
 function ExplainModal({ block, onClose }: { block: PlannedBlock; onClose: () => void }) {
   const ex = block.explanation ?? {};
@@ -580,7 +696,15 @@ export default function PlannerView() {
   const [approvalInspector, setApprovalInspector] = useState('');
   const [approvalReason, setApprovalReason] = useState('');
   const [approvalLoading, setApprovalLoading] = useState(false);
+  // Dept concurrence (COMBINED blocks)
+  const [deptConcurrencesMap, setDeptConcurrencesMap] = useState<Record<string, Record<string, DeptConcurrence>>>({});
+  const [concurModal, setConcurModal] = useState<{ block: PlannedBlock; department: string } | null>(null);
+  const [concurOfficer, setConcurOfficer] = useState('');
+  const [concurConditions, setConcurConditions] = useState('');
+  const [concurLoading, setConcurLoading] = useState(false);
+  const [concurError, setConcurError] = useState('');
   // Audit
+
   const [auditLogs, setAuditLogs] = useState<any[]>([]);
   const [auditStats, setAuditStats] = useState<any>(null);
   const [auditLoading, setAuditLoading] = useState(false);
@@ -616,6 +740,61 @@ export default function PlannerView() {
       })
       .catch(() => { /* Approval filtering remains local if the registry is unavailable. */ });
   }, []);
+
+  // Seed dept_concurrences from already-stored blocks (after plan loads or on mount)
+  useEffect(() => {
+    listPlannedBlocks()
+      .then((res) => {
+        const map: Record<string, Record<string, DeptConcurrence>> = {};
+        for (const block of (res.blocks ?? [])) {
+          if (block.block_type === 'COMBINED' && (block as any).dept_concurrences) {
+            map[block.block_id] = (block as any).dept_concurrences;
+          }
+        }
+        if (Object.keys(map).length > 0) {
+          setDeptConcurrencesMap(prev => ({ ...prev, ...map }));
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  const handleDeptConcur = useCallback((block: PlannedBlock, department: string) => {
+    setConcurModal({ block, department });
+    setConcurOfficer(user?.display_name || user?.username || '');
+    setConcurConditions('');
+    setConcurError('');
+  }, [user]);
+
+  const submitConcurrence = useCallback(async () => {
+    if (!concurModal) return;
+    if (!concurOfficer.trim()) { setConcurError('Officer name is required.'); return; }
+    setConcurLoading(true);
+    setConcurError('');
+    try {
+      const res = await deptConcur(
+        concurModal.block.block_id,
+        concurModal.department,
+        concurOfficer.trim(),
+        concurConditions.trim() || undefined,
+      );
+      // Update local concurrences map
+      setDeptConcurrencesMap(prev => ({
+        ...prev,
+        [concurModal.block.block_id]: res.dept_concurrences,
+      }));
+      // If all depts have concurred, advance the local approval status display
+      if (res.all_concurred) {
+        setApprovalStatuses(prev => ({ ...prev, [concurModal.block.block_id]: 'DEPT_CONCURRED' }));
+      }
+      setConcurModal(null);
+    } catch (err: any) {
+      setConcurError(err.message || 'Concurrence failed. Please try again.');
+    } finally {
+      setConcurLoading(false);
+    }
+  }, [concurModal, concurOfficer, concurConditions]);
+
+
 
   const fetchRecoveryProposals = useCallback(async () => {
     setRecoveryLoading(true);
@@ -1063,6 +1242,8 @@ export default function PlannerView() {
                             onApprove={handleApprove}
                             onReject={handleReject}
                             approvalStatus={approvalStatuses[block.block_id] || block.status}
+                            deptConcurrences={deptConcurrencesMap[block.block_id] ?? (block as any).dept_concurrences}
+                            onDeptConcur={handleDeptConcur}
                           />
                         ))}
                       </div>
@@ -1821,6 +2002,91 @@ export default function PlannerView() {
                 }`}
               >
                 {decisionSubmitting ? 'Recording…' : `Confirm ${decisionModal.decision.replace(/_/g, ' ')}`}
+              </button>
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
+
+      {/* ── Dept Concurrence Sign-Off Modal ── */}
+      {concurModal && createPortal(
+        <div className="fixed inset-0 z-[9000] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+          <div className="glass-panel w-full max-w-md rounded-2xl border border-cyan-500/30 bg-slate-900/95 p-6 shadow-2xl shadow-black/60">
+            {/* Header */}
+            <div className="flex items-center justify-between mb-4">
+              <div>
+                <div className="flex items-center gap-2 text-cyan-400">
+                  <ShieldCheck className="w-4 h-4" />
+                  <h3 className="text-sm font-bold">Department Concurrence</h3>
+                </div>
+                <p className="text-[10px] font-mono text-slate-500 mt-1">
+                  COMBINED block · {concurModal.block.block_id}
+                </p>
+              </div>
+              <button onClick={() => setConcurModal(null)} className="p-1.5 rounded-lg text-slate-500 hover:text-slate-300 hover:bg-slate-800 transition-colors cursor-pointer">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Department badge */}
+            <div className="mb-4 px-3 py-2 rounded-lg bg-cyan-950/30 border border-cyan-500/20">
+              <div className="text-[9px] font-mono text-slate-500 uppercase tracking-widest mb-0.5">Recording concurrence for</div>
+              <div className="text-sm font-bold text-cyan-300">
+                {concurModal.department.replace('S_AND_T', 'S&T / Signals').replace('ENGINEERING', 'P-Way / Civil').replace('TRACTION', 'OHE / TRD')} Department
+              </div>
+            </div>
+
+            {/* Officer name */}
+            <div className="mb-3">
+              <label className="text-[10px] font-mono text-slate-400 uppercase tracking-wider block mb-1">
+                Concurring Officer Name *
+              </label>
+              <input
+                type="text"
+                value={concurOfficer}
+                onChange={e => setConcurOfficer(e.target.value)}
+                placeholder="e.g. JE Kumar / SSE Patil"
+                className="w-full bg-slate-900/80 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white placeholder-slate-600 outline-none focus:border-cyan-500/60 transition-colors"
+                autoFocus
+              />
+            </div>
+
+            {/* Conditions */}
+            <div className="mb-4">
+              <label className="text-[10px] font-mono text-slate-400 uppercase tracking-wider block mb-1">
+                Conditions / Notes <span className="text-slate-600">(optional)</span>
+              </label>
+              <textarea
+                rows={2}
+                value={concurConditions}
+                onChange={e => setConcurConditions(e.target.value)}
+                placeholder="Any department-specific conditions or safety notes…"
+                className="w-full bg-slate-900/80 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white placeholder-slate-600 outline-none focus:border-cyan-500/60 transition-colors resize-none"
+              />
+            </div>
+
+            {/* Error */}
+            {concurError && (
+              <div className="mb-3 px-3 py-2 rounded-lg bg-red-950/40 border border-red-500/30 text-[11px] text-red-400">
+                {concurError}
+              </div>
+            )}
+
+            {/* Actions */}
+            <div className="flex gap-2">
+              <button
+                onClick={() => setConcurModal(null)}
+                className="flex-1 py-2 rounded-xl text-xs font-bold text-slate-400 bg-slate-800/60 hover:bg-slate-700/60 border border-slate-700 transition-all cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={submitConcurrence}
+                disabled={concurLoading || !concurOfficer.trim()}
+                className="flex-1 py-2 rounded-xl text-xs font-bold bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-300 border border-cyan-500/40 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {concurLoading ? 'Recording…' : '✓ Record Concurrence'}
               </button>
             </div>
           </div>

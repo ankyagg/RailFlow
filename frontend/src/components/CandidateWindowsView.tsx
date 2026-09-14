@@ -101,6 +101,19 @@ function formatMinutes(mins: number): string {
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
 }
 
+function localIsoDate(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+function addDays(date: Date, days: number): Date {
+  const result = new Date(date);
+  result.setDate(result.getDate() + days);
+  return result;
+}
+
 export function COARecoveryInbox() {
   const { user } = useAuth();
   const [plans, setPlans] = useState<RecoveryPlan[]>([]);
@@ -475,7 +488,7 @@ export default function CandidateWindowsView() {
   const [isCorridorMenuOpen, setIsCorridorMenuOpen] = useState(false);
   const [corridorMenuRect, setCorridorMenuRect] = useState<{ left: number; top: number; width: number } | null>(null);
   const corridorInputRef = useRef<HTMLInputElement>(null);
-  const [selectedDate, setSelectedDate] = useState('2026-09-08');
+  const [selectedDate, setSelectedDate] = useState(() => localIsoDate(new Date()));
   const [minDuration, setMinDuration] = useState(30);
   const [viewMode, setViewMode] = useState<'SWIMLANES' | 'HEATMAP' | 'TRACK_FLOW'>('SWIMLANES');
   const [timeFilter, setTimeFilter] = useState('ALL');
@@ -621,6 +634,13 @@ export default function CandidateWindowsView() {
     setSelectedCorridor(corridor.corridor_id);
     setCorridorQuery(formatCorridorLabel(corridor));
     setIsCorridorMenuOpen(false);
+  };
+
+  const chooseAlternateRouteShowcase = (corridorId: string) => {
+    const corridor = corridors.find((item) => item.corridor_id === corridorId);
+    if (!corridor) return;
+    chooseCorridor(corridor);
+    setViewMode('TRACK_FLOW');
   };
 
   const openCorridorMenu = () => {
@@ -769,6 +789,23 @@ export default function CandidateWindowsView() {
           <p className="mt-1 text-[10px] text-slate-500">
             {corridors.length ? `${corridors.length} CSV corridors${databaseCorridorCount !== null ? ` · DB: ${databaseCorridorCount}` : ''} · Maharashtra COA catalogue` : 'Loading COA reference dataset…'}
           </p>
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {[
+              ['WR-BVI-VR', 'Borivali → Virar'],
+              ['WR-CCG-BVI', 'Churchgate → Borivali'],
+              ['CR-PNVL-ROHA', 'Panvel → Roha'],
+            ].map(([corridorId, label]) => corridors.some((corridor) => corridor.corridor_id === corridorId) && (
+              <button
+                key={corridorId}
+                type="button"
+                onClick={() => chooseAlternateRouteShowcase(corridorId)}
+                className="rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2 py-1 text-[10px] font-mono text-emerald-300 hover:bg-emerald-500/20"
+                title="Open this corridor in Track Flow and inspect the blocked-section diversion"
+              >
+                {label}
+              </button>
+            ))}
+          </div>
         </div>
 
         {/* Target Date Selection */}
@@ -781,9 +818,9 @@ export default function CandidateWindowsView() {
             onChange={(e) => setSelectedDate(e.target.value)}
             className="w-full bg-slate-900/90 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white font-medium focus:border-emerald-500 focus:outline-none"
           >
-            {[...Array(7)].map((_, i) => {
-              const d = new Date(2026, 8, 8 + i);
-              const iso = d.toISOString().split('T')[0];
+            {[...Array(14)].map((_, i) => {
+              const d = addDays(new Date(), i);
+              const iso = localIsoDate(d);
               return (
                 <option key={iso} value={iso}>
                   {iso} ({d.toLocaleDateString('en-US', { weekday: 'short' })})
@@ -1138,6 +1175,7 @@ export default function CandidateWindowsView() {
             <DynamicTrackDistributionView
               corridorId={selectedCorridor}
               selectedDate={selectedDate}
+              plannedBlocks={plannedBlocks}
             />
           </div>
         )}

@@ -59,9 +59,11 @@ class UserRole(str, Enum):
 # Role → Allowed system tabs
 # ---------------------------------------------------------------------------
 ROLE_SYSTEM_MAP: Dict[UserRole, List[str]] = {
-    UserRole.ENGINEERING: ["dashboard", "tms"],
-    UserRole.S_AND_T: ["dashboard", "smms"],
-    UserRole.TRACTION: ["dashboard", "tdms"],
+    # Department officers need planner read/sign-off access for their own
+    # concurrence; final Line Clear remains restricted to COA/Admin APIs.
+    UserRole.ENGINEERING: ["dashboard", "tms", "planner"],
+    UserRole.S_AND_T: ["dashboard", "smms", "planner"],
+    UserRole.TRACTION: ["dashboard", "tdms", "planner"],
     UserRole.COA_TRAFFIC: ["dashboard", "coa", "recovery"],
     UserRole.ADMIN: ["dashboard", "tms", "smms", "tdms", "coa", "planner", "approvals"],
 }

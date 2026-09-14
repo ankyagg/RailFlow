@@ -460,6 +460,28 @@ export async function recordApprovalDecision(assessmentId: string, payload: Reco
   return res.json();
 }
 
+/**
+ * Record per-department concurrence on a COMBINED block.
+ * Returns updated dept_concurrences map and new block status.
+ */
+export async function deptConcur(
+  blockId: string,
+  department: string,
+  officerName: string,
+  conditions?: string,
+) {
+  const res = await authFetch(`${BASE}/blocks/${blockId}/concur`, {
+    method: 'POST',
+    body: JSON.stringify({ department, officer_name: officerName, conditions: conditions ?? '' }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: 'Concurrence failed' }));
+    throw new Error(err.detail || 'Concurrence failed');
+  }
+  return res.json();
+}
+
+
 export async function downloadScheduleDocument(runId?: string) {
   const url = runId ? `${BASE}/solve/schedule-document?run_id=${encodeURIComponent(runId)}` : `${BASE}/solve/schedule-document`;
   const res = await authFetch(url);

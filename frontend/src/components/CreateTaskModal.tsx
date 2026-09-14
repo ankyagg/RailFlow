@@ -381,7 +381,7 @@ export default function CreateTaskModal({ isOpen, onClose, onTaskCreated, defaul
   const [riskOwner, setRiskOwner]     = useState('');
 
   // Step 7
-  const [altArrange, setAltArrange]   = useState('');
+  const [altArrange, setAltArrange]   = useState('Train regulation / holding at loops; controller to verify route setting and clearance before the block.');
 
   // ── Corridor meta application ──────────────────────────────────────────
   const applyCorridor = useCallback((cor: CorridorMeta) => {
@@ -421,6 +421,7 @@ export default function CreateTaskModal({ isOpen, onClose, onTaskCreated, defaul
       setError(null);
       setTouched(false);
       setFieldErrors({});
+      setAltArrange('Train regulation / holding at loops; controller to verify route setting and clearance before the block.');
       // Re-sync dept for non-admin in case user changed
       if (!isAdmin && lockedDept) setDepartment(lockedDept);
     }
@@ -966,6 +967,7 @@ export default function CreateTaskModal({ isOpen, onClose, onTaskCreated, defaul
           subtitle="Mandatory for the approval document. Describe how operations will continue during the block." />
         <div>
           <FL req>Alternative arrangements</FL>
+          <p className="mb-1.5 text-[10px] text-slate-500">A safe default is pre-filled. Edit it when this department needs a different operating arrangement.</p>
           <Txta rows={5} value={altArrange} err={touched && !!fieldErrors.alt}
             placeholder={'Describe applicable measures, for example:\n• Single-line working on adjacent track\n• Diversion via alternate route\n• Bus / road substitution\n• Platform reassignment\n• Train regulation / holding at loops'}
             onChange={e => setAltArrange(e.target.value)} />

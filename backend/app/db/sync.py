@@ -615,6 +615,7 @@ def load_dataset_from_db(db: Session) -> dict:
             "explanation": b.explanation or {},
             "approval": b.approval,
             "rejection": b.rejection,
+            "dept_concurrences": b.dept_concurrences or {},
             "stored_at": b.stored_at.isoformat() if isinstance(b.stored_at, datetime) else str(b.stored_at),
         }
 
@@ -769,6 +770,7 @@ def save_planned_block_to_db(db: Session, block_dict: dict) -> None:
         existing.locked = block_dict.get("locked", existing.locked)
         existing.approval = block_dict.get("approval", existing.approval)
         existing.rejection = block_dict.get("rejection", existing.rejection)
+        existing.dept_concurrences = block_dict.get("dept_concurrences", existing.dept_concurrences)
         existing.task_ids = block_dict.get("task_ids", existing.task_ids)
         existing.department_set = block_dict.get("department_set", existing.department_set)
         existing.explanation = block_dict.get("explanation", existing.explanation)
@@ -794,6 +796,7 @@ def save_planned_block_to_db(db: Session, block_dict: dict) -> None:
             explanation=block_dict.get("explanation", {}),
             approval=block_dict.get("approval"),
             rejection=block_dict.get("rejection"),
+            dept_concurrences=block_dict.get("dept_concurrences"),
         ))
     db.commit()
 

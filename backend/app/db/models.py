@@ -200,6 +200,7 @@ class PlannedBlockModel(Base):
     explanation = Column(JSON, default=dict)
     approval = Column(JSON, nullable=True)
     rejection = Column(JSON, nullable=True)
+    dept_concurrences = Column(JSON, nullable=True)  # {dept: {officer, timestamp, status, conditions}}
     stored_at = Column(DateTime, default=datetime.utcnow)
 
 

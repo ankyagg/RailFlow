@@ -12,7 +12,8 @@ import {
   Zap, Train, AlertTriangle, Activity, RefreshCw,
   GitBranch, Loader2, Shield, Info,
 } from 'lucide-react';
-import { getCorridorTrackDistribution, simulateTrainDelay } from '../api/client';
+import { getCorridorTrackDistribution, getTasks, simulateTrainDelay } from '../api/client';
+import type { PlannedBlock } from '../types';
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -67,6 +68,8 @@ interface ActiveBlock {
   duration_minutes: number;
   blocked_track: string;
   blocked_edge_id: string;
+  from_station?: string;
+  to_station?: string;
 }
 
 interface TrackDistributionData {
@@ -113,6 +116,14 @@ interface TrackDistributionData {
     avg_delay_minutes: number;
     throughput_efficiency_pct: number;
   };
+}
+
+interface MaintenanceRequestSummary {
+  task_id: string;
+  department: string;
+  estimated_work_minutes: number;
+  location_description?: string;
+  km_chainage?: string;
 }
 
 // ── Colour helpers ───────────────────────────────────────────────────────────
@@ -209,7 +220,7 @@ function CorridorOperationalMap({ data }: { data: TrackDistributionData }) {
   const matchedToIndex = nodes.findIndex(n => n.station_name === blockToStation);
   const hasHoldRecommendation = data.recommendations?.some(r => r.action === 'HOLD_FOR_BLOCK') ?? false;
   const hasMatchedBlock = matchedFromIndex >= 0 && matchedToIndex >= 0 && matchedFromIndex !== matchedToIndex;
-  const showActiveBlockedSegment = hasMatchedBlock && !hasHoldRecommendation;
+  const showActiveBlockedSegment = hasMatchedBlock;
   const segmentStart = hasMatchedBlock ? Math.min(matchedFromIndex, matchedToIndex) : 0;
   const segmentEnd = hasMatchedBlock ? Math.max(matchedFromIndex, matchedToIndex) : 0;
   const lats = nodes.map(n => n.latitude), lngs = nodes.map(n => n.longitude);
@@ -217,27 +228,36 @@ function CorridorOperationalMap({ data }: { data: TrackDistributionData }) {
   const point = (node: typeof nodes[number]) => ({ x: 56 + ((node.longitude - minLng) / Math.max(.01, maxLng - minLng)) * 888, y: 310 - ((node.latitude - minLat) / Math.max(.01, maxLat - minLat)) * 230 });
   const points = nodes.map(point);
   const polyline = (items: typeof points) => items.map(p => `${p.x},${p.y}`).join(' ');
-  const bypass = selected?.has_physical_bypass ? (selected.bypass_nodes || []).filter(n => n.latitude && n.longitude).map(point) : [];
-  const hasDeferredBlock = hasHoldRecommendation;
+  const bypassNodes = selected?.has_physical_bypass ? (selected.bypass_nodes || []).filter(n => n.latitude && n.longitude) : [];
+  const bypass = bypassNodes.map(point);
+  const hasTslwDiversion = data.number_of_tracks >= 2 && (data.metrics.diverted_tslw_count > 0 || data.train_assignments.some(a => a.action === 'DIVERTED_TSLW'));
+  const blockedPoints = hasMatchedBlock ? points.slice(segmentStart, segmentEnd + 1) : [];
+  const alternatePath = hasTslwDiversion && blockedPoints.length >= 2 ? blockedPoints.map(p => ({ x: p.x, y: Math.min(292, p.y + 42) })) : [];
+  const alternateMidpoint = alternatePath[Math.floor(alternatePath.length / 2)];
+  const railwayName = data.corridor_id.startsWith('WR-') ? 'Western Railway' : data.corridor_id.startsWith('CR-') ? 'Central Railway' : 'Selected railway corridor';
+
   return <svg viewBox="0 0 1000 360" className="w-full block bg-[#f7fafc]" aria-label="Corridor operational map">
     <defs><pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M 32 0 L 0 0 0 32" fill="none" stroke="#dbeafe" strokeWidth="1" /></pattern></defs>
     <rect width="1000" height="360" fill="url(#grid)" />
-    <text x="32" y="28" fill="#475569" fontSize="11" fontFamily="monospace">{data.from_station} → {data.to_station} · {nodes.length} mapped stations · OSM-derived network geometry</text>
+    <text x="32" y="28" fill="#334155" fontSize="11" fontFamily="monospace">{data.from_station} → {data.to_station} · {nodes.length} stations · {railwayName}</text>
+    <text x="32" y="46" fill="#64748b" fontSize="10">Blue = scheduled train route   Red = active block   Green = Temporary Line Working diversion</text>
     <polyline points={polyline(points)} fill="none" stroke="#38bdf8" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
+    {hasTslwDiversion && alternatePath.length >= 2 && <>
+      <line x1={points[segmentStart].x} y1={points[segmentStart].y} x2={alternatePath[0].x} y2={alternatePath[0].y} stroke="#059669" strokeWidth="3" />
+      <polyline points={polyline(alternatePath)} fill="none" stroke="#10b981" strokeWidth="5" strokeDasharray="10 7" strokeLinecap="round" strokeLinejoin="round" />
+      <line x1={alternatePath[alternatePath.length - 1].x} y1={alternatePath[alternatePath.length - 1].y} x2={points[segmentEnd].x} y2={points[segmentEnd].y} stroke="#059669" strokeWidth="3" />
+      <text x={alternateMidpoint?.x || 500} y={(alternateMidpoint?.y || 220) + 17} textAnchor="middle" fill="#047857" fontSize="10" fontWeight="bold">Temporary Line Working around block</text>
+    </>}
     {hasHoldRecommendation && <polyline points={polyline(points)} fill="none" stroke="#8b5cf6" strokeWidth="3.5" strokeDasharray="8 10" strokeLinecap="round" strokeLinejoin="round" opacity="0.68" />}
     {showActiveBlockedSegment && segmentEnd > segmentStart && <polyline points={polyline(points.slice(segmentStart, segmentEnd + 1))} fill="none" stroke="#ef4444" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />}
-    {bypass.length > 2 && <><polyline points={polyline(bypass)} fill="none" stroke="#10b981" strokeWidth="5" strokeDasharray="10 7" strokeLinecap="round" strokeLinejoin="round" />
-      {bypass.map((p, index) => <g key={`bypass-${index}`}><circle cx={p.x} cy={p.y} r="4" fill="#ecfdf5" stroke="#059669" strokeWidth="2" /><text x={p.x} y={p.y - 11} textAnchor="middle" fill="#047857" fontSize="9">{selected?.bypass_nodes?.[index]?.station_name}</text></g>)}</>}
+    {bypass.length > 2 && <><polyline points={polyline(bypass)} fill="none" stroke="#10b981" strokeWidth="5" strokeDasharray="10 7" strokeLinecap="round" strokeLinejoin="round" />{bypass.map((p, index) => <g key={`bypass-${index}`}><circle cx={p.x} cy={p.y} r="4" fill="#ecfdf5" stroke="#059669" strokeWidth="2" /></g>)}</>}
     {points.map((p, index) => <g key={nodes[index].station_id}>
       <circle cx={p.x} cy={p.y} r={index === 0 || index === points.length - 1 ? 8 : 5} fill="white" stroke={showActiveBlockedSegment && index >= segmentStart && index <= segmentEnd ? '#ef4444' : '#0369a1'} strokeWidth="3" />
-      <text x={p.x} y={p.y + (index % 2 ? 21 : -14)} textAnchor="middle" fill="#1e293b" fontWeight={index === 0 || index === points.length - 1 ? 'bold' : 'normal'} fontSize={index === 0 || index === points.length - 1 ? 12 : 9}>{nodes[index].station_name}</text>
+      {(index === 0 || index === points.length - 1 || index === segmentStart || index === segmentEnd || index % 4 === 0) && <text x={p.x} y={p.y + (index % 2 ? 21 : -14)} textAnchor="middle" fill={index >= segmentStart && index <= segmentEnd ? '#991b1b' : '#1e293b'} fontWeight={index === 0 || index === points.length - 1 || index === segmentStart || index === segmentEnd ? 'bold' : 'normal'} fontSize={index === 0 || index === points.length - 1 || index === segmentStart || index === segmentEnd ? 11 : 9}>{nodes[index].station_name}</text>}
     </g>)}
     {showActiveBlockedSegment && segmentEnd > segmentStart && <g><rect x={(points[segmentStart].x + points[segmentEnd].x) / 2 - 72} y="142" width="144" height="42" rx="7" fill="#ef4444" /><text x={(points[segmentStart].x + points[segmentEnd].x) / 2} y="159" textAnchor="middle" fill="white" fontSize="10" fontWeight="bold">BLOCKED SECTION</text><text x={(points[segmentStart].x + points[segmentEnd].x) / 2} y="174" textAnchor="middle" fill="white" fontSize="9">{data.active_block.start_time}–{data.active_block.end_time}</text></g>}
-    <g transform="translate(720,42)"><rect width="245" height="50" rx="8" fill={bypass.length > 2 ? '#ecfdf5' : '#fff7ed'} stroke={bypass.length > 2 ? '#34d399' : '#fb923c'} />
-      <text x="12" y="20" fill={bypass.length > 2 ? '#047857' : '#c2410c'} fontWeight="bold" fontSize="10">{bypass.length > 2 ? 'ALTERNATE PATH — CANDIDATE' : 'NO VALIDATED ALTERNATE PATH'}</text>
-      <text x="12" y="37" fill="#475569" fontSize="9">{bypass.length > 2 ? selected?.bypass_station_names?.join(' → ') : 'Hold / queue / reschedule until block release'}</text></g>
-    <g transform="translate(32,326)"><line x1="0" x2="30" stroke="#38bdf8" strokeWidth="4" /><text x="36" y="4" fill="#475569" fontSize="10">Normal corridor</text><line x1="145" x2="175" stroke="#ef4444" strokeWidth="5" /><text x="181" y="4" fill="#475569" fontSize="10">Blocked segment</text>{bypass.length > 2 && <><line x1="290" x2="320" stroke="#10b981" strokeWidth="4" strokeDasharray="8 5" /><text x="326" y="4" fill="#475569" fontSize="10">Physical bypass candidate</text></>}</g>
-    {hasDeferredBlock && <g transform="translate(32,348)"><line x1="0" x2="30" stroke="#8b5cf6" strokeWidth="3" strokeDasharray="6 5" /><text x="36" y="4" fill="#6d28d9" fontSize="10">Deferred block — awaiting feasible possession window</text></g>}
+    <g transform="translate(720,58)"><rect width="245" height="50" rx="8" fill={bypass.length > 2 || hasTslwDiversion ? '#ecfdf5' : '#fff7ed'} stroke={bypass.length > 2 || hasTslwDiversion ? '#34d399' : '#fb923c'} /><text x="12" y="20" fill={bypass.length > 2 || hasTslwDiversion ? '#047857' : '#c2410c'} fontWeight="bold" fontSize="10">{bypass.length > 2 ? 'ALTERNATE PATH — CANDIDATE' : hasTslwDiversion ? 'TEMPORARY LINE WORKING' : 'NO VALIDATED ALTERNATE PATH'}</text><text x="12" y="37" fill="#475569" fontSize="9">{bypass.length > 2 || hasTslwDiversion ? 'Path changed around the blocked section' : 'Hold / queue / reschedule until block release'}</text></g>
+    <g transform="translate(32,326)"><line x1="0" x2="30" stroke="#38bdf8" strokeWidth="4" /><text x="36" y="4" fill="#475569" fontSize="10">Scheduled train route</text><line x1="175" x2="205" stroke="#ef4444" strokeWidth="5" /><text x="211" y="4" fill="#475569" fontSize="10">Active block</text>{(bypass.length > 2 || hasTslwDiversion) && <><line x1="315" x2="345" stroke="#10b981" strokeWidth="4" strokeDasharray="8 5" /><text x="351" y="4" fill="#475569" fontSize="10">{bypass.length > 2 ? 'Physical bypass candidate' : 'Temporary Line Working'}</text></>}</g>
   </svg>;
 }
 
@@ -346,7 +366,7 @@ function TrackSVGCanvas({ data, hoveredTrainIdx }: TrackSVGCanvasProps) {
           fontWeight="bold"
           className="animate-pulse"
         >
-          ⚡ ALTERNATIVE ROUTE MAPPED (TSLW)
+          ⚡ ALTERNATIVE ROUTE MAPPED (TEMPORARY LINE WORKING)
         </text>
       )}
       {isSingle && activePaths.length > 0 && activePaths.some(p => p.includes('LOOP')) && (
@@ -529,7 +549,7 @@ function TrackSVGCanvas({ data, hoveredTrainIdx }: TrackSVGCanvasProps) {
       <g transform={`translate(10, ${svgH - 30})`}>
         {[
           { color: '#10b981', label: 'Normal', dash: '' },
-          { color: '#f59e0b', label: 'TSLW Crossover', dash: '4 2' },
+          { color: '#f59e0b', label: 'Temporary Line Working crossover', dash: '4 2' },
           { color: '#8b5cf6', label: 'Loop Stabling', dash: '6 3' },
           { color: '#ef4444', label: 'Maintenance Block', dash: '8 4' },
         ].map((item, i) => (
@@ -764,7 +784,7 @@ function TrainAssignmentTable({ assignments, onHover, hoveredIdx }: TrainTablePr
                     <td className="py-2.5 px-3">
                       <span className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold border ${colours.pill}`}>
                         {t.action === 'NORMAL' && '✓ NORMAL'}
-                        {t.action === 'DIVERTED_TSLW' && '⚡ TSLW'}
+                        {t.action === 'DIVERTED_TSLW' && '⚡ Temporary Line Working'}
                         {t.action === 'REGULATED_IN_LOOP' && '🔄 LOOP'}
                         {t.action === 'RULE_BR02_PROTECTED' && '🛡 BR-02'}
                         {t.action === 'DIVERTED_NETWORK' && '↗ NETWORK'}
@@ -813,7 +833,7 @@ function TrafficDecisionPanel({ data }: { data: TrackDistributionData }) {
           <p className="text-slate-700">Block: {data.from_station} → {data.to_station}</p>
           <p className="text-slate-600 mt-1">{data.number_of_tracks} track{data.number_of_tracks === 1 ? '' : 's'} from corridor data</p>
           <p className={`mt-2 ${network?.network_matched ? 'text-emerald-700' : 'text-amber-700'}`}>{network?.network_matched ? 'OSM station/edge network matched' : 'No OSM pair match — existing corridor graph retained'}</p>
-          {network?.has_physical_bypass && <p className="text-teal-700 mt-1">Physical bypass candidate: {network.bypass_station_names?.join(' → ')}</p>}
+          {network?.has_physical_bypass && <p className="text-teal-700 mt-1">Path changed: physical alternate route candidate around the blocked section.</p>}
           {network?.openrailwaymap_url && <a href={network.openrailwaymap_url} target="_blank" rel="noreferrer" className="inline-block mt-2 text-cyan-700 hover:text-cyan-900 underline underline-offset-2">Open in OpenRailwayMap (OSM reference)</a>}
         </div>
         <div className="lg:col-span-2 space-y-2">
@@ -831,22 +851,86 @@ function TrafficDecisionPanel({ data }: { data: TrackDistributionData }) {
   );
 }
 
+function MapReadingGuide({ data, plannedBlocks, maintenanceRequests }: { data: TrackDistributionData; plannedBlocks: PlannedBlock[]; maintenanceRequests: MaintenanceRequestSummary[] }) {
+  const block = data.network_context?.selected_block;
+  const blockFrom = block?.from_station || data.active_block.from_station || data.from_station;
+  const blockTo = block?.to_station || data.active_block.to_station || data.to_station;
+  const hasTemporaryLineWorking = data.number_of_tracks >= 2 && data.metrics.diverted_tslw_count > 0;
+  const hasPhysicalBypass = Boolean(block?.has_physical_bypass && block.bypass_station_names?.length);
+  const railwayName = data.corridor_id.startsWith('WR-') ? 'Western Railway' : data.corridor_id.startsWith('CR-') ? 'Central Railway' : 'Selected railway corridor';
+  const coordinatedBlock = plannedBlocks.find(block => block.corridor_id === data.corridor_id && block.date === data.planning_date && block.department_set.length > 1);
+  const departmentGroups = ['ENGINEERING', 'S_AND_T', 'TRACTION'].map(department => ({
+    department,
+    requests: maintenanceRequests.filter(request => request.department === department),
+  }));
+  const requestedMinutes = maintenanceRequests.reduce((sum, request) => sum + request.estimated_work_minutes, 0);
+
+  return (
+    <div className="mt-5 border-t border-slate-200 pt-4">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <p className="text-[11px] font-bold uppercase tracking-wider text-slate-700">How to read this movement</p>
+        <p className="text-[10px] font-mono text-slate-500">{railwayName} only · no Western/Central route mixing</p>
+      </div>
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-2">
+      <div className="rounded-lg border border-sky-200 bg-sky-50 p-3">
+        <p className="text-[10px] font-bold uppercase tracking-wide text-sky-700">1. Blue line</p>
+        <p className="mt-1 text-[11px] leading-relaxed text-slate-700">Normal scheduled journey from <strong>{data.from_station}</strong> to <strong>{data.to_station}</strong>.</p>
+      </div>
+      <div className="rounded-lg border border-rose-200 bg-rose-50 p-3">
+        <p className="text-[10px] font-bold uppercase tracking-wide text-rose-700">2. Red section</p>
+        <p className="mt-1 text-[11px] leading-relaxed text-slate-700"><strong>{blockFrom} → {blockTo}</strong> is blocked on the <strong>{data.active_block.blocked_track}</strong> from <strong>{data.active_block.start_time} to {data.active_block.end_time}</strong>.</p>
+      </div>
+      <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3">
+        <p className="text-[10px] font-bold uppercase tracking-wide text-emerald-700">3. Green route</p>
+        <p className="mt-1 text-[11px] leading-relaxed text-slate-700">{hasTemporaryLineWorking ? <>Path changed: Temporary Line Working around the blocked section.</> : hasPhysicalBypass ? 'Path changed: train uses a physical alternate route around the blocked section.' : 'No alternate running route is currently recommended for the affected trains.'}</p>
+      </div>
+      <div className="rounded-lg border border-amber-200 bg-amber-50 p-3">
+        <p className="text-[10px] font-bold uppercase tracking-wide text-amber-700">4. Decision status</p>
+        <p className="mt-1 text-[11px] leading-relaxed text-slate-700">This is a simulated candidate route. The controller must verify signalling, route setting and clearance before approval.</p>
+      </div>
+      </div>
+      <div className="mt-3 rounded-lg border border-indigo-200 bg-indigo-50 p-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-[10px] font-bold uppercase tracking-wide text-indigo-700">Maintenance requests sent to COA</p>
+          <span className="text-[10px] font-mono text-indigo-700">{maintenanceRequests.length} request{maintenanceRequests.length === 1 ? '' : 's'} · {requestedMinutes} min raw work</span>
+        </div>
+        <div className="mt-2 grid grid-cols-1 md:grid-cols-3 gap-2">
+          {departmentGroups.map(group => (
+            <div key={group.department} className="rounded border border-indigo-100 bg-white px-2.5 py-2 text-[10px] text-slate-700">
+              <p className="font-bold text-slate-800">{group.department === 'S_AND_T' ? 'S&T' : group.department === 'ENGINEERING' ? 'Engineering' : 'Traction'}</p>
+              <p className="mt-0.5">{group.requests.length ? `${group.requests.length} request${group.requests.length === 1 ? '' : 's'} · ${group.requests.reduce((sum, request) => sum + request.estimated_work_minutes, 0)} min` : 'No request loaded for this corridor'}</p>
+            </div>
+          ))}
+        </div>
+        {coordinatedBlock ? (
+          <p className="mt-2 text-[11px] text-indigo-900"><strong>COA coordination:</strong> {coordinatedBlock.department_set.join(' + ')} share one {coordinatedBlock.explanation?.window_duration_minutes || Math.round((new Date(coordinatedBlock.end_time).getTime() - new Date(coordinatedBlock.start_time).getTime()) / 60000)}-minute possession window. This is co-possession, not three separate blocks.</p>
+        ) : (
+          <p className="mt-2 text-[11px] text-amber-800"><strong>No combined approved block is loaded for this corridor/date.</strong> The cards above show requests only; COA must not be read as having merged them.</p>
+        )}
+      </div>
+    </div>
+  );
+}
+
 // ── Main Component ────────────────────────────────────────────────────────────
 
 interface DynamicTrackDistributionViewProps {
   corridorId: string;
   selectedDate: string;
+  plannedBlocks?: PlannedBlock[];
 }
 
 export default function DynamicTrackDistributionView({
   corridorId,
   selectedDate,
+  plannedBlocks = [],
 }: DynamicTrackDistributionViewProps) {
   const [data, setData] = useState<TrackDistributionData | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [hoveredTrainIdx, setHoveredTrainIdx] = useState<number | null>(null);
   const [isSimulating, setIsSimulating] = useState(false);
+  const [maintenanceRequests, setMaintenanceRequests] = useState<MaintenanceRequestSummary[]>([]);
 
   // Block window customizer
   const [blockStart, setBlockStart] = useState('01:00');
@@ -897,6 +981,13 @@ export default function DynamicTrackDistributionView({
   useEffect(() => {
     fetchData();
   }, [fetchData]);
+
+  useEffect(() => {
+    if (!corridorId) return;
+    getTasks({ corridor_id: corridorId })
+      .then(result => setMaintenanceRequests((result.tasks || []) as MaintenanceRequestSummary[]))
+      .catch(() => setMaintenanceRequests([]));
+  }, [corridorId]);
 
   useEffect(() => {
     // A station pair belongs to one selected corridor only.
@@ -977,7 +1068,7 @@ export default function DynamicTrackDistributionView({
             <p className="text-xs text-slate-400 font-mono">
               {isSingle
                 ? 'Single-track: Opposing trains regulated in Station Loop Lines (CSR 686m, G&SR Rule 15.08)'
-                : 'Double-track: UP Line possession → TSLW via 1-in-12 crossover turnouts (+7.5m turnout delay)'}
+                : 'Double-track: UP Line possession → Temporary Line Working via 1-in-12 crossover turnouts (+7.5m turnout delay)'}
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -997,7 +1088,7 @@ export default function DynamicTrackDistributionView({
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
         {[
           { label: 'Total Trains', value: metrics.total_trains, color: 'text-cyan-400', icon: '🚂' },
-          { label: 'TSLW Diverted', value: metrics.diverted_tslw_count, color: 'text-amber-400', icon: '⚡' },
+          { label: 'Temporary Line Working', value: metrics.diverted_tslw_count, color: 'text-amber-400', icon: '⚡' },
           { label: 'Loop Regulated', value: metrics.regulated_loop_count, color: 'text-violet-400', icon: '🔄' },
           { label: 'Avg Delay', value: `${metrics.avg_delay_minutes}m`, color: 'text-rose-400', icon: '⏱' },
           { label: 'Throughput', value: `${metrics.throughput_efficiency_pct}%`, color: 'text-emerald-400', icon: '📊' },
@@ -1091,6 +1182,7 @@ export default function DynamicTrackDistributionView({
         </div>
         <div className="p-4 bg-slate-50">
           <CorridorOperationalMap data={data} />
+          <MapReadingGuide data={data} plannedBlocks={plannedBlocks} maintenanceRequests={maintenanceRequests} />
         </div>
       </div>
 
@@ -1114,7 +1206,7 @@ export default function DynamicTrackDistributionView({
               </>
             ) : (
               <>
-                <p>• <span className="text-white">TSLW candidate</span> — proposed only where an alternate track has a free simulated clearance interval.</p>
+                <p>• <span className="text-white">Temporary Line Working (TSLW)</span> — trains use the clear line around the possession when a free simulated clearance interval exists.</p>
                 <p>• <span className="text-white">Human check required</span> — route setting, signalling, capacity and operating authority remain with the controller.</p>
               </>
             )}
