@@ -560,9 +560,9 @@ function App() {
             {/* Two-column: Map + Dept cards */}
             <div className="grid grid-cols-1 xl:grid-cols-5 gap-6">
 
-              {/* Map — 3/5 columns — flex column so map fills all remaining height */}
-              <div className="xl:col-span-3 glass-panel rounded-2xl border border-slate-700/40 overflow-hidden flex flex-col">
-                <div className="flex-1 p-3 min-h-0" style={{ minHeight: 480 }}>
+              {/* Map — 3/5 columns */}
+              <div className="xl:col-span-3 glass-panel rounded-2xl border border-slate-700/40 flex flex-col">
+                <div className="p-3" style={{ height: 520 }}>
                   <Suspense fallback={
                     <div className="flex items-center justify-center h-full min-h-64 text-slate-500 text-xs font-mono">
                       <div className="flex flex-col items-center gap-2">
@@ -571,7 +571,7 @@ function App() {
                       </div>
                     </div>
                   }>
-                    <MaharashtraNetworkMap height="100%" onNodeSelect={(_c: string) => {}} />
+                    <MaharashtraNetworkMap height="490px" onNodeSelect={(_c: string) => {}} />
                   </Suspense>
                 </div>
               </div>

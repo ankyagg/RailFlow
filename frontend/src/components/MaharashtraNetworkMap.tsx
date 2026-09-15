@@ -141,9 +141,9 @@ export default function MaharashtraNetworkMap({ height = '520px', onNodeSelect }
         </button>
       </div>
 
-      {/* Map container */}
+      {/* Map container — no overflow-hidden: that kills Leaflet pointer events */}
       <div
-        className="relative flex-1 min-h-0 overflow-hidden rounded-2xl border border-slate-800"
+        className="relative rounded-2xl border border-slate-800"
         style={{ height }}
       >
         {/* Corner label */}
