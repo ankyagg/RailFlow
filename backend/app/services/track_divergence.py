@@ -22,6 +22,25 @@ from app.domain.track_graph import build_corridor_topology
 from app.schemas.train import TrainMovement
 
 
+# The supplied OSM graph contains interchange links between railway lines. A
+# shortest path across that graph is therefore not a valid corridor route.
+# Keep the Western suburban corridor on its operating line and use the graph
+# only for station coordinates and explicit block-pair evidence.
+_CANONICAL_CORRIDOR_ROUTES: Dict[str, List[str]] = {
+    "WR-CCG-BVI": [
+        "Churchgate", "Marine Lines", "Charni Road", "Grant Road",
+        "Mumbai Central", "Mahalaxmi", "Lower Parel", "Prabhadevi",
+        "Dadar", "Bandra", "Khar Road", "Santa Cruz", "Vile Parle",
+        "Andheri", "Jogeshwari", "Ram Mandir", "Goregaon", "Malad",
+        "Kandivali", "Borivali",
+    ],
+}
+_CANONICAL_STATION_ALIASES = {
+    "Jogeshwari": "Jogeshwari (Harbour Line)",
+    "Dadar": "DR",
+}
+
+
 def _station_key(value: str) -> str:
     return re.sub(r"[^a-z0-9]", "", re.sub(r"\b(jn|junction|station|road)\b", "", (value or "").lower()))
 
@@ -115,7 +134,7 @@ def _maharashtra_network() -> Dict[str, Any]:
             "edges": valid_edges, "adjacency": adjacency, "source_label": source_label}
 
 
-def _network_context(from_name: str, to_name: str) -> Dict[str, Any]:
+def _network_context(from_name: str, to_name: str, corridor_id: Optional[str] = None) -> Dict[str, Any]:
     """Evidence-backed physical segment and bypass candidate from supplied OSM data."""
     data = _maharashtra_network()
     source_ids, target_ids = data["by_name"].get(_station_key(from_name), []), data["by_name"].get(_station_key(to_name), [])
@@ -155,7 +174,24 @@ def _network_context(from_name: str, to_name: str) -> Dict[str, Any]:
                     "station_code": data["nodes"][node].get("station_code") or None,
                     "latitude": float(data["nodes"][node].get("latitude") or 0),
                     "longitude": float(data["nodes"][node].get("longitude") or 0)} for node in path]
-    route_nodes, bypass_nodes = serialize_nodes(normal_path or []), serialize_nodes(bypass or [])
+    canonical_names = _CANONICAL_CORRIDOR_ROUTES.get(corridor_id or "")
+    canonical_ids: List[str] = []
+    if canonical_names:
+        for station_name in canonical_names:
+            alias = _CANONICAL_STATION_ALIASES.get(station_name)
+            candidates = data["by_name"].get(_station_key(alias or station_name), [])
+            if station_name == "Dadar":
+                candidates = [node_id for node_id in candidates if data["nodes"].get(node_id, {}).get("station_code") == "DR"]
+            if candidates:
+                canonical_ids.append(candidates[0])
+        if len(canonical_ids) != len(canonical_names):
+            canonical_ids = []
+
+    route_nodes = serialize_nodes(canonical_ids or normal_path or [])
+    if canonical_ids:
+        for node, station_name in zip(route_nodes, canonical_names or []):
+            node["station_name"] = station_name
+    bypass_nodes = serialize_nodes(bypass or [])
     return {"network_matched": True, "source": data["source_label"],
             "segment": {"from_station_id": source, "to_station_id": target,
                         "distance_km": float((direct_edge or {}).get("distance_km") or 0),
@@ -186,7 +222,7 @@ def get_corridor_track_distribution(corridor_id: str, target_date: Optional[date
     n_tracks = int((corridor.number_of_tracks if corridor else None) or 1)
     length_km = float((corridor.length_km if corridor else None) or 30.0)
     graph = build_corridor_topology(corridor_id, from_name, to_name, n_tracks, length_km)
-    network = _network_context(from_name, to_name)
+    network = _network_context(from_name, to_name, corridor_id)
     block_from = block_from_station or from_name
     block_to = block_to_station or to_name
     block_network = _network_context(block_from, block_to)

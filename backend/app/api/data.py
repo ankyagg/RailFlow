@@ -10,7 +10,7 @@ from threading import Lock
 from app.generators.seed_generator import SeedGenerator
 from app.auth.jwt_handler import get_current_user, require_system
 from app.auth.models import User, UserRole, build_user_profile, get_demo_user
-from app.db.database import SessionLocal
+from app.db.database import SessionLocal, init_db
 from app.db.sync import (
     backfill_legacy_synthetic_resource_availability,
     load_dataset_from_db,
@@ -22,7 +22,8 @@ router = APIRouter()
 # In-memory cached data store synced with Database
 _data_store: dict = {}
 _coa_cache_lock = Lock()
-_loaded_coa_corridors: set[str] = set()
+_data_store_lock = Lock()
+_loaded_coa_corridors: set[tuple[str, date]] = set()
 
 
 @router.post("/generate", summary="Generate synthetic pilot dataset and persist to DB")
@@ -145,22 +146,27 @@ def get_data_store() -> dict:
     """Accessor for other modules to read the data store. Syncs with DB if empty."""
     global _data_store
     if not _data_store:
-        db = SessionLocal()
-        try:
-            # A legacy seed revision persisted resource identities without the
-            # deterministic synthetic availability rows. Repair only that
-            # exact known state; never infer availability for other data.
-            backfill_legacy_synthetic_resource_availability(db)
-            loaded = load_dataset_from_db(db)
-            if loaded.get("tasks"):
-                _data_store = loaded
-            else:
-                admin = get_demo_user("admin")
-                if admin is None:
-                    raise RuntimeError("Configured admin demo user is missing")
-                generate_data(current_user=build_user_profile(admin))
-        finally:
-            db.close()
+        # Several frontend requests arrive together on a cold start. Only one
+        # request may hydrate the in-memory store and open initialization sessions.
+        with _data_store_lock:
+            if not _data_store:
+                init_db()
+                db = SessionLocal()
+                try:
+                    # A legacy seed revision persisted resource identities without the
+                    # deterministic synthetic availability rows. Repair only that
+                    # exact known state; never infer availability for other data.
+                    backfill_legacy_synthetic_resource_availability(db)
+                    loaded = load_dataset_from_db(db)
+                    if loaded.get("tasks"):
+                        _data_store = loaded
+                    else:
+                        admin = get_demo_user("admin")
+                        if admin is None:
+                            raise RuntimeError("Configured admin demo user is missing")
+                        generate_data(current_user=build_user_profile(admin))
+                finally:
+                    db.close()
     return _data_store
 
 
@@ -182,13 +188,18 @@ def refresh_resource_data(store: dict) -> dict:
     return store
 
 
-def ensure_coa_traffic_for_corridor(corridor_id: str) -> list:
-    """Load local timetable-pattern traffic when a CSV corridor is selected."""
+def ensure_coa_traffic_for_corridor(corridor_id: str, service_date: date | None = None) -> list:
+    """Load local timetable-pattern traffic for the requested service date."""
     store = get_data_store()
+    requested_date = service_date or date(2026, 9, 8)
+    cache_key = (corridor_id, requested_date)
     with _coa_cache_lock:
-        existing = [m for m in store.get("movements", []) if m.corridor_id == corridor_id]
-        if corridor_id in _loaded_coa_corridors or existing:
-            _loaded_coa_corridors.add(corridor_id)
+        existing = [
+            m for m in store.get("movements", [])
+            if m.corridor_id == corridor_id and m.service_date == requested_date
+        ]
+        if cache_key in _loaded_coa_corridors or existing:
+            _loaded_coa_corridors.add(cache_key)
             return existing
 
         from app.generators.coa_loader import COALoader
@@ -196,10 +207,10 @@ def ensure_coa_traffic_for_corridor(corridor_id: str) -> list:
         loader = COALoader()
         trains, movements = loader.load_timetable_patterns_for_corridor(
             corridor_id=corridor_id,
-            base_date=date(2026, 9, 8),
-            days=7,
+            base_date=requested_date,
+            days=1,
         )
-        _loaded_coa_corridors.add(corridor_id)
+        _loaded_coa_corridors.add(cache_key)
         if not movements:
             return []
 

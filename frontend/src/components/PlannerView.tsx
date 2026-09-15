@@ -642,6 +642,93 @@ function ExplainModal({ block, onClose }: { block: PlannedBlock; onClose: () => 
   );
 }
 
+function RecoveryDetailModal({ proposal, onClose }: { proposal: TrafficRecoveryAction; onClose: () => void }) {
+  const windowDetails = proposal.window_details;
+
+  useEffect(() => {
+    document.body.style.overflow = 'hidden';
+    return () => { document.body.style.overflow = 'unset'; };
+  }, []);
+
+  const detailRows = [
+    ['Corridor', proposal.corridor_id],
+    ['Action', proposal.action_type.replace(/_/g, ' ')],
+    ['Status', proposal.status.replace(/_/g, ' ')],
+    ['Task IDs', proposal.task_ids.join(', ') || '—'],
+    ['Proposed window', windowDetails ? `${windowDetails.date || '—'} · ${windowDetails.start_time || '—'} – ${windowDetails.end_time || '—'}` : '—'],
+    ['Window duration', windowDetails?.duration_minutes ? `${windowDetails.duration_minutes} min` : '—'],
+    ['Conflict cost', windowDetails?.conflict_cost !== undefined ? Number(windowDetails.conflict_cost).toFixed(1) : '—'],
+    ['Proposed delay', proposal.proposed_delay_minutes ? `${proposal.proposed_delay_minutes} min` : '0 min'],
+    ['Hold location', proposal.station_or_loop || '—'],
+  ];
+
+  return createPortal(
+    <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm" onClick={onClose}>
+      <div className="glass-panel rounded-2xl border border-cyan-500/30 p-6 max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-2xl shadow-cyan-500/10" onClick={event => event.stopPropagation()}>
+        <div className="flex items-center justify-between mb-5">
+          <div>
+            <div className="flex items-center gap-2 mb-1">
+              <Info className="w-4 h-4 text-cyan-400" />
+              <h3 className="text-sm font-bold text-white">Recovery Option Details</h3>
+            </div>
+            <div className="text-[10px] font-mono text-slate-500">{proposal.proposal_id}</div>
+          </div>
+          <button onClick={onClose} className="text-slate-500 hover:text-white transition-colors cursor-pointer p-1.5 hover:bg-slate-800 rounded-lg" title="Close details">
+            <XCircle className="w-4 h-4" />
+          </button>
+        </div>
+
+        <div className="mb-4 p-3 rounded-xl bg-cyan-950/30 border border-cyan-500/20 text-xs text-cyan-200 leading-relaxed">
+          {proposal.reason || 'No operational rationale recorded.'}
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
+          {detailRows.map(([label, value]) => (
+            <div key={label} className="bg-slate-900/60 rounded-lg p-2.5 border border-slate-800">
+              <div className="text-[9px] font-mono text-slate-500 uppercase tracking-wider mb-0.5">{label}</div>
+              <div className="text-xs font-semibold text-white break-words">{value}</div>
+            </div>
+          ))}
+        </div>
+
+        {proposal.impact_basis && (
+          <div className="mb-4 p-3 rounded-xl bg-amber-950/20 border border-amber-500/20">
+            <div className="text-[9px] font-mono text-amber-400 uppercase tracking-widest mb-1">Impact calculation</div>
+            <div className="text-[11px] text-amber-100 leading-relaxed">{proposal.impact_basis}</div>
+          </div>
+        )}
+
+        {proposal.affected_train_details && proposal.affected_train_details.length > 0 && (
+          <div className="mb-4 p-3 rounded-xl bg-slate-900/70 border border-slate-700/60">
+            <div className="flex items-center justify-between gap-3 mb-2">
+              <div className="text-[9px] font-mono text-cyan-400 uppercase tracking-widest">Affected / assessed train services</div>
+              <span className="text-[9px] font-mono text-slate-400">{proposal.affected_train_details.length} services</span>
+            </div>
+            <div className="space-y-1.5 max-h-56 overflow-y-auto">
+              {proposal.affected_train_details.map((train, index) => (
+                <div key={`${train.train_id}-${index}`} className="flex items-center justify-between gap-3 rounded-lg bg-slate-950/60 border border-slate-800 px-2.5 py-2">
+                  <div className="min-w-0">
+                    <div className="text-[11px] font-mono font-bold text-white truncate">{train.train_no || train.train_id} · {train.train_name || 'Train service'}</div>
+                    <div className="text-[9px] font-mono text-slate-500 mt-0.5">{train.service_date || 'Date unavailable'} · {train.priority_class || 'Priority unavailable'}</div>
+                  </div>
+                  <span className="text-[10px] font-mono font-bold text-amber-300 flex-shrink-0">{train.proposed_delay_minutes || 0}m delay</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {proposal.safety_notes && (
+          <div className="p-3 rounded-xl bg-rose-950/20 border border-rose-500/20 text-[11px] text-rose-200 leading-relaxed">
+            <span className="font-semibold text-rose-300">Safety directive: </span>{proposal.safety_notes}
+          </div>
+        )}
+      </div>
+    </div>,
+    document.body
+  );
+}
+
 // ── Main Component ─────────────────────────────────────────────────────────
 
 export default function PlannerView() {
@@ -727,6 +814,7 @@ export default function PlannerView() {
     proposal: TrafficRecoveryAction;
     decision: 'APPROVED' | 'REJECTED' | 'RETURNED_FOR_REVIEW';
   } | null>(null);
+  const [recoveryDetailProposal, setRecoveryDetailProposal] = useState<TrafficRecoveryAction | null>(null);
   const [decisionInspector, setDecisionInspector] = useState('');
   const [decisionReason, setDecisionReason] = useState('');
   const [decisionSubmitting, setDecisionSubmitting] = useState(false);
@@ -1045,6 +1133,10 @@ export default function PlannerView() {
 
   const filteredDeferredTasks = planResult?.unscheduled_task_ids?.filter(tid => {
     if (selectedCorridor === 'ALL') return true;
+    const recoveryPlan = recoveryPlans.find(p => p.task_id === tid);
+    if (recoveryPlan?.corridor_id) {
+      return isCorridorMatch(recoveryPlan.corridor_id, selectedCorridor);
+    }
     const reason = planResult.deferral_reasons?.[tid] || '';
     const match = reason.match(/corridor\s+([A-Z0-9-]+)/i);
     const taskCorridor = match ? match[1] : '';
@@ -1388,6 +1480,8 @@ export default function PlannerView() {
               const recAction = plan?.recommended_action;
               const isExpanded = expandedRecovery[tid] ?? true;
               const reasonText = plan?.failure_reason || planResult?.deferral_reasons?.[tid] || 'No suitable window found within planning horizon.';
+              const corridorFromReason = (planResult?.deferral_reasons?.[tid] || '').match(/corridor\s+([A-Z0-9-]+)/i)?.[1];
+              const deferredCorridor = plan?.corridor_id || corridorFromReason || 'Corridor unavailable';
 
               return (
                 <div key={tid} className="glass-panel rounded-2xl border border-slate-700/60 overflow-hidden shadow-lg">
@@ -1409,11 +1503,9 @@ export default function PlannerView() {
                             </span>
                           )}
                         </div>
-                        {plan?.corridor_id && (
-                          <div className="text-[10px] font-mono text-slate-400 mt-0.5">
-                            Corridor: <span className="text-slate-200">{plan.corridor_id}</span>
-                          </div>
-                        )}
+                        <div className="text-[10px] font-mono text-slate-400 mt-0.5">
+                          Planned corridor: <span className={deferredCorridor === 'Corridor unavailable' ? 'text-amber-300' : 'text-slate-200'}>{deferredCorridor}</span>
+                        </div>
                       </div>
                     </div>
 
@@ -1455,8 +1547,19 @@ export default function PlannerView() {
                                 {recAction.status === 'APPROVED' ? 'APPROVED BY COA' : 'COA Approval Required'}
                               </span>
                             </div>
-                            <div className="text-[10px] font-mono text-slate-400">
-                              Disruption Score: <span className="text-cyan-300 font-bold">{recAction.priority_score.toFixed(1)}</span>
+                            <div className="flex items-center gap-2">
+                              <div className="text-[10px] font-mono text-slate-400">
+                                Disruption Score: <span className="text-cyan-300 font-bold">{recAction.priority_score.toFixed(1)}</span>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => setRecoveryDetailProposal(recAction)}
+                                className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-cyan-400/50 bg-cyan-500/10 text-cyan-200 hover:bg-cyan-500/25 hover:text-white transition-colors cursor-pointer"
+                                title="View detailed recovery and block impact"
+                                aria-label="View detailed recovery and block impact"
+                              >
+                                <Info className="w-3.5 h-3.5" />
+                              </button>
                             </div>
                           </div>
 
@@ -1592,14 +1695,25 @@ export default function PlannerView() {
                                   </div>
                                   <p className="text-slate-300 text-[11px] leading-snug">{alt.reason}</p>
                                 </div>
-                                {isCoaTraffic && alt.status !== 'APPROVED' && (
+                                <div className="flex items-center gap-2 flex-shrink-0">
                                   <button
-                                    onClick={() => handleOpenDecisionModal(alt, 'APPROVED')}
-                                    className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 transition-colors flex-shrink-0 cursor-pointer"
+                                    type="button"
+                                    onClick={() => setRecoveryDetailProposal(alt)}
+                                    className="inline-flex h-7 w-7 items-center justify-center rounded-full text-cyan-200 bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/30 transition-colors cursor-pointer"
+                                    title="View detailed recovery and block impact"
+                                    aria-label="View detailed recovery and block impact"
                                   >
-                                    Approve This Option
+                                    <Info className="w-3.5 h-3.5" />
                                   </button>
-                                )}
+                                  {isCoaTraffic && alt.status !== 'APPROVED' && (
+                                    <button
+                                      onClick={() => handleOpenDecisionModal(alt, 'APPROVED')}
+                                      className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 transition-colors cursor-pointer"
+                                    >
+                                      Approve This Option
+                                    </button>
+                                  )}
+                                </div>
                               </div>
                             ))}
                           </div>
@@ -2092,6 +2206,13 @@ export default function PlannerView() {
           </div>
         </div>,
         document.body
+      )}
+
+      {recoveryDetailProposal && (
+        <RecoveryDetailModal
+          proposal={recoveryDetailProposal}
+          onClose={() => setRecoveryDetailProposal(null)}
+        />
       )}
 
       {explainBlock && (

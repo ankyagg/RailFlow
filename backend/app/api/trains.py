@@ -36,7 +36,7 @@ def list_movements(
 ):
     store = get_data_store()
     if corridor_id:
-        ensure_coa_traffic_for_corridor(corridor_id)
+        ensure_coa_traffic_for_corridor(corridor_id, service_date)
     movements = store.get("movements", [])
     trains    = store.get("trains", [])
     train_map = {t.train_id: t for t in trains}

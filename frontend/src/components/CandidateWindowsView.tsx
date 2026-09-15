@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback, lazy, Suspense } from 'react';
 import { createPortal } from 'react-dom';
-import { getCandidateWindows, getCorridors, getTrainMovements, recomputeAvailability, listPlannedBlocks, getRecoveryProposals, submitRecoveryDecision } from '../api/client';
+import { getCandidateWindows, getCorridors, getTrainMovements, recomputeAvailability, listPlannedBlocks, getRecoveryProposals, submitRecoveryDecision, getTask } from '../api/client';
 import type { CorridorSegment, PlannedBlock, RecoveryPlan, TrafficRecoveryAction } from '../types';
 import { useAuth } from '../contexts/AuthContext';
 import {
@@ -20,6 +20,7 @@ import {
   Zap,
   Network,
   Loader2,
+  Info,
 } from 'lucide-react';
 import DynamicTrackDistributionView from './DynamicTrackDistributionView';
 
@@ -114,6 +115,120 @@ function addDays(date: Date, days: number): Date {
   return result;
 }
 
+function COARecoveryDetailModal({ proposal, onClose }: { proposal: TrafficRecoveryAction; onClose: () => void }) {
+  const [taskRecords, setTaskRecords] = useState<any[]>([]);
+
+  useEffect(() => {
+    document.body.style.overflow = 'hidden';
+    return () => { document.body.style.overflow = 'unset'; };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    Promise.all((proposal.task_ids || []).map(taskId => getTask(taskId).then(result => result.task).catch(() => null)))
+      .then(records => { if (active) setTaskRecords(records.filter(Boolean)); });
+    return () => { active = false; };
+  }, [proposal.task_ids]);
+
+  const windowDetails = proposal.window_details;
+  const task = taskRecords[0];
+  const departments = Array.from(new Set(taskRecords.map(record => record.department).filter(Boolean)));
+  const totalWorkMinutes = taskRecords.reduce((total, record) => total + Number(record.estimated_work_minutes || 0), 0);
+  const totalWindowMinutes = Number(windowDetails?.duration_minutes || 0);
+  const utilization = totalWindowMinutes ? Math.round((totalWorkMinutes / totalWindowMinutes) * 1000) / 10 : null;
+  return createPortal(
+    <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/70 p-4" onClick={onClose}>
+      <div className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl border border-cyan-500/30 bg-slate-950 p-5 text-slate-200 shadow-2xl" onClick={event => event.stopPropagation()}>
+        <div className="flex items-center justify-between gap-3 mb-4">
+          <div>
+            <div className="flex items-center gap-2 text-cyan-300">
+              <Info className="w-4 h-4" />
+              <h3 className="text-sm font-bold">Recovery Option Details</h3>
+            </div>
+            <div className="mt-1 text-[10px] font-mono text-slate-500">{proposal.proposal_id}</div>
+          </div>
+          <button onClick={onClose} className="rounded-lg border border-slate-700 px-2.5 py-1 text-xs text-slate-400 hover:text-white">Close</button>
+        </div>
+
+        <div className="rounded-xl border border-cyan-500/20 bg-cyan-950/30 p-3 text-xs leading-relaxed text-cyan-100">{proposal.reason}</div>
+
+        <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-2">
+          {[
+            ['Corridor', proposal.corridor_id],
+            ['Action', proposal.action_type.replace(/_/g, ' ')],
+            ['Status', proposal.status.replace(/_/g, ' ')],
+            ['Task IDs', proposal.task_ids.join(', ') || 'Unavailable'],
+            ['Maintenance window', windowDetails ? `${windowDetails.date || '—'} · ${windowDetails.start_time || '—'} – ${windowDetails.end_time || '—'}` : 'Not specified'],
+            ['Duration', windowDetails?.duration_minutes ? `${windowDetails.duration_minutes} min` : '—'],
+            ['Conflict cost', windowDetails?.conflict_cost !== undefined ? String(windowDetails.conflict_cost) : '—'],
+            ['Hold location', proposal.station_or_loop || '—'],
+          ].map(([label, value]) => (
+            <div key={label} className="rounded-lg border border-slate-800 bg-slate-900/80 p-2.5">
+              <div className="text-[9px] font-mono uppercase tracking-wider text-slate-500">{label}</div>
+              <div className="mt-0.5 break-words text-xs font-semibold text-white">{value}</div>
+            </div>
+          ))}
+        </div>
+
+        {task && (
+          <>
+            {(task.location_description || task.line || task.km_chainage) && (
+              <div className="mt-4 rounded-xl border border-slate-700 bg-slate-900/80 p-3">
+                <div className="text-[9px] font-mono uppercase tracking-widest text-cyan-300">Railway location identification</div>
+                <div className="mt-1 text-xs font-semibold text-white">{task.line || 'Line unavailable'}{task.km_chainage ? ` @ KM ${task.km_chainage}` : ''}</div>
+                {task.location_description && <div className="mt-1 text-[11px] font-mono text-slate-400">{task.location_description}</div>}
+              </div>
+            )}
+            <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {[
+                ['Departments', departments.join(', ').replace('S_AND_T', 'S&T') || task.department || '—'],
+                ['Work time', `${totalWorkMinutes || task.estimated_work_minutes || '—'} min`],
+                ['Utilization', utilization === null ? '—' : `${utilization}%`],
+                ['Train cost', windowDetails?.conflict_cost !== undefined ? String(windowDetails.conflict_cost) : '—'],
+                ['Work scope', task.defect_type || '—'],
+                ['Priority score', task.priority_score === null || task.priority_score === undefined ? '—' : String(task.priority_score)],
+              ].map(([label, value]) => (
+                <div key={label} className="rounded-lg border border-slate-800 bg-slate-900/60 p-2.5">
+                  <div className="text-[9px] font-mono uppercase tracking-wider text-slate-500">{label}</div>
+                  <div className="mt-0.5 break-words text-xs font-semibold text-white">{value}</div>
+                </div>
+              ))}
+            </div>
+            <div className="mt-4 rounded-xl border border-slate-800 bg-slate-900/60 p-3 text-[11px] text-slate-300">
+              <span className="font-semibold text-cyan-300">Task controls: </span>
+              {[
+                task.track_occupation_required && 'Track occupation',
+                task.signal_disconnection_required && 'Signal disconnection',
+                task.power_isolation_required && 'Power isolation',
+              ].filter(Boolean).join(' · ') || 'No additional isolation controls recorded.'}
+            </div>
+          </>
+        )}
+
+        {proposal.impact_basis && <div className="mt-4 rounded-xl border border-amber-500/20 bg-amber-950/20 p-3 text-[11px] text-amber-100"><span className="font-semibold text-amber-300">Impact calculation: </span>{proposal.impact_basis}</div>}
+        {proposal.affected_train_details?.length ? (
+          <div className="mt-4 rounded-xl border border-slate-700 bg-slate-900/80 p-3">
+            <div className="flex items-center justify-between text-[9px] font-mono uppercase tracking-wider text-cyan-300"><span>Affected / assessed services</span><span>{proposal.affected_train_details.length}</span></div>
+            <div className="mt-2 space-y-1.5">
+              {proposal.affected_train_details.map((train, index) => (
+                <div key={`${proposal.proposal_id}-${train.train_id}-${index}`} className="flex items-center justify-between gap-3 rounded-lg border border-slate-800 bg-slate-950/70 px-2.5 py-2">
+                  <div className="min-w-0"><div className="truncate text-[11px] font-semibold text-white">{train.train_no || train.train_id} · {train.train_name || 'Unknown service'}</div><div className="text-[9px] text-slate-500">{train.train_type || 'Unknown'} · {train.priority_class || 'MEDIUM'} · {train.service_date || 'Date unavailable'}</div></div>
+                  <span className="shrink-0 text-[10px] font-mono text-amber-300">{proposal.action_type === 'CANCEL' ? 'CANCEL' : `${train.proposed_delay_minutes ?? proposal.proposed_delay_minutes ?? 0}m delay`}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : null}
+        {proposal.split_phases?.length ? (
+          <div className="mt-4 rounded-xl border border-cyan-500/20 bg-cyan-950/20 p-3"><div className="text-[9px] font-mono uppercase tracking-wider text-cyan-300">Execution phases</div><div className="mt-2 space-y-2">{proposal.split_phases.map(phase => <div key={phase.dependency_order} className="border-l-2 border-cyan-400/50 pl-2 text-[10px]"><div className="font-semibold text-white">{phase.phase_name}</div><div className="text-slate-400">{phase.estimated_duration_minutes} min · {phase.required_crew_count} × {phase.required_crew_type || 'crew'}</div><div className="text-slate-400">Isolation: {phase.isolation_requirements.join(', ') || 'To be confirmed'}</div>{phase.requires_engineering_validation && <div className="font-semibold text-amber-300">Engineering validation required</div>}</div>)}</div></div>
+        ) : null}
+        {proposal.safety_notes && <div className="mt-4 rounded-xl border border-rose-500/20 bg-rose-950/20 p-3 text-[11px] text-rose-200"><span className="font-semibold text-rose-300">Safety directive: </span>{proposal.safety_notes}</div>}
+      </div>
+    </div>,
+    document.body
+  );
+}
+
 export function COARecoveryInbox() {
   const { user } = useAuth();
   const [plans, setPlans] = useState<RecoveryPlan[]>([]);
@@ -124,6 +239,7 @@ export function COARecoveryInbox() {
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [detailProposal, setDetailProposal] = useState<TrafficRecoveryAction | null>(null);
 
   const loadProposals = useCallback(async () => {
     if (user?.role !== 'COA_TRAFFIC') return;
@@ -218,7 +334,7 @@ export function COARecoveryInbox() {
               <div key={proposal.proposal_id} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
                 <div className="flex items-center justify-between gap-2 mb-2">
                   <span className="rounded bg-emerald-50 px-2 py-1 text-[10px] font-mono font-bold text-emerald-800 border border-emerald-200">{proposal.action_type.replace(/_/g, ' ')}</span>
-                  <span className="text-[10px] font-mono text-slate-500">{proposal.proposal_id}</span>
+                  <div className="flex items-center gap-2"><span className="text-[10px] font-mono text-slate-500">{proposal.proposal_id}</span><button type="button" onClick={() => setDetailProposal(proposal)} className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-cyan-300 bg-cyan-50 text-cyan-700 hover:bg-cyan-100" title="View recovery details" aria-label="View recovery details"><Info className="w-3.5 h-3.5" /></button></div>
                 </div>
                 <div className="text-xs text-slate-800 leading-relaxed">{proposal.reason}</div>
                 <div className="mt-2 text-[11px] text-slate-600">Corridor: <span className="text-slate-800">{proposal.corridor_id}</span>{proposal.train_ids?.length ? ` · Trains: ${proposal.train_ids.join(', ')}` : ''}</div>
@@ -312,6 +428,7 @@ export function COARecoveryInbox() {
           </div>
         </div>, document.body
       )}
+      {detailProposal && <COARecoveryDetailModal proposal={detailProposal} onClose={() => setDetailProposal(null)} />}
     </>
   );
 }

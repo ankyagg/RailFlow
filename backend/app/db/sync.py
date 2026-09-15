@@ -390,8 +390,6 @@ def load_dataset_from_db(db: Session) -> dict:
     Load dataset from database into dict format expected by get_data_store().
     Reconstructs Pydantic objects for assets, tasks, trains, crews, equipment, etc.
     """
-    init_db()
-
     # Corridors
     cor_records = db.query(CorridorModel).all()
     corridors = [

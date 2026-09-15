@@ -225,11 +225,19 @@ function CorridorOperationalMap({ data }: { data: TrackDistributionData }) {
   const segmentEnd = hasMatchedBlock ? Math.max(matchedFromIndex, matchedToIndex) : 0;
   const lats = nodes.map(n => n.latitude), lngs = nodes.map(n => n.longitude);
   const minLat = Math.min(...lats), maxLat = Math.max(...lats), minLng = Math.min(...lngs), maxLng = Math.max(...lngs);
-  const point = (node: typeof nodes[number]) => ({ x: 56 + ((node.longitude - minLng) / Math.max(.01, maxLng - minLng)) * 888, y: 310 - ((node.latitude - minLat) / Math.max(.01, maxLat - minLat)) * 230 });
-  const points = nodes.map(point);
+  const geoPoint = (node: typeof nodes[number]) => ({ x: 56 + ((node.longitude - minLng) / Math.max(.01, maxLng - minLng)) * 888, y: 310 - ((node.latitude - minLat) / Math.max(.01, maxLat - minLat)) * 230 });
+  // Keep the corridor order and evidence-backed station list, but use a
+  // stable diagram layout so real-world coordinate noise cannot create zigzags.
+  const points = nodes.map((node, index) => {
+    const progress = index / Math.max(1, nodes.length - 1);
+    return {
+      x: 70 + progress * 860,
+      y: 215 + Math.sin(progress * Math.PI * 1.25) * 30,
+    };
+  });
   const polyline = (items: typeof points) => items.map(p => `${p.x},${p.y}`).join(' ');
   const bypassNodes = selected?.has_physical_bypass ? (selected.bypass_nodes || []).filter(n => n.latitude && n.longitude) : [];
-  const bypass = bypassNodes.map(point);
+  const bypass = bypassNodes.map(geoPoint);
   const hasTslwDiversion = data.number_of_tracks >= 2 && (data.metrics.diverted_tslw_count > 0 || data.train_assignments.some(a => a.action === 'DIVERTED_TSLW'));
   const blockedPoints = hasMatchedBlock ? points.slice(segmentStart, segmentEnd + 1) : [];
   const alternatePath = hasTslwDiversion && blockedPoints.length >= 2 ? blockedPoints.map(p => ({ x: p.x, y: Math.min(292, p.y + 42) })) : [];
@@ -253,7 +261,7 @@ function CorridorOperationalMap({ data }: { data: TrackDistributionData }) {
     {bypass.length > 2 && <><polyline points={polyline(bypass)} fill="none" stroke="#10b981" strokeWidth="5" strokeDasharray="10 7" strokeLinecap="round" strokeLinejoin="round" />{bypass.map((p, index) => <g key={`bypass-${index}`}><circle cx={p.x} cy={p.y} r="4" fill="#ecfdf5" stroke="#059669" strokeWidth="2" /></g>)}</>}
     {points.map((p, index) => <g key={nodes[index].station_id}>
       <circle cx={p.x} cy={p.y} r={index === 0 || index === points.length - 1 ? 8 : 5} fill="white" stroke={showActiveBlockedSegment && index >= segmentStart && index <= segmentEnd ? '#ef4444' : '#0369a1'} strokeWidth="3" />
-      {(index === 0 || index === points.length - 1 || index === segmentStart || index === segmentEnd || index % 4 === 0) && <text x={p.x} y={p.y + (index % 2 ? 21 : -14)} textAnchor="middle" fill={index >= segmentStart && index <= segmentEnd ? '#991b1b' : '#1e293b'} fontWeight={index === 0 || index === points.length - 1 || index === segmentStart || index === segmentEnd ? 'bold' : 'normal'} fontSize={index === 0 || index === points.length - 1 || index === segmentStart || index === segmentEnd ? 11 : 9}>{nodes[index].station_name}</text>}
+      {(index === 0 || index === points.length - 1 || index === segmentStart || index === segmentEnd || index % 3 === 0) && <text x={p.x} y={p.y + (index % 2 ? 22 : -16)} textAnchor="middle" fill={index >= segmentStart && index <= segmentEnd ? '#991b1b' : '#1e293b'} fontWeight={index === 0 || index === points.length - 1 || index === segmentStart || index === segmentEnd ? 'bold' : 'normal'} fontSize={index === 0 || index === points.length - 1 || index === segmentStart || index === segmentEnd ? 10 : 8}>{nodes[index].station_name}</text>}
     </g>)}
     {showActiveBlockedSegment && segmentEnd > segmentStart && <g><rect x={(points[segmentStart].x + points[segmentEnd].x) / 2 - 72} y="142" width="144" height="42" rx="7" fill="#ef4444" /><text x={(points[segmentStart].x + points[segmentEnd].x) / 2} y="159" textAnchor="middle" fill="white" fontSize="10" fontWeight="bold">BLOCKED SECTION</text><text x={(points[segmentStart].x + points[segmentEnd].x) / 2} y="174" textAnchor="middle" fill="white" fontSize="9">{data.active_block.start_time}–{data.active_block.end_time}</text></g>}
     <g transform="translate(720,58)"><rect width="245" height="50" rx="8" fill={bypass.length > 2 || hasTslwDiversion ? '#ecfdf5' : '#fff7ed'} stroke={bypass.length > 2 || hasTslwDiversion ? '#34d399' : '#fb923c'} /><text x="12" y="20" fill={bypass.length > 2 || hasTslwDiversion ? '#047857' : '#c2410c'} fontWeight="bold" fontSize="10">{bypass.length > 2 ? 'ALTERNATE PATH — CANDIDATE' : hasTslwDiversion ? 'TEMPORARY LINE WORKING' : 'NO VALIDATED ALTERNATE PATH'}</text><text x="12" y="37" fill="#475569" fontSize="9">{bypass.length > 2 || hasTslwDiversion ? 'Path changed around the blocked section' : 'Hold / queue / reschedule until block release'}</text></g>

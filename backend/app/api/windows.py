@@ -29,7 +29,7 @@ def get_candidate_windows(
     if not store:
         raise HTTPException(status_code=404, detail="No data loaded. Call POST /api/data/generate first.")
 
-    ensure_coa_traffic_for_corridor(corridor_id)
+    ensure_coa_traffic_for_corridor(corridor_id, target_date)
     movements = store.get("movements", [])
     goods = store.get("goods_forecasts", [])
 
@@ -77,7 +77,7 @@ def recompute_availability(
     clear_coa_cache_for_corridor(corridor_id)
 
     # Reload from source
-    ensure_coa_traffic_for_corridor(corridor_id)
+    ensure_coa_traffic_for_corridor(corridor_id, target_date)
 
     store = get_data_store()
     movements = store.get("movements", [])

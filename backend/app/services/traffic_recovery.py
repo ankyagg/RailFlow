@@ -102,8 +102,9 @@ def find_next_windows(
         + getattr(task, "clearance_minutes", 15)
     )
 
-    # Reference base date: detected_at or today
-    base_date = task.detected_at.date() if task.detected_at else date(2026, 9, 8)
+    # Recovery windows must be actionable from the current planning date. The
+    # task detection date is historical evidence, not the start of a new search.
+    base_date = date.today()
     horizon_start = base_date + timedelta(days=start_offset_days)
 
     valid_windows: List[Dict[str, Any]] = []
@@ -411,6 +412,18 @@ def compute_train_impact_proposals(
     cancellation_movements = []
     seen_train_ids = set()
     for movement in corridor_movements:
+        movement_entry = _naive_datetime(movement.entry_time)
+        movement_exit = _naive_datetime(movement.exit_time)
+        overlaps_recovery_window = any(
+            movement_entry and movement_exit
+            and (window_start := _naive_datetime(window.get("start_time")))
+            and (window_end := _naive_datetime(window.get("end_time")))
+            and movement_entry < window_end
+            and movement_exit > window_start
+            for window in windows
+        )
+        if windows and not overlaps_recovery_window:
+            continue
         if movement.train_id in seen_train_ids:
             continue
         seen_train_ids.add(movement.train_id)
