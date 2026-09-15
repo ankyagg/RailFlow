@@ -239,6 +239,100 @@ def list_stations():
     return {"count": len(stations), "stations": stations}
 
 
+@router.get("/network", dependencies=[Depends(get_current_user)], summary="Station-node + corridor-edge graph for the interactive map")
+def get_railway_network():
+    """
+    Returns the Maharashtra railway network as a node-edge graph.
+
+    Nodes = unique stations (lat/lon, urgency, task counts).
+    Edges = corridor segments connecting those stations.
+
+    Response shape matches the Network type in MaharashtraNetworkMap.tsx:
+      { available, source, node_count, edge_count,
+        openrailwaymap_url, nodes: [...], edges: [...] }
+    """
+    from app.api.data import get_data_store
+
+    corridors = _load_corridors()
+    store = get_data_store()
+    tasks = store.get("tasks", [])
+
+    # Task counts per corridor
+    task_counts: dict = {}
+    critical_counts: dict = {}
+    for task in tasks:
+        cid = task.corridor_id
+        task_counts[cid] = task_counts.get(cid, 0) + 1
+        if task.severity.value in ("CRITICAL", "HIGH"):
+            critical_counts[cid] = critical_counts.get(cid, 0) + 1
+
+    def _urgency(total: int, crit: int) -> str:
+        if crit >= 2:
+            return "CRITICAL"
+        if crit == 1 or total >= 3:
+            return "HIGH"
+        if total >= 1:
+            return "MEDIUM"
+        return "LOW"
+
+    # Per-station task aggregation (sum across all corridors touching the station)
+    station_tasks: dict = {}
+    station_critical: dict = {}
+    for c in corridors:
+        cid = c["corridor_id"]
+        t = task_counts.get(cid, 0)
+        cr = critical_counts.get(cid, 0)
+        for code in (c["from_code"], c["to_code"]):
+            station_tasks[code] = station_tasks.get(code, 0) + t
+            station_critical[code] = station_critical.get(code, 0) + cr
+
+    # Build deduplicated station nodes
+    seen_codes: set = set()
+    nodes = []
+    for c in corridors:
+        for code, name, lat, lng in [
+            (c["from_code"], c["from_name"], c["from_lat"], c["from_lng"]),
+            (c["to_code"],   c["to_name"],   c["to_lat"],   c["to_lng"]),
+        ]:
+            if code in seen_codes or not lat or not lng:
+                continue
+            seen_codes.add(code)
+            t = station_tasks.get(code, 0)
+            cr = station_critical.get(code, 0)
+            nodes.append({
+                "id": code,
+                "code": code,
+                "name": name,
+                "latitude": lat,
+                "longitude": lng,
+                "osm_id": None,
+                "task_count": t,
+                "critical_task_count": cr,
+                "urgency_level": _urgency(t, cr),
+            })
+
+    # Build edges from corridors that have valid geometry
+    edges = []
+    for c in corridors:
+        if not all([c["from_lat"], c["from_lng"], c["to_lat"], c["to_lng"]]):
+            continue
+        edges.append({
+            "id": c["corridor_id"],
+            "source": c["from_code"],
+            "target": c["to_code"],
+        })
+
+    return {
+        "available": True,
+        "source": "corridors_maharashtra_with_locals.csv",
+        "node_count": len(nodes),
+        "edge_count": len(edges),
+        "openrailwaymap_url": "https://www.openrailwaymap.org/?lat=19.4&lon=75.7&zoom=7",
+        "nodes": nodes,
+        "edges": edges,
+    }
+
+
 @router.get("/tracks/{train_number}", dependencies=[Depends(get_current_user)],
             summary="Real track GeoJSON for a train, clipped to Maharashtra bounds")
 def get_corridor_track(train_number: str):
