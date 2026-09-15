@@ -2,6 +2,9 @@
 
 @layer components {
   .input { @apply w-full rounded-lg bg-slate-950 border border-slate-800 px-2.5 py-2 text-xs text-slate-200 outline-none focus:border-cyan-500/60; }
+  .railflow-tick-label { color: #e2e8f0; }
+  .railflow-secondary-text { color: #94a3b8; }
+  .railflow-panel-label { color: #cbd5e1; }
 }
 
 /* ── Custom fonts via Google Fonts (loaded in index.html) ── */
@@ -9,6 +12,11 @@
   :root {
     --font-sans: 'Inter', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
     --font-mono: 'JetBrains Mono', 'Fira Code', monospace;
+    --railflow-text-primary: #0f172a;
+    --railflow-text-secondary: #475569;
+    --railflow-text-muted: #64748b;
+    --railflow-text-inverse: #e2e8f0;
+    --railflow-text-accent: #22d3ee;
   }
 
   * {
@@ -664,13 +672,16 @@ body {
 .railflow-website-shell [class*="rounded-xl"] { border-radius: 10px !important; }
 .railflow-website-shell [class*="rounded-lg"] { border-radius: 8px !important; }
 
-.railflow-website-shell .text-rose-400 { color: var(--rf-red) !important; }
+.railflow-website-shell .text-rose-200 { color: #4c0519 !important; }
+.railflow-website-shell .text-rose-300 { color: #7f1d1d !important; }
+.railflow-website-shell .text-rose-400 { color: #991b1b !important; }
 .railflow-website-shell .text-cyan-400 { color: var(--rf-cyan) !important; }
 .railflow-website-shell .text-purple-400 { color: #6d28d9 !important; }
 .railflow-website-shell .text-amber-400, .railflow-website-shell .text-orange-400 { color: var(--rf-amber) !important; }
 .railflow-website-shell .text-emerald-400 { color: var(--rf-emerald) !important; }
 
-.railflow-website-shell [class*="bg-rose-500/"] { background-color: #fef2f2 !important; }
+.railflow-website-shell [class*="bg-rose-500/"] { background-color: #fff1f2 !important; }
+.railflow-website-shell [class*="border-rose-500/"] { border-color: rgba(127, 29, 29, 0.35) !important; }
 .railflow-website-shell [class*="bg-emerald-500/"] { background-color: #f0fdf4 !important; }
 .railflow-website-shell [class*="bg-amber-500/"] { background-color: #fffbeb !important; }
 .railflow-website-shell [class*="bg-cyan-500/"], .railflow-website-shell [class*="bg-blue-500/"] { background-color: #eff6ff !important; }
@@ -760,12 +771,29 @@ body {
 .stitch-header-field strong { font-weight: 700; }
 .stitch-live-dot { width: 5px; height: 5px; background: #34d399; border-radius: 50%; box-shadow: 0 0 6px #34d399; }
 .stitch-clock { min-width: 180px; font-family: var(--font-mono); }
-.stitch-header-button, .stitch-account-button, .stitch-exit-button { min-height: 34px; border: 1px solid rgba(191,213,254,.35); background: transparent; color: #fff; padding: 6px 10px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.stitch-header-button, .stitch-account-button, .stitch-exit-button {
+  min-height: 34px;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  background: linear-gradient(180deg, #143d66 0%, #0b3c5d 100%);
+  color: #fff;
+  padding: 6px 12px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  border-radius: 10px;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.1), 0 2px 8px rgba(11,60,93,0.18);
+  transition: all 0.18s ease;
+}
 .stitch-header-button { display: flex; gap: 7px; align-items: center; font: 700 11px var(--font-mono); }
-.stitch-account-button { background: rgba(255,255,255,.1); font-size: 11px; font-weight: 700; }
-.stitch-exit-button { background: var(--stitch-crimson); border-color: #ffb3ad; font-size: 11px; font-weight: 800; }
-.stitch-account-button:hover, .stitch-header-button:hover { background: rgba(255,255,255,.18); }
-.stitch-exit-button:hover { background: #800a0d; }
+.stitch-account-button { font-size: 11px; font-weight: 700; }
+.stitch-exit-button { font-size: 11px; font-weight: 800; }
+.stitch-account-button:hover, .stitch-header-button:hover, .stitch-exit-button:hover {
+  background: linear-gradient(180deg, #1a4e7b 0%, #0d4a78 100%);
+  border-color: rgba(191, 219, 254, 0.55);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.14), 0 4px 12px rgba(11,60,93,0.24);
+}
 .stitch-body { display: flex; min-height: calc(100vh - 74px); }
 .stitch-sidebar { width: 264px; flex: 0 0 264px; background: #fff; border-right: 1px solid var(--stitch-line); display: flex; flex-direction: column; position: sticky; top: 74px; height: calc(100vh - 74px); }
 .stitch-sidebar-label { padding: 11px 14px 7px; color: #334155; font: 10px var(--font-mono); letter-spacing: .08em; border-bottom: 1px solid var(--stitch-line); }

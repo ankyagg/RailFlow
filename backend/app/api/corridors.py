@@ -1,14 +1,16 @@
 """
 Corridors API — serves geodata for the Maharashtra corridor map.
 
-Reads from data/raw/corridors_maharashtra_with_locals.csv and returns
-GeoJSON-compatible corridor segments with station lat/lon,
-enriched with live task counts from the in-memory store.
+The network endpoint uses the repaired GraphML topology for complete station
+and edge coverage, enriched with live task counts from the in-memory store.
+The corridor CSV remains the task and fallback source when GraphML is absent.
 """
 
 import os
 import csv
+import xml.etree.ElementTree as ET
 from fastapi import APIRouter, Depends
+from pathlib import Path
 from typing import List, Optional
 from app.auth.jwt_handler import get_current_user, require_system
 
@@ -21,6 +23,9 @@ _CSV_PATH = os.path.join(
     "data", "raw", "corridors_maharashtra_with_locals.csv",
 )
 _CSV_PATH = os.path.abspath(_CSV_PATH)
+_GRAPHML_PATH = Path(__file__).resolve().parents[3] / "Maharashtra_railway network GPT" / "Maharashtra_railway network GPT" / "railway_graph_railflow_corridor_repaired.graphml"
+
+_GRAPHML_NAMESPACE = {"g": "http://graphml.graphdrawing.org/xmlns"}
 
 _corridor_cache: Optional[List[dict]] = None
 _cache_mtime: float = 0.0
@@ -275,7 +280,7 @@ def get_railway_network():
             return "MEDIUM"
         return "LOW"
 
-    # Per-station task aggregation (sum across all corridors touching the station)
+    # Per-station task aggregation (sum across all corridor endpoints touching the station).
     station_tasks: dict = {}
     station_critical: dict = {}
     for c in corridors:
@@ -286,45 +291,92 @@ def get_railway_network():
             station_tasks[code] = station_tasks.get(code, 0) + t
             station_critical[code] = station_critical.get(code, 0) + cr
 
-    # Build deduplicated station nodes
-    seen_codes: set = set()
     nodes = []
-    for c in corridors:
-        for code, name, lat, lng in [
-            (c["from_code"], c["from_name"], c["from_lat"], c["from_lng"]),
-            (c["to_code"],   c["to_name"],   c["to_lat"],   c["to_lng"]),
-        ]:
-            if code in seen_codes or not lat or not lng:
-                continue
-            seen_codes.add(code)
-            t = station_tasks.get(code, 0)
-            cr = station_critical.get(code, 0)
-            nodes.append({
-                "id": code,
-                "code": code,
-                "name": name,
-                "latitude": lat,
-                "longitude": lng,
-                "osm_id": None,
-                "task_count": t,
-                "critical_task_count": cr,
-                "urgency_level": _urgency(t, cr),
-            })
-
-    # Build edges from corridors that have valid geometry
     edges = []
-    for c in corridors:
-        if not all([c["from_lat"], c["from_lng"], c["to_lat"], c["to_lng"]]):
-            continue
-        edges.append({
-            "id": c["corridor_id"],
-            "source": c["from_code"],
-            "target": c["to_code"],
-        })
+    source = "corridors_maharashtra_with_locals.csv"
+    if _GRAPHML_PATH.exists():
+        try:
+            document = ET.parse(_GRAPHML_PATH).getroot()
+            keys = {
+                item.attrib["id"]: item.attrib.get("attr.name", item.attrib["id"])
+                for item in document.findall("g:key", _GRAPHML_NAMESPACE)
+            }
+            graph = document.find("g:graph", _GRAPHML_NAMESPACE)
+            if graph is not None:
+                graph_nodes = {}
+                for item in graph.findall("g:node", _GRAPHML_NAMESPACE):
+                    values = {
+                        keys.get(data.attrib["key"], data.attrib["key"]): (data.text or "").strip()
+                        for data in item.findall("g:data", _GRAPHML_NAMESPACE)
+                    }
+                    node_id = item.attrib.get("id", "")
+                    try:
+                        latitude = float(values.get("latitude", ""))
+                        longitude = float(values.get("longitude", ""))
+                    except ValueError:
+                        continue
+                    if not node_id:
+                        continue
+                    code = values.get("station_code", "") or node_id.removeprefix("STN_")
+                    graph_nodes[node_id] = {
+                        "id": node_id,
+                        "code": code,
+                        "name": values.get("station_name", "") or code,
+                        "latitude": latitude,
+                        "longitude": longitude,
+                        "osm_id": values.get("osm_id") or None,
+                        "task_count": station_tasks.get(code, 0),
+                        "critical_task_count": station_critical.get(code, 0),
+                    }
+
+                for item in graph.findall("g:edge", _GRAPHML_NAMESPACE):
+                    source_id = item.attrib.get("source", "")
+                    target_id = item.attrib.get("target", "")
+                    if source_id in graph_nodes and target_id in graph_nodes and source_id != target_id:
+                        edges.append({
+                            "id": item.attrib.get("id", f"{source_id}-{target_id}"),
+                            "source": source_id,
+                            "target": target_id,
+                        })
+
+                for node in graph_nodes.values():
+                    node["urgency_level"] = _urgency(node["task_count"], node["critical_task_count"])
+                    nodes.append(node)
+                source = "railway_graph_railflow_corridor_repaired.graphml"
+        except (ET.ParseError, OSError):
+            nodes, edges = [], []
+
+    # Keep the CSV endpoint graph as a graceful fallback if GraphML is unavailable.
+    if not nodes:
+        seen_codes: set = set()
+        for c in corridors:
+            for code, name, lat, lng in [
+                (c["from_code"], c["from_name"], c["from_lat"], c["from_lng"]),
+                (c["to_code"], c["to_name"], c["to_lat"], c["to_lng"]),
+            ]:
+                if code in seen_codes or not lat or not lng:
+                    continue
+                seen_codes.add(code)
+                t = station_tasks.get(code, 0)
+                cr = station_critical.get(code, 0)
+                nodes.append({
+                    "id": code,
+                    "code": code,
+                    "name": name,
+                    "latitude": lat,
+                    "longitude": lng,
+                    "osm_id": None,
+                    "task_count": t,
+                    "critical_task_count": cr,
+                    "urgency_level": _urgency(t, cr),
+                })
+        for c in corridors:
+            if all([c["from_lat"], c["from_lng"], c["to_lat"], c["to_lng"]]):
+                edges.append({"id": c["corridor_id"], "source": c["from_code"], "target": c["to_code"]})
 
     return {
         "available": True,
-        "source": "corridors_maharashtra_with_locals.csv",
+        "source": source,
         "node_count": len(nodes),
         "edge_count": len(edges),
         "openrailwaymap_url": "https://www.openrailwaymap.org/?lat=19.4&lon=75.7&zoom=7",

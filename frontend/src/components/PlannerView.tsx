@@ -139,12 +139,13 @@ function GanttBar({ blocks }: { blocks: PlannedBlock[] }) {
   };
 
   return (
-    <div className="relative h-8 bg-slate-900/60 rounded-lg overflow-hidden border border-slate-800">
+    <div className="relative h-10 rounded-xl overflow-hidden border border-slate-700/80 bg-slate-950/60 shadow-inner shadow-slate-950/40">
+      <div className="absolute inset-0 bg-[linear-gradient(to_right,rgba(148,163,184,0.08)_1px,transparent_1px)] bg-[length:12.5%_100%]" />
       {/* Hour ticks */}
       {[0, 6, 12, 18].map(h => (
-        <div key={h} className="absolute top-0 bottom-0 w-px bg-slate-800/80"
+        <div key={h} className="absolute inset-y-0 w-[1px] bg-gradient-to-b from-slate-500/20 via-slate-400/80 to-slate-500/20"
           style={{ left: `${(h / 24) * 100}%` }}>
-          <span className="absolute top-0.5 left-1 text-[8px] font-mono text-slate-600">{h.toString().padStart(2, '0')}:00</span>
+          <span className="absolute -top-0.5 left-1.5 rounded-md border border-slate-700/70 bg-slate-950/90 px-1.5 py-0.5 text-[9px] font-mono font-semibold tracking-[0.14em] text-slate-200 shadow-sm">{h.toString().padStart(2, '0')}:00</span>
         </div>
       ))}
       {blocks.map(b => {
@@ -391,11 +392,22 @@ const BlockCard = React.memo(function BlockCard({
       {/* Isolation chips */}
       {block.isolation_requirements.length > 0 && (
         <div className="flex flex-wrap gap-1 mt-2">
-          {block.isolation_requirements.map(r => (
-            <span key={r} className="text-[8px] font-mono px-1.5 py-0.5 rounded bg-rose-950/50 text-rose-400 border border-rose-500/20">
-              {r.replace('_', ' ')}
-            </span>
-          ))}
+          {block.isolation_requirements.map(r => {
+            const label = r.replace('_', ' ');
+            const isPower = /power|isolation/i.test(label);
+            return (
+              <span
+                key={r}
+                className={`text-[8px] font-mono px-1.5 py-0.5 rounded border ${
+                  isPower
+                    ? 'bg-rose-100 text-rose-600 border-rose-300'
+                    : 'bg-sky-100 text-sky-700 border-sky-300'
+                }`}
+              >
+                {label}
+              </span>
+            );
+          })}
         </div>
       )}
 
@@ -1185,7 +1197,7 @@ export default function PlannerView() {
           <button
             onClick={handleRunComparison}
             disabled={comparing || loading}
-            className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-cyan-300 border border-cyan-500/30 hover:border-cyan-400/60 transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+            className="planner-primary-action px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
           >
             <BarChart3 className={`w-3.5 h-3.5 ${comparing ? 'animate-spin' : ''}`} />
             {comparing ? 'Benchmarking…' : 'Baseline Benchmark'}
@@ -1198,7 +1210,7 @@ export default function PlannerView() {
             onClick={() => window.print()}
             disabled={loading || !planResult}
             title="Print official Indian Railways Joint Block Sanction Circular (Save as PDF)"
-            className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-700 hover:border-slate-500 transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+            className="planner-primary-action px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
           >
             <Download className="w-3.5 h-3.5" />
             Export PDF
@@ -1215,7 +1227,7 @@ export default function PlannerView() {
             }}
             disabled={loading || !planResult}
             title="Download formal Joint Block Sanction Bulletin as .docx (Word)"
-            className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-emerald-300 border border-emerald-600/40 hover:border-emerald-400/60 transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+            className="planner-primary-action px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
           >
             <ClipboardList className="w-3.5 h-3.5" />
             Official Circular

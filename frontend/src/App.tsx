@@ -11,8 +11,8 @@ import { useAuth } from './contexts/AuthContext';
 import {
   Train, Wrench, Radio, Zap, Cpu, RefreshCw, Activity,
   Layers, ShieldAlert, AlertOctagon, ArrowUpRight, Clock,
-  Compass, Sliders, TrendingUp, Database, Wifi,
-  BrainCircuit, ChevronRight, Flame, BarChart2, MapPin, Signal, User
+  Compass, Sliders, TrendingUp, Database,
+  BrainCircuit, ChevronRight, Flame, BarChart2, Signal, User
 } from 'lucide-react';
 
 const MaharashtraNetworkMap = lazy(() => import('./components/MaharashtraNetworkMap'));
@@ -191,32 +191,6 @@ function DeptCard({
           <span className="font-mono text-slate-300 w-4 text-right">{high}</span>
         </div>
       </div>
-    </div>
-  );
-}
-
-// ── Integration status pill ────────────────────────────────────────────────
-function FeedPill({
-  label, desc, colorClass, count, active,
-}: {
-  label: string; desc: string; colorClass: string; count: number | null; active: boolean;
-}) {
-  return (
-    <div className="bg-slate-900/70 border border-slate-800 rounded-xl p-3 flex flex-col gap-1.5 group hover:border-slate-600 transition-all relative overflow-hidden">
-      {/* Top colored rail */}
-      <div className={`absolute top-0 left-0 right-0 h-0.5 ${colorClass} opacity-50 group-hover:opacity-100 transition-opacity`} />
-      <div className="flex items-center gap-1.5">
-        <SignalDot color={active ? 'green' : 'amber'} />
-        <span className={`text-xs font-bold font-mono ${colorClass.replace('bg-', 'text-')}`}>{label}</span>
-      </div>
-      <span className="text-xs text-slate-400">{desc}</span>
-      {count !== null
-        ? <span className="text-lg font-black font-mono text-white">{count}</span>
-        : <span className="text-xs font-mono text-emerald-400 flex items-center gap-1">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block animate-pulse" />
-            ACTIVE
-          </span>
-      }
     </div>
   );
 }
@@ -433,7 +407,7 @@ function App() {
         <div className="stitch-workspace">
           <div className="stitch-taskbar">
           <div className="stitch-utility-bar">
-            <div className="stitch-utility-title"><Sliders className="w-5 h-5" /><strong>{activeTab === 'dashboard' ? 'Executive Operational Metrics & What-If Scenario Simulator' : (tabs.find(tab => tab.id === activeTab)?.label || 'Operational Workspace')}</strong></div>
+            <div className="stitch-utility-title"><Sliders className="w-5 h-5" /><strong>{activeTab === 'dashboard' ? 'Operational Matrix' : (tabs.find(tab => tab.id === activeTab)?.label || 'Operational Workspace')}</strong></div>
             <div className="stitch-utility-actions">
               <span>Cycle: <code>OCT 2024 (M-T-D Audit)</code></span>
               <button className="stitch-navy-button" type="button"><Database className="w-4 h-4" /> Export Audit CSV</button>
@@ -481,29 +455,6 @@ function App() {
               </div>
             )}
 
-            {/* Section header */}
-            <div className="flex items-center justify-between">
-              <div>
-                <h2 className="text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2.5">
-                  <Activity className="w-6 h-6 text-cyan-500" />
-                  Operations Matrix
-                </h2>
-                <p className="text-xs text-slate-500 mt-1 font-mono">
-                  Live maintenance intelligence — TMS + SMMS + TDMS integration
-                </p>
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="hidden lg:flex items-center gap-1.5 text-xs font-mono text-slate-600 border border-slate-300 px-2.5 py-1 rounded bg-slate-50">
-                  <MapPin className="w-3.5 h-3.5 text-slate-500" />
-                  CR · CSMT–Pune Corridor
-                </span>
-                <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-xs font-mono text-emerald-600">
-                  <SignalDot color="green" />
-                  All Systems Nominal
-                </div>
-              </div>
-            </div>
-
             {/* Main grid — map (3/5) + dept summary column (2/5) */}
             <div className="grid grid-cols-1 xl:grid-cols-5 gap-6">
 
@@ -521,7 +472,7 @@ function App() {
                 </Suspense>
               </div>
 
-              {/* Right column — dept cards + live delay + integration */}
+              {/* Right column — dept cards */}
               <div className="xl:col-span-2 flex flex-col gap-4">
                 {summary ? (
                   <>
@@ -581,32 +532,6 @@ function App() {
                     ))}
                   </>
                 )}
-                <LiveDelayWidget />
-                <div className="glass-panel rounded-2xl border border-slate-700/40 p-4 relative overflow-hidden">
-                  <div className="absolute top-0 left-0 right-0 h-0.5 bg-gradient-to-r from-transparent via-cyan-500/20 to-transparent" />
-                  <div className="flex items-center justify-between mb-3">
-                    <h3 className="text-xs font-bold text-white tracking-wider font-mono flex items-center gap-1.5">
-                      <Wifi className="w-4 h-4 text-emerald-400" />
-                      Integration &amp; AI Pipeline
-                    </h3>
-                    <button onClick={() => selectTab('planner')}
-                      className="px-2.5 py-1 rounded bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-200 hover:text-white border border-cyan-500/40 text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer shadow-sm">
-                      Open AI Planner <ChevronRight className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                  <div className="grid grid-cols-3 gap-2">
-                    {[
-                      { label: 'TMS Feed',      desc: 'Track defects',   colorClass: 'bg-cyan-500',    count: summary?.ENGINEERING.total ?? 0, active: true },
-                      { label: 'SMMS Feed',     desc: 'Signal defects',  colorClass: 'bg-purple-500',  count: summary?.S_AND_T.total ?? 0,    active: true },
-                      { label: 'TDMS Feed',     desc: 'OHE defects',     colorClass: 'bg-amber-500',   count: summary?.TRACTION.total ?? 0,   active: true },
-                      { label: 'COA Timetable', desc: 'Train slots',     colorClass: 'bg-emerald-500', count: null, active: true },
-                      { label: 'Optimizer',     desc: 'AI Engine',       colorClass: 'bg-rose-500',    count: null, active: true },
-                      { label: 'XGBoost ML',    desc: 'Failure risk AI', colorClass: 'bg-blue-500',    count: null, active: true },
-                    ].map(item => (
-                      <FeedPill key={item.label} {...item} />
-                    ))}
-                  </div>
-                </div>
               </div>
             </div>
 
