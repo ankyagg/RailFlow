@@ -50,7 +50,7 @@ export default function OfficialCircularPrintView({ planResult }: Props) {
             <td className="border border-black p-1.5 font-mono">{today}</td>
             <td className="border border-black p-1.5 font-bold">Optimization Engine:</td>
             <td className="border border-black p-1.5 font-mono">
-              Google OR-Tools CP-SAT v9.10 (OPTIMAL)
+              RailFlow Optimization Engine (OPTIMAL)
             </td>
           </tr>
           <tr className="bg-slate-100">

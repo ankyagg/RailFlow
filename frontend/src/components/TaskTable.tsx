@@ -502,7 +502,7 @@ export default function TaskTable({ department, departmentLabel, departmentColor
                 {/* Action footer */}
                 <div className="pt-2">
                   <button
-                    onClick={() => alert(`Simulating CP-SAT candidate window placement for task ${selectedTask.task.task_id} on ${selectedTask.task.corridor_id}...`)}
+                    onClick={() => alert(`Simulating optimizer candidate window placement for task ${selectedTask.task.task_id} on ${selectedTask.task.corridor_id}...`)}
                     className="w-full py-2.5 px-4 bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white font-semibold rounded-xl text-xs flex items-center justify-center gap-2 shadow-lg shadow-cyan-900/30 transition-all cursor-pointer"
                   >
                     <TrendingUp className="w-4 h-4" />

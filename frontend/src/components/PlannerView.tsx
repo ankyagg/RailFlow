@@ -1146,8 +1146,8 @@ export default function PlannerView() {
   const schedulerLabel = planResult?.scheduler_type === 'RL'
     ? 'RL MaskablePPO'
     : planResult?.scheduler_type === 'CPSAT_FALLBACK'
-      ? 'CP-SAT Safety Fallback'
-      : 'Google OR-Tools CP-SAT';
+      ? 'Optimizer Safety Fallback'
+      : 'RailFlow Optimizer';
 
   return (
     <div className="space-y-5 animate-in fade-in duration-300">
@@ -1357,7 +1357,7 @@ export default function PlannerView() {
               {comparisonResult.comparison.summary.headline}
             </p>
             <p className="text-xs text-slate-400">
-              CP-SAT optimizer vs. current manual/greedy departmental planning
+              RailFlow optimizer vs. current manual/greedy departmental planning
             </p>
           </div>
 
@@ -1402,7 +1402,7 @@ export default function PlannerView() {
             <div className="grid grid-cols-3 text-[11px] font-mono font-bold uppercase tracking-wider border-b border-slate-800">
               <div className="p-4 text-slate-500">Metric</div>
               <div className="p-4 text-rose-400 border-l border-slate-800">Baseline (Manual)</div>
-              <div className="p-4 text-emerald-400 border-l border-slate-800">CP-SAT (Optimized)</div>
+              <div className="p-4 text-emerald-400 border-l border-slate-800">RailFlow (Optimized)</div>
             </div>
             {[
               {
@@ -1738,7 +1738,7 @@ export default function PlannerView() {
                 30-Day Monthly Planning Horizon
               </h3>
               <p className="text-xs text-slate-400">
-                Extends the CP-SAT solver to plan 30 days ahead — supports long-term maintenance cycles,
+                Extends the optimizer to plan 30 days ahead — supports long-term maintenance cycles,
                 annual OHE inspections, and tamping schedules.
               </p>
             </div>

@@ -104,8 +104,8 @@ function KpiCard({
 
       {/* Top row: label + tag badge */}
       <div className="relative flex items-center justify-between mb-3">
-        <span className="text-[9px] font-mono font-bold uppercase tracking-widest text-slate-500">{label}</span>
-        <span className="text-[8px] font-mono text-slate-600 border border-slate-800 px-1.5 py-0.5 rounded bg-slate-900/60 ml-2 flex-shrink-0">
+        <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">{label}</span>
+        <span className="text-xs font-mono text-slate-500 border border-slate-700/60 px-2 py-0.5 rounded bg-slate-900/60 ml-2 flex-shrink-0">
           {km}
         </span>
       </div>
@@ -141,25 +141,24 @@ function DeptCard({
   return (
     <div onClick={onClick}
       className={`glass-panel pastel-block ${tintClass} p-5 rounded-2xl cursor-pointer group relative overflow-hidden border ${borderColor} hover:border-opacity-80 transition-all duration-300`}>
-      {/* Top accent */}
-      <div className={`absolute top-0 left-0 right-0 h-0.5 ${accentColor} opacity-50 group-hover:opacity-100 transition-opacity`} />
-      {/* Signal mast indicator */}
-      <div className="absolute top-3 right-3 flex flex-col items-center gap-0.5">
-        <div className="w-0.5 h-4 bg-slate-700 mx-auto" />
-        <SignalDot color={signalColor} />
-      </div>
-      {/* System code badge */}
-      <div className="absolute bottom-3 right-3 text-[8px] font-mono px-1.5 py-0.5 rounded border border-slate-800 text-slate-600">
-        {systemCode}
+      {/* Top right: System code badge + Signal mast indicator */}
+      <div className="absolute top-3 right-3 flex items-center gap-2">
+        <span className="text-xs font-mono px-2 py-0.5 rounded border border-slate-700/60 text-slate-400 bg-slate-900/60">
+          {systemCode}
+        </span>
+        <div className="flex flex-col items-center gap-0.5">
+          <div className="w-0.5 h-3.5 bg-slate-700 mx-auto" />
+          <SignalDot color={signalColor} />
+        </div>
       </div>
 
-      <div className="flex items-center gap-2.5 mb-3 pr-8">
+      <div className="flex items-center gap-2.5 mb-3 pr-28">
         <div className={`p-2.5 rounded-xl border border-white/10 bg-white/5 ${colorName} group-hover:scale-110 transition-transform`}>
           {icon}
         </div>
         <div>
-          <h3 className="text-xs font-bold text-white group-hover:text-cyan-200 transition-colors leading-tight">{title}</h3>
-          <p className="text-[9px] text-slate-600 mt-0.5">{sub}</p>
+          <h3 className="text-sm font-bold text-white group-hover:text-cyan-200 transition-colors leading-tight">{title}</h3>
+          <p className="text-xs text-slate-500 mt-0.5">{sub}</p>
         </div>
       </div>
 
@@ -168,12 +167,12 @@ function DeptCard({
         <span className="text-xs text-slate-400">open tasks</span>
         <ChevronRight className={`w-3.5 h-3.5 text-slate-600 group-hover:translate-x-1 transition-all ml-auto`} />
       </div>
-      <p className="text-[10px] text-slate-500 mb-3">
+      <p className="text-xs text-slate-500 mb-3">
         Safety critical: <strong className="text-amber-400 font-mono">{safety}</strong>
       </p>
 
       <div className="space-y-1.5 pt-2.5 border-t border-slate-800/60">
-        <div className="flex items-center gap-2 text-[10px]">
+        <div className="flex items-center gap-2 text-xs">
           <div className="w-2 h-2 rounded-full bg-rose-500 flex-shrink-0" style={{ boxShadow: '0 0 4px rgba(239,68,68,0.6)' }} />
           <span className="text-rose-400 w-12 font-medium">Critical</span>
           <div className="flex-1 h-1.5 bg-slate-800 rounded-full overflow-hidden">
@@ -182,7 +181,7 @@ function DeptCard({
           </div>
           <span className="font-mono text-slate-300 w-4 text-right">{critical}</span>
         </div>
-        <div className="flex items-center gap-2 text-[10px]">
+        <div className="flex items-center gap-2 text-xs">
           <div className="w-2 h-2 rounded-full bg-amber-400 flex-shrink-0" style={{ boxShadow: '0 0 4px rgba(251,191,36,0.6)' }} />
           <span className="text-amber-400 w-12 font-medium">High</span>
           <div className="flex-1 h-1.5 bg-slate-800 rounded-full overflow-hidden">
@@ -208,12 +207,12 @@ function FeedPill({
       <div className={`absolute top-0 left-0 right-0 h-0.5 ${colorClass} opacity-50 group-hover:opacity-100 transition-opacity`} />
       <div className="flex items-center gap-1.5">
         <SignalDot color={active ? 'green' : 'amber'} />
-        <span className={`text-[10px] font-bold font-mono ${colorClass.replace('bg-', 'text-')}`}>{label}</span>
+        <span className={`text-xs font-bold font-mono ${colorClass.replace('bg-', 'text-')}`}>{label}</span>
       </div>
-      <span className="text-[9px] text-slate-500">{desc}</span>
+      <span className="text-xs text-slate-400">{desc}</span>
       {count !== null
         ? <span className="text-lg font-black font-mono text-white">{count}</span>
-        : <span className="text-[9px] font-mono text-emerald-400 flex items-center gap-1">
+        : <span className="text-xs font-mono text-emerald-400 flex items-center gap-1">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block animate-pulse" />
             ACTIVE
           </span>
@@ -348,7 +347,7 @@ function App() {
     },
     { id: 'coa', label: 'COA — Traffic', icon: <Train className="w-4 h-4 text-emerald-400" />, color: 'emerald' },
     { id: 'recovery', label: 'Recovery Approvals', icon: <ShieldAlert className="w-4 h-4 text-emerald-300" />, badge: 'COA', color: 'emerald' },
-    { id: 'planner', label: 'RailFlow Block Optimizer', icon: <Cpu className="w-4 h-4 text-rose-400" />, badge: 'CP-SAT', color: 'rose' },
+    { id: 'planner', label: 'RailFlow Block Optimizer', icon: <Cpu className="w-4 h-4 text-rose-400" />, badge: 'AI', color: 'rose' },
   ];
 
   const allowedSystems = user?.allowed_systems || [];
@@ -390,7 +389,7 @@ function App() {
     { id: 'tdms' as Tab, label: 'TDMS — Traction', icon: <Zap className="w-4 h-4" />, badge: summary?.TRACTION ? `${summary.TRACTION.total}` : 'TDMS' },
     { id: 'coa' as Tab, label: 'COA — Traffic', icon: <Train className="w-4 h-4" />, badge: 'COA' },
     { id: 'recovery' as Tab, label: 'Recovery Approvals', icon: <ShieldAlert className="w-4 h-4" />, badge: 'COA' },
-    { id: 'planner' as Tab, label: 'RailFlow Block Optimizer', icon: <Cpu className="w-4 h-4" />, badge: 'CP-SAT' },
+    { id: 'planner' as Tab, label: 'RailFlow Block Optimizer', icon: <Cpu className="w-4 h-4" />, badge: 'AI' },
   ];
 
   return (
@@ -465,10 +464,10 @@ function App() {
                     <AlertOctagon className="w-5 h-5 text-red-700" />
                   </div>
                   <div>
-                    <h3 className="text-red-900 font-bold text-sm">
+                    <h2 className="text-red-900 font-bold text-sm">
                       {totalCriticalOverdue > 0 ? 'Critical Overdue Tasks — G&SR Action Required' : 'Critical Tasks — Review Required'}
-                    </h3>
-                    <p className="text-red-800 text-[11px] mt-0.5">
+                    </h2>
+                    <p className="text-red-800 text-xs mt-1">
                       {totalCriticalOverdue > 0
                         ? `${totalCriticalOverdue} HIGH severity tasks overdue by more than 7 days. Immediate possession needed per G&SR 15.08.`
                         : `${totalCritical} critical maintenance tasks require controller review before the next planning cycle.`}
@@ -476,7 +475,7 @@ function App() {
                   </div>
                 </div>
                 <button onClick={() => selectTab('planner')}
-                  className="flex-shrink-0 px-4 py-2 bg-red-700 hover:bg-red-800 text-white text-xs font-bold rounded-lg shadow-sm transition-all cursor-pointer">
+                  className="flex-shrink-0 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-lg shadow-sm transition-all cursor-pointer">
                   Launch Optimizer
                 </button>
               </div>
@@ -485,27 +484,133 @@ function App() {
             {/* Section header */}
             <div className="flex items-center justify-between">
               <div>
-                <h2 className="text-xl font-extrabold text-slate-900 tracking-tight flex items-center gap-2">
-                  <Activity className="w-5 h-5 text-cyan-400" />
+                <h2 className="text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2.5">
+                  <Activity className="w-6 h-6 text-cyan-500" />
                   Operations Matrix
                 </h2>
-                <p className="text-xs text-slate-500 mt-0.5 font-mono">
+                <p className="text-xs text-slate-500 mt-1 font-mono">
                   Live maintenance intelligence — TMS + SMMS + TDMS integration
                 </p>
               </div>
               <div className="flex items-center gap-2">
-                <span className="hidden lg:flex items-center gap-1.5 text-[9px] font-mono text-slate-600 border border-slate-800 px-2 py-1 rounded">
-                  <MapPin className="w-3 h-3" />
-                  CR / CSMT–PUNE CORRIDOR
+                <span className="hidden lg:flex items-center gap-1.5 text-xs font-mono text-slate-600 border border-slate-300 px-2.5 py-1 rounded bg-slate-50">
+                  <MapPin className="w-3.5 h-3.5 text-slate-500" />
+                  CR · CSMT–Pune Corridor
                 </span>
-                <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-[11px] font-mono text-emerald-400">
+                <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-xs font-mono text-emerald-600">
                   <SignalDot color="green" />
                   All Systems Nominal
                 </div>
               </div>
             </div>
 
-            {/* KPI Row */}
+            {/* Main grid — map (3/5) + dept summary column (2/5) */}
+            <div className="grid grid-cols-1 xl:grid-cols-5 gap-6">
+
+              {/* Map — fixed 520px so Leaflet can measure correctly */}
+              <div className="xl:col-span-3 rounded-2xl border border-slate-700/40 overflow-hidden" style={{ height: 520 }}>
+                <Suspense fallback={
+                  <div className="flex items-center justify-center text-slate-500 text-xs font-mono" style={{ height: 520 }}>
+                    <div className="flex flex-col items-center gap-2">
+                      <div className="w-6 h-6 border border-cyan-400/30 border-t-cyan-400 rounded-full animate-spin" />
+                      Loading network…
+                    </div>
+                  </div>
+                }>
+                  <MaharashtraNetworkMap height="520px" onNodeSelect={(_c: string) => {}} />
+                </Suspense>
+              </div>
+
+              {/* Right column — dept cards + live delay + integration */}
+              <div className="xl:col-span-2 flex flex-col gap-4">
+                {summary ? (
+                  <>
+                    <DeptCard
+                      title="TMS — Engineering / P.Way"
+                      sub="Tracks, Rails, Switches, Bridges"
+                      count={summary.ENGINEERING.total}
+                      safety={summary.ENGINEERING.safety_critical}
+                      critical={summary.ENGINEERING.by_severity.CRITICAL || 0}
+                      high={summary.ENGINEERING.by_severity.HIGH || 0}
+                      total={summary.ENGINEERING.total}
+                      colorName="text-cyan-400"
+                      accentColor="bg-cyan-500"
+                      borderColor="border-cyan-500/20 hover:border-cyan-400/50"
+                      icon={<Wrench className="w-4 h-4" />}
+                      onClick={() => selectTab('tms')}
+                      systemCode="TMS / ENG"
+                      tintClass="pastel-blue"
+                    />
+                    <DeptCard
+                      title="SMMS — Signal & Telecom"
+                      sub="Interlocking, Point Machines, Axle Counters"
+                      count={summary.S_AND_T.total}
+                      safety={summary.S_AND_T.safety_critical}
+                      critical={summary.S_AND_T.by_severity.CRITICAL || 0}
+                      high={summary.S_AND_T.by_severity.HIGH || 0}
+                      total={summary.S_AND_T.total}
+                      colorName="text-purple-400"
+                      accentColor="bg-purple-500"
+                      borderColor="border-purple-500/20 hover:border-purple-400/50"
+                      icon={<Radio className="w-4 h-4" />}
+                      onClick={() => selectTab('smms')}
+                      systemCode="SMMS / S&T"
+                      tintClass="pastel-lilac"
+                    />
+                    <DeptCard
+                      title="TDMS — Traction / OHE"
+                      sub="25kV Lines, Isolators, Feeders"
+                      count={summary.TRACTION.total}
+                      safety={summary.TRACTION.safety_critical}
+                      critical={summary.TRACTION.by_severity.CRITICAL || 0}
+                      high={summary.TRACTION.by_severity.HIGH || 0}
+                      total={summary.TRACTION.total}
+                      colorName="text-amber-400"
+                      accentColor="bg-amber-500"
+                      borderColor="border-amber-500/20 hover:border-amber-400/50"
+                      icon={<Zap className="w-4 h-4" />}
+                      onClick={() => selectTab('tdms')}
+                      systemCode="TDMS / OHE"
+                      tintClass="pastel-amber"
+                    />
+                  </>
+                ) : (
+                  <>
+                    {[0,1,2].map(i => (
+                      <div key={i} className="glass-panel rounded-2xl p-5 animate-pulse h-28 border border-slate-800" />
+                    ))}
+                  </>
+                )}
+                <LiveDelayWidget />
+                <div className="glass-panel rounded-2xl border border-slate-700/40 p-4 relative overflow-hidden">
+                  <div className="absolute top-0 left-0 right-0 h-0.5 bg-gradient-to-r from-transparent via-cyan-500/20 to-transparent" />
+                  <div className="flex items-center justify-between mb-3">
+                    <h3 className="text-xs font-bold text-white tracking-wider font-mono flex items-center gap-1.5">
+                      <Wifi className="w-4 h-4 text-emerald-400" />
+                      Integration &amp; AI Pipeline
+                    </h3>
+                    <button onClick={() => selectTab('planner')}
+                      className="px-2.5 py-1 rounded bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-200 hover:text-white border border-cyan-500/40 text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer shadow-sm">
+                      Open AI Planner <ChevronRight className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2">
+                    {[
+                      { label: 'TMS Feed',      desc: 'Track defects',   colorClass: 'bg-cyan-500',    count: summary?.ENGINEERING.total ?? 0, active: true },
+                      { label: 'SMMS Feed',     desc: 'Signal defects',  colorClass: 'bg-purple-500',  count: summary?.S_AND_T.total ?? 0,    active: true },
+                      { label: 'TDMS Feed',     desc: 'OHE defects',     colorClass: 'bg-amber-500',   count: summary?.TRACTION.total ?? 0,   active: true },
+                      { label: 'COA Timetable', desc: 'Train slots',     colorClass: 'bg-emerald-500', count: null, active: true },
+                      { label: 'Optimizer',     desc: 'AI Engine',       colorClass: 'bg-rose-500',    count: null, active: true },
+                      { label: 'XGBoost ML',    desc: 'Failure risk AI', colorClass: 'bg-blue-500',    count: null, active: true },
+                    ].map(item => (
+                      <FeedPill key={item.label} {...item} />
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* KPI row — full width below the map grid */}
             {summary ? (
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
                 <KpiCard
@@ -550,117 +655,12 @@ function App() {
                 />
               </div>
             ) : (
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mt-6">
-                {[0, 1, 2, 3].map(i => (
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                {[0,1,2,3].map(i => (
                   <div key={i} className="glass-panel rounded-2xl p-5 animate-pulse h-28 border border-slate-800" />
                 ))}
               </div>
             )}
-
-            {/* Two-column: Map + Dept cards */}
-            <div className="grid grid-cols-1 xl:grid-cols-5 gap-6">
-
-              {/* Map — 3/5 columns */}
-              <div className="xl:col-span-3 glass-panel rounded-2xl border border-slate-700/40 flex flex-col">
-                <div className="p-3" style={{ height: 520 }}>
-                  <Suspense fallback={
-                    <div className="flex items-center justify-center h-full min-h-64 text-slate-500 text-xs font-mono">
-                      <div className="flex flex-col items-center gap-2">
-                        <div className="w-6 h-6 border border-cyan-400/30 border-t-cyan-400 rounded-full animate-spin" />
-                        Loading network…
-                      </div>
-                    </div>
-                  }>
-                    <MaharashtraNetworkMap height="490px" onNodeSelect={(_c: string) => {}} />
-                  </Suspense>
-                </div>
-              </div>
-
-              {/* Dept cards — 2/5 */}
-              {summary && (
-                <div className="xl:col-span-2 flex flex-col gap-4">
-                  <DeptCard
-                    title="TMS — Engineering / P.Way"
-                    sub="Tracks, Rails, Switches, Bridges"
-                    count={summary.ENGINEERING.total}
-                    safety={summary.ENGINEERING.safety_critical}
-                    critical={summary.ENGINEERING.by_severity.CRITICAL || 0}
-                    high={summary.ENGINEERING.by_severity.HIGH || 0}
-                    total={summary.ENGINEERING.total}
-                    colorName="text-cyan-400"
-                    accentColor="bg-cyan-500"
-                    borderColor="border-cyan-500/20 hover:border-cyan-400/50"
-                    icon={<Wrench className="w-4 h-4" />}
-                    onClick={() => selectTab('tms')}
-                    systemCode="TMS / ENG"
-                    tintClass="pastel-blue"
-                  />
-                  <DeptCard
-                    title="SMMS — Signal & Telecom"
-                    sub="Interlocking, Point Machines, Axle Counters"
-                    count={summary.S_AND_T.total}
-                    safety={summary.S_AND_T.safety_critical}
-                    critical={summary.S_AND_T.by_severity.CRITICAL || 0}
-                    high={summary.S_AND_T.by_severity.HIGH || 0}
-                    total={summary.S_AND_T.total}
-                    colorName="text-purple-400"
-                    accentColor="bg-purple-500"
-                    borderColor="border-purple-500/20 hover:border-purple-400/50"
-                    icon={<Radio className="w-4 h-4" />}
-                    onClick={() => selectTab('smms')}
-                    systemCode="SMMS / S&T"
-                    tintClass="pastel-lilac"
-                  />
-                  <DeptCard
-                    title="TDMS — Traction / OHE"
-                    sub="25kV Lines, Isolators, Feeders"
-                    count={summary.TRACTION.total}
-                    safety={summary.TRACTION.safety_critical}
-                    critical={summary.TRACTION.by_severity.CRITICAL || 0}
-                    high={summary.TRACTION.by_severity.HIGH || 0}
-                    total={summary.TRACTION.total}
-                    colorName="text-amber-400"
-                    accentColor="bg-amber-500"
-                    borderColor="border-amber-500/20 hover:border-amber-400/50"
-                    icon={<Zap className="w-4 h-4" />}
-                    onClick={() => selectTab('tdms')}
-                    systemCode="TDMS / OHE"
-                    tintClass="pastel-amber"
-                  />
-                  <LiveDelayWidget />
-                </div>
-              )}
-            </div>
-
-            {/* Integration & AI Pipeline Status */}
-            <div className="glass-panel rounded-2xl border border-slate-700/40 p-5 relative overflow-hidden">
-              {/* OHE wire decoration */}
-              <div className="absolute top-0 left-0 right-0 h-0.5 bg-gradient-to-r from-transparent via-cyan-500/20 to-transparent" />
-
-              <div className="flex items-center justify-between mb-4">
-                <h3 className="text-xs font-bold text-white uppercase tracking-widest font-mono flex items-center gap-2">
-                  <Wifi className="w-4 h-4 text-emerald-400" />
-                  Integration & AI Pipeline Status
-                </h3>
-                <button onClick={() => selectTab('planner')}
-                  className="text-[11px] font-semibold text-cyan-400 hover:text-cyan-300 flex items-center gap-1 transition-colors cursor-pointer">
-                  Open AI Planner <ChevronRight className="w-3.5 h-3.5" />
-                </button>
-              </div>
-
-              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
-                {[
-                  { label: 'TMS Feed',     desc: 'Track defects',   colorClass: 'bg-cyan-500',    count: summary?.ENGINEERING.total ?? 0, active: true },
-                  { label: 'SMMS Feed',    desc: 'Signal defects',  colorClass: 'bg-purple-500',  count: summary?.S_AND_T.total ?? 0,    active: true },
-                  { label: 'TDMS Feed',    desc: 'OHE defects',     colorClass: 'bg-amber-500',   count: summary?.TRACTION.total ?? 0,   active: true },
-                  { label: 'COA Timetable',desc: 'Train slots',     colorClass: 'bg-emerald-500', count: null, active: true },
-                  { label: 'CP-SAT Engine',desc: 'OR-Tools v9.10',  colorClass: 'bg-rose-500',    count: null, active: true },
-                  { label: 'XGBoost ML',   desc: 'Failure risk AI', colorClass: 'bg-blue-500',    count: null, active: true },
-                ].map(item => (
-                  <FeedPill key={item.label} {...item} />
-                ))}
-              </div>
-            </div>
 
           </div>
         )}
@@ -679,10 +679,10 @@ function App() {
         {activeTab === 'recovery' && <COARecoveryInbox />}
         {activeTab === 'planner' && <PlannerView />}
 
-            </div>
+            </div>{/* end stitch-page-transition */}
           </main>
           <footer className="stitch-status-footer">
-            <span className="stitch-footer-green">● CP-SAT Engine v9.8 ACTIVE</span>
+            <span className="stitch-footer-green">● RailFlow Optimizer ACTIVE</span>
             <span>•</span>
             <span>COA Feed: Connected (Latency 14ms)</span>
             <span>•</span>

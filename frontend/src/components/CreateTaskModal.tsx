@@ -811,7 +811,7 @@ export default function CreateTaskModal({ isOpen, onClose, onTaskCreated, defaul
         )}
         <div className="p-3.5 rounded-xl bg-slate-900/60 border border-slate-700/40 text-[11px] text-slate-400 leading-relaxed">
           <span className="text-slate-300 font-semibold">Note — </span>
-          preferred window only. The CP-SAT engine may propose an alternative slot based on train conflicts.
+          preferred window only. The optimizer engine may propose an alternative slot based on train conflicts.
         </div>
       </div>
     );

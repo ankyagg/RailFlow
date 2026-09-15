@@ -1,4 +1,4 @@
-﻿/**
+/**
  * RLDashboard.tsx
  *
  * Full-featured dashboard for the RL-based block scheduler.
@@ -122,7 +122,7 @@ function StatusCard({ status }: { status: SolverStatus | null }) {
         <div className="flex items-center gap-2 p-2.5 rounded-lg bg-slate-800/40 border border-slate-700/40">
           <Cpu className={`w-4 h-4 ${status.cpsat_available ? "text-emerald-400" : "text-rose-400"}`} />
           <div>
-            <div className="text-[9px] text-slate-500 uppercase font-mono">CP-SAT</div>
+            <div className="text-[9px] text-slate-500 uppercase font-mono">Optimizer</div>
             <div className={`text-xs font-semibold ${status.cpsat_available ? "text-emerald-400" : "text-rose-400"}`}>
               {status.cpsat_available ? "AVAILABLE" : "UNAVAILABLE"}
             </div>
@@ -180,9 +180,9 @@ function RunnerCard({ onRunRL, onCompare, phase, comparePhase }: {
             className={`w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg text-xs font-semibold transition-all duration-200
               ${comparePhase === "running" ? "bg-blue-500/10 border border-blue-500/30 text-blue-400 cursor-not-allowed"
                 : "bg-slate-800 hover:bg-slate-700 border border-slate-600/50 text-slate-300 hover:text-white"}`}>
-            {comparePhase === "running" ? <><Spinner /> Comparing…</> : <><GitMerge className="w-3.5 h-3.5" /> RL vs CP-SAT</>}
+            {comparePhase === "running" ? <><Spinner /> Comparing…</> : <><GitMerge className="w-3.5 h-3.5" /> RL vs Optimizer</>}
           </button>
-          <div className="text-[9px] text-slate-600 font-mono text-center">Baseline + CP-SAT + RL</div>
+          <div className="text-[9px] text-slate-600 font-mono text-center">Baseline + Optimizer + RL</div>
         </div>
       </div>
     </div>
@@ -273,7 +273,7 @@ function ComparisonPanel({ data }: { data: ComparisonResult | null }) {
         <div className="text-[9px] text-slate-600 font-mono uppercase">Metric</div>
         {schedulers.map(s => (
           <div key={s} className={`text-[10px] font-bold font-mono uppercase text-center ${colColors[s].header}`}>
-            {s === "baseline" ? "Baseline" : s === "cpsat" ? "CP-SAT" : "🧠 RL"}
+            {s === "baseline" ? "Baseline" : s === "cpsat" ? "Optimizer" : "🧠 RL"}
           </div>
         ))}
       </div>
@@ -425,7 +425,7 @@ function TrainingPanel() {
           <div className="flex gap-2 p-2.5 rounded-lg bg-amber-500/5 border border-amber-500/15">
             <Info className="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5" />
             <div className="text-[10px] text-amber-300/80 font-mono leading-relaxed">
-              Stage 1 (BC): Supervised pretraining on CP-SAT expert solutions.<br />
+              Stage 1 (BC): Supervised pretraining on optimizer expert solutions.<br />
               Stage 2 (RL): MaskablePPO fine-tuning with safety-aware action masking.
             </div>
           </div>
@@ -559,7 +559,7 @@ export default function RLDashboard() {
         <Shield className="w-3.5 h-3.5 text-purple-400 shrink-0 mt-0.5" />
         <div className="text-[10px] text-purple-300/70 font-mono leading-relaxed">
           <strong className="text-purple-300">RL is the primary scheduler</strong> during normal runtime.
-          CP-SAT remains as an offline expert and safety fallback. Hard operational constraints
+          The optimization engine remains as an offline expert and safety fallback. Hard operational constraints
           (approved blocks, safety-critical tasks, corridor locks) are enforced via action masking —
           the RL agent cannot violate them.
         </div>
